@@ -17,6 +17,8 @@ import {
 const ssrPaths = simulatePathsTs(RULES, BETS, ODDS, ROI, BigInt(FIRST_SEED));
 const ssrData = extractManifold(ssrPaths, FIRST_SEED, 0);
 const frame = renderManifoldFrame(ssrData, DEFAULT_DESKTOP_CAMERA, 1);
+const fiducial = (x: number, y: number) =>
+  `M${(x - 4).toFixed(1)} ${y.toFixed(1)}H${(x + 4).toFixed(1)}M${x.toFixed(1)} ${(y - 4).toFixed(1)}V${(y + 4).toFixed(1)}`;
 ---
 
 <section class="stage" data-stage>
@@ -27,10 +29,43 @@ const frame = renderManifoldFrame(ssrData, DEFAULT_DESKTOP_CAMERA, 1);
       preserveAspectRatio="xMidYMid slice"
       data-stage-svg
     >
+      <defs>
+        <linearGradient id="s3d-curtain-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" class="s3d-curtain-stop-top" />
+          <stop offset="42%" class="s3d-curtain-stop-mid" />
+          <stop offset="100%" class="s3d-curtain-stop-bot" />
+        </linearGradient>
+        <linearGradient id="s3d-peak-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" class="s3d-peak-stop-top" />
+          <stop offset="100%" class="s3d-peak-stop-bot" />
+        </linearGradient>
+      </defs>
+
+      <g data-layer="cage">
+        {frame.cageLines.map((d) => (
+          <path class="s3d-cage" d={d} />
+        ))}
+        {frame.yAxisTicks.map((lbl, i) => (
+          <text
+            class="s3d-y-text"
+            data-y-idx={i}
+            x={lbl.x.toFixed(1)}
+            y={lbl.y.toFixed(1)}
+            text-anchor="end"
+          >
+            {lbl.text}
+          </text>
+        ))}
+        {frame.cornerTicks.map((pt) => (
+          <path class="s3d-fiducial" d={fiducial(pt.x, pt.y)} />
+        ))}
+      </g>
+
       <g data-layer="floor">
         {frame.floorLines.map((d) => (
           <path class="s3d-floor" d={d} />
         ))}
+        <path class="s3d-peak-floor" d={frame.peakFloorD} />
         {frame.axisLabels.map((lbl, i) => (
           <text
             class="s3d-axis-text"
@@ -59,7 +94,7 @@ const frame = renderManifoldFrame(ssrData, DEFAULT_DESKTOP_CAMERA, 1);
       <g data-layer="slices">
         {frame.slices.map((sl) => (
           <g>
-            <path class="s3d-curtain" d={sl.curtainD} />
+            <path class="s3d-curtain" d={sl.curtainD} fill="url(#s3d-curtain-grad)" />
             <path
               class="s3d-ridge"
               d={sl.ridgeD}
@@ -77,6 +112,7 @@ const frame = renderManifoldFrame(ssrData, DEFAULT_DESKTOP_CAMERA, 1);
       </g>
 
       <g data-layer="peak">
+        <path class="s3d-peak-curtain" d={frame.peakCurtainD} fill="url(#s3d-peak-grad)" />
         <path class="s3d-drop" d={frame.peakDropD} />
         <circle
           class="s3d-drop-dot"
@@ -87,22 +123,31 @@ const frame = renderManifoldFrame(ssrData, DEFAULT_DESKTOP_CAMERA, 1);
         <path class="s3d-peak-halo" d={frame.peakPath} />
         <path class="s3d-peak" d={frame.peakPath} />
         <circle
+          class="s3d-peak-ring"
+          cx={frame.peakPoint.x.toFixed(1)}
+          cy={frame.peakPoint.y.toFixed(1)}
+          r="8.5"
+        />
+        <circle
           class="s3d-peak-dot"
           cx={frame.peakPoint.x.toFixed(1)}
           cy={frame.peakPoint.y.toFixed(1)}
-          r="4"
+          r="3.8"
         />
+        <path class="s3d-leader" d={frame.peakLeaderD} />
         <text
           class="s3d-peak-value"
-          x={(frame.peakPoint.x + 12).toFixed(1)}
-          y={(frame.peakPoint.y - 6).toFixed(1)}
+          x={frame.peakLabelAnchor.x.toFixed(1)}
+          y={(frame.peakLabelAnchor.y - 4).toFixed(1)}
+          text-anchor={frame.peakLabelAnchor.align}
         >
           {frame.peakRoiPct}%
         </text>
         <text
           class="s3d-peak-sub"
-          x={(frame.peakPoint.x + 12).toFixed(1)}
-          y={(frame.peakPoint.y + 12).toFixed(1)}
+          x={frame.peakLabelAnchor.x.toFixed(1)}
+          y={(frame.peakLabelAnchor.y + 13).toFixed(1)}
+          text-anchor={frame.peakLabelAnchor.align}
         >
           max(400) · E[ROI] 80%
         </text>
@@ -134,7 +179,7 @@ const frame = renderManifoldFrame(ssrData, DEFAULT_DESKTOP_CAMERA, 1);
         <span>seed <strong data-hud-seed>{FIRST_SEED}</strong></span>
         <span data-hud-ms>—</span>
         <span class="is-peak">max <strong data-hud-peak>{frame.peakRoiPct}%</strong></span>
-        <span data-hud-angle>3D -26° / 19°</span>
+        <span data-hud-angle>3D -26° / 21°</span>
       </p>
       <p class="stage-result-line" data-stage-result>ドラッグで3D回転</p>
     </div>

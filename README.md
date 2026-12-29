@@ -47,7 +47,7 @@ PARIEL は、予測・検証システムの設計と実装から抽出した **4
 
 - **Build-time excerpt checks:** `src/lib/excerpt.ts` extracts snippets directly from `crates/pariel-core/` and `src/lib/` during build and fails if an anchor drifts.
 - **Zero-flicker hydration:** WASM pages pre-render with the exact TypeScript mirror during SSG, then transparently switch to `Rust / WASM` once initialized.
-- **Build-time font trimming:** A Vite plugin in `astro.config.mjs` filters `@fontsource/ibm-plex-sans-jp` `unicode-range` blocks against `src/`, cutting CSS size to ~`74 KB` (`21.8 KB` gzipped).
+- **Build-time font trimming:** A Vite plugin in `astro.config.mjs` filters `@fontsource/ibm-plex-sans-jp` `unicode-range` blocks against `src/`, cutting CSS size to ~`80 KB` (`22.8 KB` gzipped).
 
 ## What's Inside
 

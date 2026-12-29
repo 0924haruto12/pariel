@@ -1,45 +1,132 @@
 ---
 import { defaultFinishOrders } from "../../lib/exhibits";
+import { polylinePath, projectPoint } from "../../lib/svg3d";
 
 const { names, orders } = defaultFinishOrders();
-const w = 720;
-const left = 104;
-const rowH = 26;
-const gap = 6;
-let at = 0;
-const columns = orders.map((order) => {
-  const x = left + at * (w - left);
-  at += order.chance;
-  return { x, width: order.chance * (w - left), hits: order.hits };
-});
 const together = orders
   .filter((order) => order.hits.filter(Boolean).length >= 2)
   .reduce((sum, order) => sum + order.chance, 0);
+
+const cam = { yaw: -0.28, pitch: 0.42, dist: 4.3, focal: 760, cx: 368, cy: 136 };
+const xMin = -1.16;
+const xMax = 1.16;
+const zMin = -0.26;
+const zMax = 0.26;
+const deckSpanY = 0.92;
+const deckStep = names.length > 1 ? deckSpanY / (names.length - 1) : 0;
+const deckY = (r: number) => 0.46 - r * deckStep;
+const lipH = 0.032;
+
+const X = (p: number) => xMin + p * (xMax - xMin);
+
+interface RunSeg {
+  p0: number;
+  p1: number;
+  shared: boolean;
+}
+
+const decks = names.map((name, r) => {
+  const segs: RunSeg[] = [];
+  let cursor = 0;
+  for (const order of orders) {
+    const hit = order.hits[r];
+    const shared = order.hits.filter(Boolean).length >= 2;
+    if (hit) {
+      const prev = segs[segs.length - 1];
+      if (prev && Math.abs(prev.p1 - cursor) < 1e-12 && prev.shared === shared) {
+        prev.p1 = cursor + order.chance;
+      } else {
+        segs.push({ p0: cursor, p1: cursor + order.chance, shared });
+      }
+    }
+    cursor += order.chance;
+  }
+
+  const y = deckY(r);
+  const deckTop = polylinePath(
+    [
+      projectPoint({ x: xMin, y, z: zMin }, cam),
+      projectPoint({ x: xMax, y, z: zMin }, cam),
+      projectPoint({ x: xMax, y, z: zMax }, cam),
+      projectPoint({ x: xMin, y, z: zMax }, cam),
+    ],
+    true,
+  );
+  const deckLip = polylinePath(
+    [
+      projectPoint({ x: xMin, y: y - lipH, z: zMax }, cam),
+      projectPoint({ x: xMax, y: y - lipH, z: zMax }, cam),
+      projectPoint({ x: xMax, y, z: zMax }, cam),
+      projectPoint({ x: xMin, y, z: zMax }, cam),
+    ],
+    true,
+  );
+  const lbl = projectPoint({ x: xMin - 0.1, y, z: 0 }, cam);
+  const renderedSegs = segs.map((seg) => ({
+    shared: seg.shared,
+    width: seg.p1 - seg.p0,
+    center: (seg.p0 + seg.p1) * 0.5,
+    top: polylinePath(
+      [
+        projectPoint({ x: X(seg.p0), y: y + 0.004, z: zMin }, cam),
+        projectPoint({ x: X(seg.p1), y: y + 0.004, z: zMin }, cam),
+        projectPoint({ x: X(seg.p1), y: y + 0.004, z: zMax }, cam),
+        projectPoint({ x: X(seg.p0), y: y + 0.004, z: zMax }, cam),
+      ],
+      true,
+    ),
+  }));
+  return { name: name.replaceAll(" - ", "-"), r, y, deckTop, deckLip, lbl, segs: renderedSegs };
+});
+
+// Vertical correlation beams connecting top & bottom decks on the largest shared-hit intervals
+const sharedTotals: Array<{ pMid: number; w: number }> = [];
+let scan = 0;
+for (const order of orders) {
+  if (order.hits.filter(Boolean).length >= 2) {
+    sharedTotals.push({ pMid: scan + order.chance * 0.5, w: order.chance });
+  }
+  scan += order.chance;
+}
+const beams = sharedTotals
+  .sort((a, b) => b.w - a.w)
+  .slice(0, 6)
+  .map((b) =>
+    polylinePath([
+      projectPoint({ x: X(b.pMid), y: deckY(names.length - 1), z: 0 }, cam),
+      projectPoint({ x: X(b.pMid), y: deckY(0), z: 0 }, cam),
+    ]),
+  );
+
+// Paint bottom-to-top for strict 3D painter's order
+const orderedDecks = [...decks].reverse();
 ---
 
 <p class="ex-figure"><strong>{(100 * together).toFixed(0)}<small>%</small></strong><span>複数点同時的中の確率</span></p>
 <svg
-  class="ex-orders"
-  viewBox={`0 0 ${w} ${names.length * (rowH + gap) - gap}`}
+  class="ex-svg-3d"
+  viewBox="0 0 680 264"
   role="img"
   aria-label={`${orders.length}通りの着順ごとに、${names.length}点の買い目の当たり外れを並べた図`}
 >
-  {names.map((name, r) => (
+  <g>
+    {beams.map((d) => <path class="ex-beam" d={d} />)}
+  </g>
+  {orderedDecks.map((deck) => (
     <g>
-      <text x="0" y={r * (rowH + gap) + rowH / 2 + 4}>{name.replaceAll(" - ", "-")}</text>
-      <rect class="lane" x={left} y={r * (rowH + gap)} width={w - left} height={rowH} />
-      {columns.filter((c) => c.hits[r]).map((c) => (
-        <rect
-          class:list={["hit", { "is-shared": c.hits.filter(Boolean).length >= 2 }]}
-          x={c.x.toFixed(2)}
-          y={r * (rowH + gap)}
-          width={Math.max(0.35, c.width - 0.25).toFixed(2)}
-          height={rowH}
-        />
+      <path class="ex-deck-lip" d={deck.deckLip} />
+      <path class="ex-deck" d={deck.deckTop} />
+      {deck.segs.map((seg) => (
+        <path class={seg.shared ? "ex-seg is-shared" : "ex-seg"} d={seg.top} />
       ))}
+      <text class="ex-deck-lbl" x={deck.lbl.x.toFixed(1)} y={(deck.lbl.y + 4).toFixed(1)} text-anchor="end">
+        {deck.name}
+      </text>
     </g>
   ))}
 </svg>
-<p class="ex-caption">
-  8頭 {orders.length} 順列を確率幅で展開（明色：2点以上同時的中）。
-</p>
+<div class="ex-legend">
+  <span><i class="is-shared"></i>2点以上同時的中（{(100 * together).toFixed(1)}%）</span>
+  <span><i class="is-single"></i>単独的中</span>
+  <span>8頭 {orders.length} 順列を確率幅で積層</span>
+</div>

@@ -10,12 +10,25 @@ function esc(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
+function hashId(seed: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
+}
+
 function estimateTextWidth(s: string): number {
   let w = 0;
   for (const ch of s) {
-    w += ch > "\u02ff" ? 12 : 6.6;
+    w += ch > "\u02ff" ? 11.4 : 6.6;
   }
   return w;
+}
+
+function truncateLabel(s: string, maxChars = 15): string {
+  return s.length > maxChars ? `${s.slice(0, maxChars - 1)}…` : s;
 }
 
 function computeTicks(
@@ -46,6 +59,10 @@ function decimalsOf(x: number): number {
   return 4;
 }
 
+function fiducial(x: number, y: number): string {
+  return `M${(x - 3.5).toFixed(1)} ${y.toFixed(1)}H${(x + 3.5).toFixed(1)}M${x.toFixed(1)} ${(y - 3.5).toFixed(1)}V${(y + 3.5).toFixed(1)}`;
+}
+
 function renderBarChart(spec: BarChartSpec): string {
   const values = spec.rows
     .map((r) => r.value)
@@ -58,57 +75,90 @@ function renderBarChart(spec: BarChartSpec): string {
   const isRatioOrSigned =
     spec.kind === "d" || spec.kind === "f1" || spec.kind === "f2" || spec.kind === "f3";
   const base = spec.mark !== null && isRatioOrSigned ? spec.mark : 0;
-  const lo = Math.min(base, ...all);
-  const hi = Math.max(base, ...all);
+  const loRaw = Math.min(base, ...all);
+  const hiRaw = Math.max(base, ...all);
+  const ticks = computeTicks(loRaw, hiRaw === loRaw ? loRaw + 1 : hiRaw, 4);
+  const lo = Math.min(loRaw, ticks.values[0]);
+  const hi = Math.max(hiRaw, ticks.values[ticks.values.length - 1]);
   const span = hi - lo || 1;
-  const at = (v: number): number => ((v - lo) / span) * 100;
-  const linePos = spec.mark !== null ? at(spec.mark) : null;
-  const markAlign =
-    linePos === null
-      ? ""
-      : linePos > 75
-        ? "translateX(-100%)"
-        : linePos < 25
-          ? "translateX(0)"
-          : "translateX(-50%)";
+  const topAbs = Math.max(Math.abs(lo), Math.abs(hi));
 
-  const markHeader =
-    spec.mark !== null && linePos !== null
-      ? `<div class="bar-mark-row"><span></span><div class="bar-lane"><span class="bar-mark-label" style="left:${linePos.toFixed(2)}%;transform:${markAlign}">${esc(spec.markName ? `${spec.markName} ` : "")}${esc(formatValue(spec.mark, spec.kind))}</span></div><span></span></div>`
-      : "";
+  const w = 640;
+  const padLeft = 148;
+  const padRight = 84;
+  const padTop = spec.mark !== null ? 32 : 18;
+  const padBottom = 26;
+  const rowPitch = 34;
+  const barH = 16;
+  const dx = 5;
+  const dy = -4;
+  const h = padTop + spec.rows.length * rowPitch + padBottom;
+  const plotW = w - padLeft - padRight;
+  const X = (v: number) => padLeft + ((v - lo) / span) * plotW;
 
-  const rowsHtml = spec.rows
-    .map((row) => {
-      const val = row.value;
-      const formatted = formatValue(val, spec.kind);
-      const refLine =
-        linePos !== null
-          ? `<span class="bar-ref" style="left:${linePos.toFixed(2)}%"></span>`
-          : "";
-      let fill = "";
-      if (val !== null && Number.isFinite(val)) {
-        const left = at(Math.min(val, base));
-        const width = Math.max(0.8, at(Math.max(val, base)) - left);
-        const cls =
-          spec.mark !== null && val < spec.mark
-            ? "bar-fill is-neg"
-            : spec.mark !== null && isRatioOrSigned && val > spec.mark
-              ? "bar-fill is-pos"
-              : val < 0
-                ? "bar-fill is-neg"
-                : "bar-fill";
-        fill = `<span class="${cls}" style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%"></span>`;
-      }
-      return `<div class="bar-row" title="${esc(`${row.label}: ${formatted}`)}"><span class="bar-label">${esc(row.label)}</span><div class="bar-lane">${refLine}${fill}</div><span class="bar-val">${esc(formatted)}</span></div>`;
+  const peakVal = Math.max(...values);
+
+  const gridSvg = ticks.values
+    .filter((v) => v >= lo - 1e-9 && v <= hi + 1e-9)
+    .map((v) => {
+      const px = X(v).toFixed(1);
+      const cls = v === base ? "svg-zero" : "svg-grid";
+      return `<line class="${cls}" x1="${px}" x2="${px}" y1="${padTop - 4}" y2="${h - padBottom}"/><text class="svg-axis" x="${px}" y="${h - 8}" text-anchor="middle">${esc(axisText(v, spec.kind, ticks.step, topAbs))}</text>`;
     })
     .join("");
 
-  return `<div class="bar-chart" role="img" aria-label="${esc(`${spec.title}。数値は表に掲載しています。`)}">${markHeader}${rowsHtml}</div>`;
+  const fiducials =
+    `<path class="svg-fiducial" d="${fiducial(padLeft, padTop - 4)}"/>` +
+    `<path class="svg-fiducial" d="${fiducial(w - padRight, padTop - 4)}"/>` +
+    `<path class="svg-fiducial" d="${fiducial(padLeft, h - padBottom)}"/>` +
+    `<path class="svg-fiducial" d="${fiducial(w - padRight, h - padBottom)}"/>`;
+
+  const refSvg =
+    spec.mark !== null
+      ? (() => {
+          const rx = X(spec.mark);
+          const anchor = rx > w - padRight - 70 ? "end" : rx < padLeft + 70 ? "start" : "middle";
+          const lbl = `${spec.markName ? `${spec.markName} ` : ""}${formatValue(spec.mark, spec.kind)}`;
+          return `<polygon class="bar3d-ref-strip" points="${rx.toFixed(1)},${padTop - 4} ${(rx + dx).toFixed(1)},${padTop - 4 + dy} ${(rx + dx).toFixed(1)},${h - padBottom + dy} ${rx.toFixed(1)},${h - padBottom}"/><line class="svg-ref" x1="${rx.toFixed(1)}" x2="${rx.toFixed(1)}" y1="${padTop - 6}" y2="${h - padBottom}"/><text class="svg-ref-label" x="${rx.toFixed(1)}" y="${padTop - 13}" text-anchor="${anchor}">${esc(lbl)}</text>`;
+        })()
+      : "";
+
+  const rowsSvg = spec.rows
+    .map((row, i) => {
+      const val = row.value;
+      const formatted = formatValue(val, spec.kind);
+      const y = padTop + i * rowPitch + (rowPitch - barH) * 0.5;
+      const lane = `<rect class="bar3d-track" x="${padLeft}" y="${y.toFixed(1)}" width="${plotW}" height="${barH}"/>`;
+      const lbl = `<text class="bar3d-label" x="${padLeft - 10}" y="${(y + barH * 0.5 + 4).toFixed(1)}" text-anchor="end">${esc(truncateLabel(row.label))}</text>`;
+      const valText = `<text class="bar3d-val" x="${w - 4}" y="${(y + barH * 0.5 + 4).toFixed(1)}" text-anchor="end">${esc(formatted)}</text>`;
+
+      let bar = "";
+      if (val !== null && Number.isFinite(val)) {
+        const x0 = X(Math.min(val, base));
+        const x1 = X(Math.max(val, base));
+        const bw = Math.max(2.2, x1 - x0);
+        const rx = x0 + bw;
+        const isNeg = (spec.mark !== null && val < spec.mark) || val < 0;
+        const isPeak =
+          !isNeg &&
+          ((spec.mark !== null && isRatioOrSigned && val > spec.mark) ||
+            (spec.rows.length > 1 && Math.abs(val - peakVal) <= 1e-12 && val > 0));
+        const tone = isNeg ? "bar3d-neg" : isPeak ? "bar3d-peak" : "bar3d-std";
+        const front = `<rect class="b3-front" x="${x0.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${barH}"/>`;
+        const top = `<polygon class="b3-top" points="${x0.toFixed(1)},${y.toFixed(1)} ${(x0 + dx).toFixed(1)},${(y + dy).toFixed(1)} ${(rx + dx).toFixed(1)},${(y + dy).toFixed(1)} ${rx.toFixed(1)},${y.toFixed(1)}"/>`;
+        const side = `<polygon class="b3-side" points="${rx.toFixed(1)},${y.toFixed(1)} ${(rx + dx).toFixed(1)},${(y + dy).toFixed(1)} ${(rx + dx).toFixed(1)},${(y + barH + dy).toFixed(1)} ${rx.toFixed(1)},${(y + barH).toFixed(1)}"/>`;
+        bar = `<g class="bar3d-group ${tone}"><title>${esc(`${row.label}: ${formatted}`)}</title>${front}${top}${side}</g>`;
+      }
+      return `${lane}${bar}${lbl}${valText}`;
+    })
+    .join("");
+
+  return `<svg class="bar-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(`${spec.title}。数値は表に掲載しています。`)}">${gridSvg}${fiducials}${rowsSvg}${refSvg}</svg>`;
 }
 
-function renderLineChart(spec: LineChartSpec): string {
+function renderLineChart(spec: LineChartSpec): { body: string; inspectAttr: string } {
   const w = 640;
-  const h = 230;
+  const h = 240;
   const xs = spec.x.map((v, i) => (typeof v === "number" ? v : i));
   const texts = spec.x.some((v) => typeof v !== "number")
     ? spec.x.map((v) => String(v))
@@ -119,7 +169,10 @@ function renderLineChart(spec: LineChartSpec): string {
   ].filter((v): v is number => v !== null && Number.isFinite(v));
 
   if (xs.length === 0 || allY.length === 0) {
-    return `<p class="chart-empty">グラフに表示できる値がありません。</p>`;
+    return {
+      body: `<p class="chart-empty">グラフに表示できる値がありません。</p>`,
+      inspectAttr: "",
+    };
   }
 
   let lo = Math.min(...allY);
@@ -137,9 +190,9 @@ function renderLineChart(spec: LineChartSpec): string {
   const xTicks = computeTicks(xs[0], xs[xs.length - 1], 6, wholeX);
 
   const yLabels = yTicks.values.map((v) => axisText(v, spec.kind, yTicks.step, top));
-  const padLeft = Math.max(46, Math.max(...yLabels.map(estimateTextWidth)) + 14);
-  const padRight = 18;
-  const padTop = 18;
+  const padLeft = Math.max(48, Math.max(...yLabels.map(estimateTextWidth)) + 14);
+  const padRight = 56;
+  const padTop = 20;
   const padBottom = spec.xName ? 46 : 30;
 
   const yMin = yTicks.values[0];
@@ -162,13 +215,26 @@ function renderLineChart(spec: LineChartSpec): string {
     ? xs.filter((_, i) => i % Math.max(1, Math.ceil(xs.length / 6)) === 0)
     : xTicks.values.filter((v) => v >= xMin - 1e-9 && v <= xMax + 1e-9);
 
+  const xGridSvg = xMarkValues
+    .map((v) => {
+      const px = X(v).toFixed(1);
+      return `<line class="svg-grid-v" x1="${px}" x2="${px}" y1="${padTop}" y2="${h - padBottom}"/>`;
+    })
+    .join("");
+
   const xLabelsSvg = xMarkValues
     .map((v) => {
       const label = texts ? (texts[v] ?? "") : formatNumber(v, decimalsOf(xTicks.step));
-      const overRight = X(v) + estimateTextWidth(label) / 2 > w;
-      return `<text class="svg-axis" x="${overRight ? w - 2 : X(v).toFixed(1)}" y="${h - padBottom + 20}" text-anchor="${overRight ? "end" : "middle"}">${esc(label)}</text>`;
+      const overRight = X(v) + estimateTextWidth(label) / 2 > w - padRight + 10;
+      return `<text class="svg-axis" x="${overRight ? w - padRight : X(v).toFixed(1)}" y="${h - padBottom + 20}" text-anchor="${overRight ? "end" : "middle"}">${esc(label)}</text>`;
     })
     .join("");
+
+  const fiducials =
+    `<path class="svg-fiducial" d="${fiducial(padLeft, padTop)}"/>` +
+    `<path class="svg-fiducial" d="${fiducial(w - padRight, padTop)}"/>` +
+    `<path class="svg-fiducial" d="${fiducial(padLeft, h - padBottom)}"/>` +
+    `<path class="svg-fiducial" d="${fiducial(w - padRight, h - padBottom)}"/>`;
 
   const xTitleSvg = spec.xName
     ? `<text class="svg-axis-title" x="${w - padRight}" y="${h - 6}" text-anchor="end">${esc(spec.xName)}</text>`
@@ -179,48 +245,91 @@ function renderLineChart(spec: LineChartSpec): string {
       ? `<line class="svg-ref" x1="${padLeft}" x2="${w - padRight}" y1="${Y(spec.mark).toFixed(1)}" y2="${Y(spec.mark).toFixed(1)}"/>${spec.markName ? `<text class="svg-ref-label" x="${w - padRight - 4}" y="${Math.max(padTop + 10, Y(spec.mark) - 5).toFixed(1)}" text-anchor="end">${esc(spec.markName)} ${esc(formatValue(spec.mark, spec.kind))}</text>` : ""}`
       : "";
 
+  const gradId = `lc-grad-${hashId(`${spec.title}|${spec.series.length}|${spec.x.length}`)}`;
+  const palette = [
+    { color: "var(--accent-gold)", width: "2.1", dash: "" },
+    { color: "var(--accent-blue)", width: "1.9", dash: "" },
+    { color: "var(--text-secondary)", width: "1.5", dash: `stroke-dasharray="5 3"` },
+  ];
+
   const seriesSvg = spec.series
     .map((series, idx) => {
-      const colorVar = idx === 0 ? "var(--accent-blue)" : "var(--accent-emerald)";
+      const style = palette[Math.min(idx, palette.length - 1)];
       let path = "";
       let area = "";
-      const pts: Array<[number, number]> = [];
+      let extra = "";
+      const pts: Array<[number, number, number]> = [];
       series.values.forEach((v, i) => {
         if (v === null || !Number.isFinite(v)) return;
         const px = X(xs[i]);
         const py = Y(v);
         path += `${pts.length === 0 ? "M" : "L"}${px.toFixed(1)} ${py.toFixed(1)}`;
-        pts.push([px, py]);
+        pts.push([px, py, v]);
       });
       if (idx === 0 && pts.length > 1) {
         const baseY = Y(yMin).toFixed(1);
-        area = `<path class="svg-area" d="${path}L${pts[pts.length - 1][0].toFixed(1)} ${baseY}L${pts[0][0].toFixed(1)} ${baseY}Z"/>`;
+        area =
+          `<path class="svg-area-gold" d="${path}L${pts[pts.length - 1][0].toFixed(1)} ${baseY}L${pts[0][0].toFixed(1)} ${baseY}Z" fill="url(#${gradId})"/>` +
+          `<path class="svg-shadow" d="${path}" transform="translate(3,5)"/>` +
+          `<path class="svg-halo" d="${path}" stroke="${style.color}"/>`;
+        const last = pts[pts.length - 1];
+        extra =
+          `<line class="s3d-drop" x1="${last[0].toFixed(1)}" x2="${last[0].toFixed(1)}" y1="${last[1].toFixed(1)}" y2="${baseY}"/>` +
+          `<circle class="s3d-peak-ring" cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="7"/>` +
+          `<circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3.4" fill="${style.color}" stroke="var(--surface)" stroke-width="1.6"/>` +
+          `<text class="svg-end-label" x="${(last[0] + 10).toFixed(1)}" y="${(last[1] + 4).toFixed(1)}">${esc(formatValue(last[2], spec.kind))}</text>`;
       }
       const dots =
-        pts.length <= 28
+        pts.length <= 24
           ? pts
-              .map(([px, py]) => `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.2" fill="${colorVar}" stroke="var(--surface)" stroke-width="1.5"/>`)
+              .map(([px, py]) => `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2.7" fill="${style.color}" stroke="var(--surface)" stroke-width="1.4"/>`)
               .join("")
           : "";
-      return `${area}<path class="svg-line" d="${path}" stroke="${colorVar}"/>${dots}`;
+      return `${area}<path class="svg-line" d="${path}" stroke="${style.color}" stroke-width="${style.width}" ${style.dash}/>${dots}${extra}`;
     })
     .join("");
 
   const legend =
     spec.series.length > 0
       ? `<div class="chart-legend">${spec.series
-          .map(
-            (s, i) =>
-              `<span><i style="background:${i === 0 ? "var(--accent-blue)" : "var(--accent-emerald)"}"></i>${esc(s.name)}</span>`,
-          )
+          .map((s, i) => {
+            const st = palette[Math.min(i, palette.length - 1)];
+            const dashed = i >= 2 ? " is-dashed" : "";
+            return `<span><i class="swatch${dashed}" style="background:${st.color}"></i>${esc(s.name)}</span>`;
+          })
           .join("")}</div>`
       : "";
 
-  return `${legend}<svg class="line-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(`${spec.title}。数値は表に掲載しています。`)}">${gridSvg}${refSvg}${seriesSvg}${xLabelsSvg}${xTitleSvg}</svg>`;
+  const cursorSvg = `<g class="svg-cursor" data-cursor hidden><line class="svg-cursor-line" y1="${padTop}" y2="${h - padBottom}"/><circle class="svg-cursor-dot" r="4"/></g>`;
+  const xLabels = spec.x.map((v) =>
+    typeof v === "number" ? formatNumber(v, decimalsOf(xTicks.step)) : String(v),
+  );
+  const inspectPayload = JSON.stringify({
+    xLabels,
+    xs,
+    series: spec.series.map((s) => ({ name: s.name, values: s.values })),
+    kind: spec.kind,
+    w,
+    h,
+    padLeft,
+    padRight,
+    padTop,
+    padBottom,
+    xMin,
+    xMax,
+    yMin,
+    yMax,
+  });
+
+  const body = `${legend}<svg class="line-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(`${spec.title}。数値は表に掲載しています。`)}"><defs><linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" class="svg-area-top"/><stop offset="100%" class="svg-area-bot"/></linearGradient></defs>${xGridSvg}${gridSvg}${fiducials}${refSvg}${seriesSvg}${cursorSvg}${xLabelsSvg}${xTitleSvg}</svg>`;
+  return { body, inspectAttr: ` data-line-inspect="${esc(inspectPayload)}"` };
 }
 
 export function renderChartHtml(spec: ChartSpec): string {
-  const body =
-    spec.type === "bar" ? renderBarChart(spec) : renderLineChart(spec);
-  return `<section class="chart-card"><h3 class="card-heading">${esc(spec.title)}</h3>${body}</section>`;
+  const kicker = spec.type === "bar" ? "CHART · BAR" : "CHART · CURVE";
+  if (spec.type === "bar") {
+    return `<section class="chart-card"><div class="chart-card-head"><div><span class="card-kicker">${kicker}</span><h3 class="card-heading">${esc(spec.title)}</h3></div></div>${renderBarChart(spec)}</section>`;
+  }
+  const { body, inspectAttr } = renderLineChart(spec);
+  return `<section class="chart-card"${inspectAttr}><div class="chart-card-head"><div><span class="card-kicker">${kicker}</span><h3 class="card-heading">${esc(spec.title)}</h3></div><span class="chart-readout" data-chart-readout></span></div>${body}</section>`;
 }

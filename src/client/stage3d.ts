@@ -2,6 +2,7 @@ import { simulatePathsTs } from "../lib/quantFallback";
 import {
   BETS,
   DEFAULT_DESKTOP_CAMERA,
+  DEFAULT_MOBILE_CAMERA,
   extractManifold,
   FIRST_SEED,
   type ManifoldData,
@@ -14,6 +15,12 @@ import { initWasmEngine, simulatePaths } from "./wasmLoader";
 
 const SWEEP_MS = 1300;
 const MOBILE_BREAKPOINT = 900;
+const FRICTION = 0.92;
+const STOP_VEL = 0.00025;
+
+function fiducialPath(x: number, y: number): string {
+  return `M${(x - 4).toFixed(1)} ${y.toFixed(1)}H${(x + 4).toFixed(1)}M${x.toFixed(1)} ${(y - 4).toFixed(1)}V${(y + 4).toFixed(1)}`;
+}
 
 function computeManifold(seed: number, usingWasm: boolean): ManifoldData {
   const started = performance.now();
@@ -36,7 +43,11 @@ function mountStage3D(stage: HTMLElement, usingWasm: boolean): void {
   const againBtn = stage.querySelector<HTMLButtonElement>("[data-stage-again]");
   if (!svg || !plot) return;
 
+  const cagePaths = Array.from(svg.querySelectorAll<SVGPathElement>("[data-layer='cage'] path.s3d-cage"));
+  const yAxisTexts = Array.from(svg.querySelectorAll<SVGTextElement>("[data-layer='cage'] text.s3d-y-text"));
+  const fiducialPaths = Array.from(svg.querySelectorAll<SVGPathElement>("[data-layer='cage'] path.s3d-fiducial"));
   const floorPaths = Array.from(svg.querySelectorAll<SVGPathElement>("[data-layer='floor'] path.s3d-floor"));
+  const peakFloorPath = svg.querySelector<SVGPathElement>("[data-layer='floor'] path.s3d-peak-floor");
   const axisTexts = Array.from(svg.querySelectorAll<SVGTextElement>("[data-layer='floor'] text.s3d-axis-text"));
   const zeroFill = svg.querySelector<SVGPathElement>("[data-layer='zero'] path.s3d-zero-fill");
   const zeroEdge = svg.querySelector<SVGPathElement>("[data-layer='zero'] path.s3d-zero-edge");
@@ -45,22 +56,32 @@ function mountStage3D(stage: HTMLElement, usingWasm: boolean): void {
   const sliceCurtains = sliceGroups.map((g) => g.querySelector<SVGPathElement>("path.s3d-curtain"));
   const sliceRidges = sliceGroups.map((g) => g.querySelector<SVGPathElement>("path.s3d-ridge"));
   const ribPaths = Array.from(svg.querySelectorAll<SVGPathElement>("[data-layer='ribs'] path.s3d-rib"));
+  const peakCurtain = svg.querySelector<SVGPathElement>("[data-layer='peak'] path.s3d-peak-curtain");
   const dropPath = svg.querySelector<SVGPathElement>("[data-layer='peak'] path.s3d-drop");
   const dropDot = svg.querySelector<SVGCircleElement>("[data-layer='peak'] circle.s3d-drop-dot");
   const peakHalo = svg.querySelector<SVGPathElement>("[data-layer='peak'] path.s3d-peak-halo");
   const peakLine = svg.querySelector<SVGPathElement>("[data-layer='peak'] path.s3d-peak");
+  const peakRing = svg.querySelector<SVGCircleElement>("[data-layer='peak'] circle.s3d-peak-ring");
   const peakDot = svg.querySelector<SVGCircleElement>("[data-layer='peak'] circle.s3d-peak-dot");
+  const peakLeader = svg.querySelector<SVGPathElement>("[data-layer='peak'] path.s3d-leader");
   const peakValText = svg.querySelector<SVGTextElement>("[data-layer='peak'] text.s3d-peak-value");
   const peakSubText = svg.querySelector<SVGTextElement>("[data-layer='peak'] text.s3d-peak-sub");
 
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const canHover = window.matchMedia("(hover: hover)").matches;
 
+  const isMobile = () => window.innerWidth < MOBILE_BREAKPOINT;
+  const baseCam = () => (isMobile() ? DEFAULT_MOBILE_CAMERA : DEFAULT_DESKTOP_CAMERA);
+
   let data = computeManifold(FIRST_SEED, usingWasm);
-  let yaw = DEFAULT_DESKTOP_CAMERA.yaw;
-  let pitch = DEFAULT_DESKTOP_CAMERA.pitch;
+  let yaw = baseCam().yaw;
+  let pitch = baseCam().pitch;
+  let velYaw = 0;
+  let velPitch = 0;
   let userDragged = false;
   let dragging = false;
+  let lastX = 0;
+  let lastY = 0;
   let dragStartX = 0;
   let dragStartY = 0;
   let dragBaseYaw = yaw;
@@ -74,7 +95,7 @@ function mountStage3D(stage: HTMLElement, usingWasm: boolean): void {
   let inView = true;
   let rafId = 0;
 
-  const isMobile = () => window.innerWidth < MOBILE_BREAKPOINT;
+  const hasMomentum = () => !dragging && Math.hypot(velYaw, velPitch) > STOP_VEL;
 
   const updateHud = () => {
     if (hudEngine) hudEngine.textContent = usingWasm ? "WASM" : "TS";
@@ -85,6 +106,9 @@ function mountStage3D(stage: HTMLElement, usingWasm: boolean): void {
 
   const render = (now: number) => {
     const mobile = isMobile();
+    svg.setAttribute("preserveAspectRatio", mobile ? "xMidYMid meet" : "xMidYMid slice");
+    const camCfg = baseCam();
+
     const orbitYaw = reduced || userDragged ? 0 : Math.sin(now * 0.00042) * 0.12;
     const orbitPitch = reduced || userDragged ? 0 : Math.cos(now * 0.00031) * 0.045;
 
@@ -102,15 +126,28 @@ function mountStage3D(stage: HTMLElement, usingWasm: boolean): void {
       {
         yaw: effYaw,
         pitch: effPitch,
-        dist: mobile ? 4.9 : DEFAULT_DESKTOP_CAMERA.dist,
-        focal: mobile ? 760 : DEFAULT_DESKTOP_CAMERA.focal,
-        cx: mobile ? 600 : DEFAULT_DESKTOP_CAMERA.cx,
-        cy: mobile ? 360 : DEFAULT_DESKTOP_CAMERA.cy,
+        dist: camCfg.dist,
+        focal: camCfg.focal,
+        cx: camCfg.cx,
+        cy: camCfg.cy,
       },
       sweep,
     );
 
+    frame.cageLines.forEach((d, i) => cagePaths[i]?.setAttribute("d", d));
+    frame.yAxisTicks.forEach((lbl, i) => {
+      const el = yAxisTexts[i];
+      if (!el) return;
+      el.setAttribute("x", lbl.x.toFixed(1));
+      el.setAttribute("y", lbl.y.toFixed(1));
+      el.textContent = lbl.text;
+    });
+    frame.cornerTicks.forEach((pt, i) => {
+      fiducialPaths[i]?.setAttribute("d", fiducialPath(pt.x, pt.y));
+    });
+
     frame.floorLines.forEach((d, i) => floorPaths[i]?.setAttribute("d", d));
+    peakFloorPath?.setAttribute("d", frame.peakFloorD);
     frame.axisLabels.forEach((lbl, i) => {
       const el = axisTexts[i];
       if (!el) return;
@@ -118,6 +155,7 @@ function mountStage3D(stage: HTMLElement, usingWasm: boolean): void {
       el.setAttribute("y", lbl.y.toFixed(1));
       el.textContent = lbl.text;
     });
+
     zeroFill?.setAttribute("d", frame.zeroPlaneD);
     zeroEdge?.setAttribute("d", frame.zeroEdgeD);
     if (zeroText) {
@@ -142,27 +180,28 @@ function mountStage3D(stage: HTMLElement, usingWasm: boolean): void {
       el.setAttribute("stroke-opacity", rib.opacity.toFixed(3));
     });
 
+    peakCurtain?.setAttribute("d", frame.peakCurtainD);
     dropPath?.setAttribute("d", frame.peakDropD);
     dropDot?.setAttribute("cx", frame.peakPlanePoint.x.toFixed(1));
     dropDot?.setAttribute("cy", frame.peakPlanePoint.y.toFixed(1));
     peakHalo?.setAttribute("d", frame.peakPath);
     peakLine?.setAttribute("d", frame.peakPath);
+    peakRing?.setAttribute("cx", frame.peakPoint.x.toFixed(1));
+    peakRing?.setAttribute("cy", frame.peakPoint.y.toFixed(1));
     peakDot?.setAttribute("cx", frame.peakPoint.x.toFixed(1));
     peakDot?.setAttribute("cy", frame.peakPoint.y.toFixed(1));
+    peakLeader?.setAttribute("d", frame.peakLeaderD);
 
-    const labelLeft = frame.peakPoint.x > 1010;
-    const lx = labelLeft ? frame.peakPoint.x - 14 : frame.peakPoint.x + 12;
-    const anchor = labelLeft ? "end" : "start";
     if (peakValText) {
-      peakValText.setAttribute("x", lx.toFixed(1));
-      peakValText.setAttribute("y", (frame.peakPoint.y - 6).toFixed(1));
-      peakValText.setAttribute("text-anchor", anchor);
+      peakValText.setAttribute("x", frame.peakLabelAnchor.x.toFixed(1));
+      peakValText.setAttribute("y", (frame.peakLabelAnchor.y - 4).toFixed(1));
+      peakValText.setAttribute("text-anchor", frame.peakLabelAnchor.align);
       peakValText.textContent = `${frame.peakRoiPct}%`;
     }
     if (peakSubText) {
-      peakSubText.setAttribute("x", lx.toFixed(1));
-      peakSubText.setAttribute("y", (frame.peakPoint.y + 12).toFixed(1));
-      peakSubText.setAttribute("text-anchor", anchor);
+      peakSubText.setAttribute("x", frame.peakLabelAnchor.x.toFixed(1));
+      peakSubText.setAttribute("y", (frame.peakLabelAnchor.y + 13).toFixed(1));
+      peakSubText.setAttribute("text-anchor", frame.peakLabelAnchor.align);
     }
 
     if (hudAngle) {
@@ -179,21 +218,34 @@ function mountStage3D(stage: HTMLElement, usingWasm: boolean): void {
       const p = Math.min(1, (now - sweepStart) / SWEEP_MS);
       sweep = 1 - (1 - p) ** 3;
     }
+    if (hasMomentum()) {
+      yaw += velYaw;
+      pitch = Math.max(0.06, Math.min(1.15, pitch + velPitch));
+      velYaw *= FRICTION;
+      velPitch *= FRICTION;
+      if (!hasMomentum()) {
+        velYaw = 0;
+        velPitch = 0;
+      }
+    }
     render(now);
-    if (!reduced || dragging) {
+    if (!reduced || dragging || hasMomentum()) {
       rafId = window.requestAnimationFrame(loop);
     }
   };
 
   const ensureLoop = () => {
-    if (!rafId && inView && !document.hidden && (!reduced || dragging)) {
+    if (!rafId && inView && !document.hidden && (!reduced || dragging || hasMomentum())) {
       rafId = window.requestAnimationFrame(loop);
     }
   };
 
   const resetCamera = () => {
-    yaw = DEFAULT_DESKTOP_CAMERA.yaw;
-    pitch = DEFAULT_DESKTOP_CAMERA.pitch;
+    const camCfg = baseCam();
+    yaw = camCfg.yaw;
+    pitch = camCfg.pitch;
+    velYaw = 0;
+    velPitch = 0;
     userDragged = false;
     if (resetBtn) resetBtn.hidden = true;
     render(performance.now());
@@ -210,13 +262,16 @@ function mountStage3D(stage: HTMLElement, usingWasm: boolean): void {
     ensureLoop();
   };
 
-  // Drag-to-orbit camera
   plot.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
     dragging = true;
     userDragged = true;
+    velYaw = 0;
+    velPitch = 0;
     dragStartX = e.clientX;
     dragStartY = e.clientY;
+    lastX = e.clientX;
+    lastY = e.clientY;
     dragBaseYaw = yaw;
     dragBasePitch = pitch;
     plot.classList.add("is-dragging");
@@ -227,6 +282,10 @@ function mountStage3D(stage: HTMLElement, usingWasm: boolean): void {
 
   plot.addEventListener("pointermove", (e) => {
     if (!dragging) return;
+    velYaw = (e.clientX - lastX) * 0.0075;
+    velPitch = (e.clientY - lastY) * 0.0065;
+    lastX = e.clientX;
+    lastY = e.clientY;
     const dx = e.clientX - dragStartX;
     const dy = e.clientY - dragStartY;
     yaw = dragBaseYaw + dx * 0.0075;
@@ -238,6 +297,7 @@ function mountStage3D(stage: HTMLElement, usingWasm: boolean): void {
     if (!dragging) return;
     dragging = false;
     plot.classList.remove("is-dragging");
+    ensureLoop();
   };
   plot.addEventListener("pointerup", endDrag);
   plot.addEventListener("pointercancel", endDrag);

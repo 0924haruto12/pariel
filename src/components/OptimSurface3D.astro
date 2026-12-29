@@ -1,7 +1,7 @@
 ---
 import { buildOptimSurface3D } from "../lib/svg3d";
 
-const cam = { yaw: -0.58, pitch: 0.48, dist: 3.9, focal: 520, cx: 280, cy: 174 };
+const cam = { yaw: -0.58, pitch: 0.48, dist: 3.9, focal: 520, cx: 280, cy: 170 };
 const frame = buildOptimSurface3D(cam, 1);
 ---
 
@@ -15,18 +15,31 @@ const frame = buildOptimSurface3D(cam, 1);
       {frame.baseLines.map((d) => (
         <path class="s3d-floor" d={d} />
       ))}
-    </g>
-    <g data-optim-layer="u">
-      {frame.uLines.map((l) => (
-        <path class="optim-wire" d={l.d} />
+      {frame.contours.map((d) => (
+        <path class="optim-contour" d={d} />
       ))}
+      {frame.cageLines.map((d) => (
+        <path class="s3d-cage" d={d} />
+      ))}
+      <path class="optim-shadow" d={frame.descentShadowPath} />
     </g>
-    <g data-optim-layer="v">
-      {frame.vLines.map((l) => (
-        <path class="optim-wire" d={l.d} />
+    <g data-optim-layer="quads">
+      {frame.quads.map((q) => (
+        <path
+          class="optim-quad"
+          d={q.d}
+          fill-opacity={(0.08 + q.shade * 0.44).toFixed(3)}
+        />
       ))}
     </g>
     <g data-optim-layer="descent">
+      {frame.stepDrops.map((sd) => (
+        <path
+          class="s3d-drop"
+          d={sd.d}
+          opacity={sd.visible ? "0.42" : "0"}
+        />
+      ))}
       <path class="s3d-peak-halo" d={frame.descentGlow} />
       <path class="s3d-peak" d={frame.descentPath} />
       {frame.stepPoints.map((pt) => (
@@ -39,16 +52,22 @@ const frame = buildOptimSurface3D(cam, 1);
         />
       ))}
       <circle
-        class="s3d-peak-dot"
-        cx={frame.headPoint.x.toFixed(1)}
-        cy={frame.headPoint.y.toFixed(1)}
-        r="3.8"
+        class="optim-min-ring is-outer"
+        cx={frame.minimumPoint.x.toFixed(1)}
+        cy={frame.minimumPoint.y.toFixed(1)}
+        r="11"
       />
       <circle
         class="optim-min-ring"
         cx={frame.minimumPoint.x.toFixed(1)}
         cy={frame.minimumPoint.y.toFixed(1)}
-        r="6.5"
+        r="6"
+      />
+      <circle
+        class="s3d-peak-dot"
+        cx={frame.headPoint.x.toFixed(1)}
+        cy={frame.headPoint.y.toFixed(1)}
+        r="3.8"
       />
     </g>
     <g data-optim-layer="labels">
@@ -64,7 +83,10 @@ const frame = buildOptimSurface3D(cam, 1);
       ))}
     </g>
   </svg>
-  <span class="optim-caption">L(β) convex NLL · Newton-LM descent</span>
+  <div class="optim-foot">
+    <span class="optim-caption">L(β) convex NLL · Newton-LM</span>
+    <span class="optim-hint">ドラッグで3D回転</span>
+  </div>
 </div>
 
 <script>

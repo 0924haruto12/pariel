@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { parityGaps } from "../../lib/exhibits";
 import { TOLERANCE } from "../../lib/goldenCheck";
 import { type QuantKernel, setQuantKernel, tsQuantKernel } from "../../lib/quantEngine";
+import { polylinePath, projectPoint } from "../../lib/svg3d";
 import * as wasm from "../../wasm/pariel_core.js";
 
 // ビルド時にも本物の WASM で照合する。
@@ -23,29 +24,96 @@ const gaps = parityGaps();
 setQuantKernel(tsQuantKernel);
 
 const passed = gaps.filter((gap) => gap <= TOLERANCE).length;
-const columns = 48;
-const level = (gap: number) => (gap > TOLERANCE ? "bad" : gap === 0 ? "exact" : "near");
 const exact = gaps.filter((gap) => gap === 0).length;
+const near = passed - exact;
+const cols = 24;
+const rows = Math.ceil(gaps.length / cols);
+const level = (gap: number) => (gap > TOLERANCE ? "bad" : gap === 0 ? "exact" : "near");
+
+const cam = { yaw: -0.34, pitch: 0.66, dist: 4.2, focal: 700, cx: 340, cy: 124 };
+const xMin = -1.36;
+const xMax = 1.36;
+const zMin = -0.74;
+const zMax = 0.74;
+const topY = 0.06;
+const botY = -0.1;
+const cw = (xMax - xMin) / cols;
+const ch = (zMax - zMin) / rows;
+const inset = 0.14;
+
+const frontWall = polylinePath(
+  [
+    projectPoint({ x: xMin, y: botY, z: zMax }, cam),
+    projectPoint({ x: xMax, y: botY, z: zMax }, cam),
+    projectPoint({ x: xMax, y: topY, z: zMax }, cam),
+    projectPoint({ x: xMin, y: topY, z: zMax }, cam),
+  ],
+  true,
+);
+const rightWall = polylinePath(
+  [
+    projectPoint({ x: xMax, y: botY, z: zMax }, cam),
+    projectPoint({ x: xMax, y: botY, z: zMin }, cam),
+    projectPoint({ x: xMax, y: topY, z: zMin }, cam),
+    projectPoint({ x: xMax, y: topY, z: zMax }, cam),
+  ],
+  true,
+);
+const waferTop = polylinePath(
+  [
+    projectPoint({ x: xMin, y: topY, z: zMin }, cam),
+    projectPoint({ x: xMax, y: topY, z: zMin }, cam),
+    projectPoint({ x: xMax, y: topY, z: zMax }, cam),
+    projectPoint({ x: xMin, y: topY, z: zMax }, cam),
+  ],
+  true,
+);
+
+const tiles = gaps.map((gap, i) => {
+  const c = i % cols;
+  const r = Math.floor(i / cols);
+  const x0 = xMin + (c + inset) * cw;
+  const x1 = xMin + (c + 1 - inset) * cw;
+  const z0 = zMin + (r + inset) * ch;
+  const z1 = zMin + (r + 1 - inset) * ch;
+  const d = polylinePath(
+    [
+      projectPoint({ x: x0, y: topY + 0.004, z: z0 }, cam),
+      projectPoint({ x: x1, y: topY + 0.004, z: z0 }, cam),
+      projectPoint({ x: x1, y: topY + 0.004, z: z1 }, cam),
+      projectPoint({ x: x0, y: topY + 0.004, z: z1 }, cam),
+    ],
+    true,
+  );
+  return { d, cls: `ex-tile is-${level(gap)}` };
+});
+
+const lblStart = projectPoint({ x: xMin, y: topY + 0.02, z: zMin - 0.05 }, cam);
+const lblEnd = projectPoint({ x: xMax, y: botY - 0.02, z: zMax + 0.14 }, cam);
+const lblTol = projectPoint({ x: xMin, y: botY - 0.02, z: zMax + 0.14 }, cam);
 ---
 
 <p class="ex-figure"><strong>{passed}<small> / {gaps.length}</small></strong><span>参照値一致</span></p>
 <svg
-  class="ex-cells"
-  viewBox={`0 0 ${columns * 10 - 2} ${Math.ceil(gaps.length / columns) * 10 - 2}`}
+  class="ex-svg-3d"
+  viewBox="0 0 680 244"
   role="img"
   aria-label={`${gaps.length}個の値のうち${passed}個が一致`}
 >
-  {gaps.map((gap, i) => (
-    <rect
-      class={`is-${level(gap)}`}
-      x={(i % columns) * 10}
-      y={Math.floor(i / columns) * 10}
-      width="8"
-      height="8"
-      rx="1.5"
-    />
-  ))}
+  <path class="ex-wafer-front" d={frontWall} />
+  <path class="ex-wafer-side" d={rightWall} />
+  <path class="ex-wafer-top" d={waferTop} />
+  <g>
+    {tiles.map((tile) => (
+      <path class={tile.cls} d={tile.d} />
+    ))}
+  </g>
+  <text class="s3d-axis-text" x={lblStart.x.toFixed(1)} y={lblStart.y.toFixed(1)} text-anchor="start">#001</text>
+  <text class="s3d-axis-text" x={lblTol.x.toFixed(1)} y={(lblTol.y + 8).toFixed(1)} text-anchor="start">TOL ≤ 1e-9</text>
+  <text class="s3d-axis-text" x={lblEnd.x.toFixed(1)} y={(lblEnd.y + 8).toFixed(1)} text-anchor="end">#{gaps.length}</text>
 </svg>
-<p class="ex-caption">
-  1マス = 1参照値。完全一致 {exact} 件、最大相対誤差 {Math.max(...gaps).toExponential(1)}。
-</p>
+<div class="ex-legend">
+  <span><i class="is-exact"></i>完全一致 {exact}</span>
+  <span><i class="is-near"></i>≤ 1e-9 {near}</span>
+  <span>最大相対誤差 {Math.max(...gaps).toExponential(1)}</span>
+</div>

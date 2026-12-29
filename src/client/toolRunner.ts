@@ -8,8 +8,9 @@ import {
   readQueryInputs,
   saveToolInputs,
 } from "../lib/storage";
+import { renderTableHtml } from "../lib/tableHtml";
 import { getDefaultRawInputs, getDemoBySlug, runTool } from "../lib/tools";
-import { BadInputError, type DemoDef, type RawInputs, type ToolResult } from "../lib/types";
+import { BadInputError, type DemoDef, type RawInputs, type ToolResult, type ValueKind } from "../lib/types";
 import { renderChartHtml } from "./chart";
 import { initWasmEngine } from "./wasmLoader";
 
@@ -38,50 +39,7 @@ function renderResultHtml(result: ToolResult, engineBadge = ""): string {
 
   const chartsHtml = result.charts.map(renderChartHtml).join("");
 
-  const tablesHtml = result.tables
-    .map((tbl, idx) => {
-      const titleHtml = tbl.title
-        ? `<h3 class="card-heading">${esc(tbl.title)}</h3>`
-        : `<h3 class="card-heading">計算結果の内訳</h3>`;
-      const ths = tbl.head
-        .map((h) => {
-          const align = h.kind === "s" ? "left" : "right";
-          return `<th class="align-${align}">${esc(h.label)}</th>`;
-        })
-        .join("");
-      const trs = tbl.rows
-        .map((row) => {
-          const tds = row
-            .map((cell, ci) => {
-              const kind = tbl.head[ci]?.kind ?? "s";
-              const align = kind === "s" ? "left" : "right";
-              const val = formatValue(cell, kind);
-              const isAlert = kind === "s" && val === "トリガミ";
-              const isNeg =
-                kind === "d" && typeof cell === "number" && cell < 0;
-              const isPos =
-                kind === "d" && typeof cell === "number" && cell > 0;
-              const cls = [
-                `align-${align}`,
-                isAlert ? "badge-cell" : "",
-                isNeg ? "val-neg" : "",
-                isPos ? "val-pos" : "",
-              ]
-                .filter(Boolean)
-                .join(" ");
-              const inner = isAlert
-                ? `<span class="status-badge is-bad">${esc(val)}</span>`
-                : esc(val);
-              return `<td class="${cls}">${inner}</td>`;
-            })
-            .join("");
-          return `<tr>${tds}</tr>`;
-        })
-        .join("");
-      const noteHtml = tbl.note ? `<p class="table-note">${esc(tbl.note)}</p>` : "";
-      return `<section class="table-card"><div class="table-card-head">${titleHtml}<button type="button" class="btn-ghost btn-csv" data-table-index="${idx}">CSV保存</button></div><div class="table-scroll"><table class="data-table"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>${noteHtml}</section>`;
-    })
-    .join("");
+  const tablesHtml = result.tables.map((tbl, idx) => renderTableHtml(tbl, idx)).join("");
 
   const notesHtml =
     result.notes.length > 0
@@ -378,6 +336,115 @@ function hydrateWorkspace(root: HTMLElement): void {
       "text/csv;charset=utf-8;",
     );
     showToast("CSVを保存しました");
+  });
+
+  // Zero-dependency crosshair coordinate inspector for SVG line charts
+  interface InspectData {
+    xLabels: string[];
+    xs: number[];
+    series: Array<{ name: string; values: Array<number | null> }>;
+    kind: ValueKind;
+    w: number;
+    h: number;
+    padLeft: number;
+    padRight: number;
+    padTop: number;
+    padBottom: number;
+    xMin: number;
+    xMax: number;
+    yMin: number;
+    yMax: number;
+  }
+  const inspectCache = new WeakMap<HTMLElement, InspectData>();
+  const clearCursor = (card: HTMLElement) => {
+    const cursor = card.querySelector<SVGGElement>("[data-cursor]");
+    const readout = card.querySelector<HTMLElement>("[data-chart-readout]");
+    if (cursor) cursor.setAttribute("hidden", "");
+    if (readout) readout.textContent = "";
+  };
+  output.addEventListener("pointermove", (e) => {
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+    const svg = target.closest<SVGSVGElement>("svg.line-svg");
+    const card = svg?.closest<HTMLElement>(".chart-card[data-line-inspect]");
+    if (!svg || !card) return;
+    let info = inspectCache.get(card);
+    if (!info) {
+      try {
+        info = JSON.parse(card.dataset.lineInspect ?? "") as InspectData;
+        inspectCache.set(card, info);
+      } catch {
+        return;
+      }
+    }
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const svgX = ((e.clientX - rect.left) / rect.width) * info.w;
+    const plotW = info.w - info.padLeft - info.padRight;
+    if (plotW <= 0 || info.xs.length === 0) return;
+    const rawX = info.xMin + ((svgX - info.padLeft) / plotW) * (info.xMax - info.xMin);
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < info.xs.length; i++) {
+      const dist = Math.abs(info.xs[i] - rawX);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = i;
+      }
+    }
+    const px = info.padLeft + ((info.xs[bestIdx] - info.xMin) / (info.xMax - info.xMin || 1)) * plotW;
+    const firstVal = info.series[0]?.values[bestIdx];
+    const cursor = svg.querySelector<SVGGElement>("[data-cursor]");
+    const line = cursor?.querySelector<SVGLineElement>("line.svg-cursor-line");
+    const dot = cursor?.querySelector<SVGCircleElement>("circle.svg-cursor-dot");
+    if (cursor && line) {
+      cursor.removeAttribute("hidden");
+      line.setAttribute("x1", px.toFixed(1));
+      line.setAttribute("x2", px.toFixed(1));
+      if (dot && typeof firstVal === "number" && Number.isFinite(firstVal)) {
+        const py =
+          info.padTop +
+          ((info.yMax - firstVal) / (info.yMax - info.yMin || 1)) *
+            (info.h - info.padTop - info.padBottom);
+        dot.setAttribute("cx", px.toFixed(1));
+        dot.setAttribute("cy", py.toFixed(1));
+        dot.removeAttribute("hidden");
+      } else if (dot) {
+        dot.setAttribute("hidden", "");
+      }
+    }
+    const readout = card.querySelector<HTMLElement>("[data-chart-readout]");
+    if (readout) {
+      const parts = info.series
+        .map((s) => {
+          const v = s.values[bestIdx];
+          return typeof v === "number" && Number.isFinite(v)
+            ? `${s.name} ${formatValue(v, info.kind)}`
+            : null;
+        })
+        .filter((p): p is string => p !== null);
+      readout.textContent = `${info.xLabels[bestIdx]} · ${parts.join(" / ")}`;
+    }
+  });
+  output.addEventListener(
+    "pointerleave",
+    (e) => {
+      const target = e.target;
+      if (target instanceof HTMLElement && target.matches(".chart-card[data-line-inspect]")) {
+        clearCursor(target);
+      }
+    },
+    true,
+  );
+  output.addEventListener("pointerout", (e) => {
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+    const card = target.closest<HTMLElement>(".chart-card[data-line-inspect]");
+    if (!card) return;
+    const related = e.relatedTarget;
+    if (!(related instanceof Node) || !card.contains(related)) {
+      clearCursor(card);
+    }
   });
 
   copyBtn?.addEventListener("click", async () => {

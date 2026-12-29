@@ -21,9 +21,18 @@ export const RIB_STEPS: readonly number[] = [8, 16, 24, 32, 40];
 export const DEFAULT_DESKTOP_CAMERA: Camera3D = {
   yaw: -0.46,
   pitch: 0.36,
-  dist: 4.5,
-  focal: 820,
-  cx: 825,
+  dist: 4.8,
+  focal: 810,
+  cx: 830,
+  cy: 320,
+};
+
+export const DEFAULT_MOBILE_CAMERA: Camera3D = {
+  yaw: -0.44,
+  pitch: 0.34,
+  dist: 3.9,
+  focal: 780,
+  cx: 600,
   cy: 345,
 };
 
@@ -37,6 +46,8 @@ export interface ManifoldData {
   seed: number;
   ms: number;
   yZero: number;
+  y80: number;
+  y120: number;
   peakRoiPct: number;
   slices: ManifoldSlice[];
   peak: Vec3[];
@@ -52,6 +63,9 @@ export interface RenderedSlice {
 }
 
 export interface ManifoldFrame {
+  cageLines: string[];
+  cornerTicks: Array<{ x: number; y: number }>;
+  yAxisTicks: Array<{ x: number; y: number; text: string }>;
   floorLines: string[];
   zeroPlaneD: string;
   zeroEdgeD: string;
@@ -60,9 +74,13 @@ export interface ManifoldFrame {
   slices: RenderedSlice[];
   ribs: Array<{ d: string; opacity: number }>;
   peakPath: string;
+  peakCurtainD: string;
+  peakFloorD: string;
   peakDropD: string;
+  peakLeaderD: string;
   peakPoint: { x: number; y: number };
   peakPlanePoint: { x: number; y: number };
+  peakLabelAnchor: { x: number; y: number; align: "start" | "end" };
   peakRoiPct: number;
 }
 
@@ -125,6 +143,8 @@ export function extractManifold(
     seed,
     ms,
     yZero: normY(0),
+    y80: normY(-0.2 * BETS),
+    y120: normY(0.2 * BETS),
     peakRoiPct,
     slices,
     peak,
@@ -157,14 +177,56 @@ export function renderManifoldFrame(
   sweep = 1,
 ): ManifoldFrame {
   const s = Math.max(0.02, Math.min(1, sweep));
+  const yTop = 0.84;
+
+  // Back bounding cage wall (pillars + top crossbar + ROI elevation guides)
+  const cageLines: string[] = [
+    polylinePath([
+      projectPoint({ x: -1.18, y: FLOOR_Y, z: -0.96 }, cam),
+      projectPoint({ x: -1.18, y: yTop, z: -0.96 }, cam),
+    ]),
+    polylinePath([
+      projectPoint({ x: 1.18, y: FLOOR_Y, z: -0.96 }, cam),
+      projectPoint({ x: 1.18, y: yTop, z: -0.96 }, cam),
+    ]),
+    polylinePath([
+      projectPoint({ x: -1.18, y: yTop, z: -0.96 }, cam),
+      projectPoint({ x: 1.18, y: yTop, z: -0.96 }, cam),
+    ]),
+    polylinePath([
+      projectPoint({ x: -1.18, y: data.y80, z: -0.96 }, cam),
+      projectPoint({ x: 1.18, y: data.y80, z: -0.96 }, cam),
+    ]),
+    polylinePath([
+      projectPoint({ x: -1.18, y: data.yZero, z: -0.96 }, cam),
+      projectPoint({ x: 1.18, y: data.yZero, z: -0.96 }, cam),
+    ]),
+    polylinePath([
+      projectPoint({ x: -1.18, y: data.y120, z: -0.96 }, cam),
+      projectPoint({ x: 1.18, y: data.y120, z: -0.96 }, cam),
+    ]),
+  ];
+
+  const cornerTicks: Array<{ x: number; y: number }> = [
+    projectPoint({ x: -1.18, y: FLOOR_Y, z: -0.96 }, cam),
+    projectPoint({ x: 1.18, y: FLOOR_Y, z: -0.96 }, cam),
+    projectPoint({ x: 1.18, y: FLOOR_Y, z: 1.02 }, cam),
+    projectPoint({ x: -1.18, y: FLOOR_Y, z: 1.02 }, cam),
+  ].map((p) => ({ x: p.x, y: p.y }));
+
+  const yAxisTicks = [
+    { ...projectPoint({ x: -1.27, y: data.y80, z: -0.96 }, cam), text: "80%" },
+    { ...projectPoint({ x: -1.27, y: data.yZero, z: -0.96 }, cam), text: "100%" },
+    { ...projectPoint({ x: -1.27, y: data.y120, z: -0.96 }, cam), text: "120%" },
+  ].map((p) => ({ x: p.x, y: p.y + 3, text: p.text }));
 
   // Floor wireframe grid at y = FLOOR_Y
   const floorLines: string[] = [];
   for (let gx = -1.18; gx <= 1.19; gx += 0.59) {
     floorLines.push(
       polylinePath([
-        projectPoint({ x: gx, y: FLOOR_Y, z: -1.0 }, cam),
-        projectPoint({ x: gx, y: FLOOR_Y, z: 1.04 }, cam),
+        projectPoint({ x: gx, y: FLOOR_Y, z: -0.96 }, cam),
+        projectPoint({ x: gx, y: FLOOR_Y, z: 1.02 }, cam),
       ]),
     );
   }
@@ -189,9 +251,9 @@ export function renderManifoldFrame(
   const zeroLblPt = projectPoint({ x: 1.24, y: data.yZero, z: 0.98 }, cam);
 
   const axisLabels = [
-    { ...projectPoint({ x: -1.18, y: FLOOR_Y - 0.08, z: 1.12 }, cam), text: "t = 0" },
-    { ...projectPoint({ x: 0, y: FLOOR_Y - 0.08, z: 1.12 }, cam), text: "200" },
-    { ...projectPoint({ x: 1.18, y: FLOOR_Y - 0.08, z: 1.12 }, cam), text: "400" },
+    { ...projectPoint({ x: -1.18, y: FLOOR_Y - 0.08, z: 1.14 }, cam), text: "t = 0" },
+    { ...projectPoint({ x: 0, y: FLOOR_Y - 0.08, z: 1.14 }, cam), text: "200" },
+    { ...projectPoint({ x: 1.18, y: FLOOR_Y - 0.08, z: 1.14 }, cam), text: "400" },
   ];
 
   // Back-to-front depth-sorted occlusion slices
@@ -208,8 +270,8 @@ export function renderManifoldFrame(
       depth: midDepth,
       curtainD: curtainPath(topPts, basePts),
       ridgeD: polylinePath(topPts),
-      opacity: 0.22 + 0.56 * sl.rank * sl.rank,
-      strokeWidth: 0.75 + 0.55 * sl.rank,
+      opacity: 0.24 + 0.64 * Math.pow(sl.rank, 1.5),
+      strokeWidth: 0.7 + 0.65 * sl.rank,
     };
   });
   slices.sort((a, b) => b.depth - a.depth);
@@ -226,15 +288,29 @@ export function renderManifoldFrame(
     return { d: polylinePath(pts), opacity: fade };
   });
 
-  // Warm-amber peak outlier curve + vertical drop to 100% plane
+  // Warm-amber peak outlier curve + curtain to 100% plane + floor shadow + leader callout
   const peakTrimmed = trimSeries(data.peak, s);
   const peakPts = peakTrimmed.map((p) => projectPoint(p, cam));
-  const lastVec = peakTrimmed[peakTrimmed.length - 1];
-  const footVec: Vec3 = { x: lastVec.x, y: data.yZero, z: lastVec.z };
+  const peakPlanePts = peakTrimmed.map((p) =>
+    projectPoint({ x: p.x, y: data.yZero, z: p.z }, cam),
+  );
+  const peakFloorPts = peakTrimmed.map((p) =>
+    projectPoint({ x: p.x, y: FLOOR_Y, z: p.z }, cam),
+  );
   const peakPoint = peakPts[peakPts.length - 1];
-  const peakPlanePoint = projectPoint(footVec, cam);
+  const peakPlanePoint = peakPlanePts[peakPlanePts.length - 1];
+
+  const flipLeft = peakPoint.x > 960;
+  const dir = flipLeft ? -1 : 1;
+  const elbowX = peakPoint.x + dir * 20;
+  const elbowY = Math.max(48, peakPoint.y - 58);
+  const endX = elbowX + dir * 22;
+  const peakLeaderD = `M${peakPoint.x.toFixed(1)} ${peakPoint.y.toFixed(1)}L${elbowX.toFixed(1)} ${elbowY.toFixed(1)}L${endX.toFixed(1)} ${elbowY.toFixed(1)}`;
 
   return {
+    cageLines,
+    cornerTicks,
+    yAxisTicks,
     floorLines,
     zeroPlaneD,
     zeroEdgeD,
@@ -243,9 +319,17 @@ export function renderManifoldFrame(
     slices,
     ribs,
     peakPath: polylinePath(peakPts),
+    peakCurtainD: curtainPath(peakPts, peakPlanePts),
+    peakFloorD: polylinePath(peakFloorPts),
     peakDropD: polylinePath([peakPoint, peakPlanePoint]),
+    peakLeaderD,
     peakPoint: { x: peakPoint.x, y: peakPoint.y },
     peakPlanePoint: { x: peakPlanePoint.x, y: peakPlanePoint.y },
+    peakLabelAnchor: {
+      x: endX + dir * 6,
+      y: elbowY + 4,
+      align: flipLeft ? "end" : "start",
+    },
     peakRoiPct: data.peakRoiPct,
   };
 }
