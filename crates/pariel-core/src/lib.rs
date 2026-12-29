@@ -7,6 +7,8 @@
 
 pub mod bootstrap;
 pub mod devig;
+pub mod leakage;
+pub mod optim;
 pub mod paths;
 pub mod portfolio;
 pub mod stats;
@@ -50,7 +52,13 @@ mod tests {
         let out = portfolio::solve_portfolio_cvar(
             &p, &kinds, &h0, &h1, &h2, &odds, 100_000.0, 0.05, 0.10, 1.0, 1.0, 1.0,
         );
-        assert_eq!(out.len(), 7 + kinds.len() * 3);
+        let head = 7 + kinds.len() * 3;
+        assert!(out.len() >= head + 6);
+        let trace_len = out[head + 5] as usize;
+        assert_eq!(out.len(), head + 6 + trace_len * 3);
+        assert!(out[head] > 0.0); // perm_count
+        assert!(out[head + 1] > 0.0); // state_count
+        assert!(trace_len >= 1);
         let cost = out[0];
         let roi = out[1];
         let hit_prob = out[2];
@@ -70,10 +78,12 @@ mod tests {
         let a = bootstrap::bootstrap_roi_ci(200, &paid, 4000, 1);
         let b = bootstrap::bootstrap_roi_ci(200, &paid, 4000, 1);
         assert_eq!(a, b);
-        assert_eq!(a.len(), 6 + 16);
+        assert_eq!(a.len(), 6 + 16 + 6);
         assert!(a[1] <= a[0] && a[0] <= a[2]);
         let hist_sum: f64 = a[6..22].iter().sum();
         assert!((hist_sum - 1.0).abs() < 1e-12);
+        assert!(a[23] > 0.0); // boot_sd
+        assert!(a[26] <= a[27]); // norm_low95 <= norm_high95
     }
 
     #[test]
@@ -194,5 +204,51 @@ mod tests {
         );
         assert!(out6[7] > 0.0); // place pays top 2 in 6-horse race
         assert!(out6[7 + 6] > out6[7 + 3]); // wide pays top 3 > quinella (top 2)
+    }
+
+    #[test]
+    fn conditional_logit_converges_and_handles_collinearity_and_invalid_inputs() {
+        let out = optim::fit_conditional_logit_demo(300, 12, 0.6, 1.1, -0.45, 0.75, 42);
+        assert!(out.len() >= 15);
+        let trace_len = out[14] as usize;
+        assert_eq!(out.len(), 15 + trace_len * 5);
+        assert_eq!(out[0], 1.0); // converged
+        assert!(out[4] < 1e-10); // grad_inf
+        assert!(out[2] < out[3]); // final_nll < null_nll
+        assert!(out[6] >= 1.0); // cond_h
+        assert!(out[10] > 0.0 && out[11] > 0.0 && out[12] > 0.0);
+
+        let low = optim::fit_conditional_logit_demo(300, 12, 0.0, 1.1, -0.45, 0.75, 42);
+        let high = optim::fit_conditional_logit_demo(300, 12, 0.95, 1.1, -0.45, 0.75, 42);
+        assert_eq!(high[0], 1.0);
+        assert!(high[4] < 1e-10);
+        assert!(high[6] > low[6]); // collinearity increases condition number
+        assert!(high[10] > low[10] && high[11] > low[11]); // and inflates SEs
+
+        assert!(optim::fit_conditional_logit_demo(4, 12, 0.6, 1.0, 0.0, 0.0, 1).is_empty());
+        assert!(optim::fit_conditional_logit_demo(100, 1, 0.6, 1.0, 0.0, 0.0, 1).is_empty());
+        assert!(optim::fit_conditional_logit_demo(100, 12, 1.0, 1.0, 0.0, 0.0, 1).is_empty());
+        assert!(optim::fit_conditional_logit_demo(100, 12, 0.5, f64::NAN, 0.0, 0.0, 1).is_empty());
+    }
+
+    #[test]
+    fn leakage_sim_shows_bias_ordering_determinism_and_guards() {
+        let zero = leakage::simulate_leakage(120, 24, 12, 12, 0.0, 10.0, 200, 1);
+        assert_eq!(zero, leakage::simulate_leakage(120, 24, 12, 12, 0.0, 10.0, 200, 1));
+        assert_eq!(zero.len(), 4);
+        assert!((zero[2] - 1.0 / 12.0).abs() < 0.006);
+        assert!((zero[3] - 1.0 / 12.0).abs() < 1e-12);
+        assert!(zero[0] > 0.12 && zero[1] > 0.12);
+
+        let skilled = leakage::simulate_leakage(120, 24, 12, 12, 0.8, 10.0, 200, 1);
+        assert!(skilled[2] > 1.0 / 12.0 + 0.02);
+        assert!(skilled[2] < skilled[3]);
+        assert!(skilled[0] > skilled[2]);
+
+        assert!(leakage::simulate_leakage(1, 24, 12, 12, 0.0, 10.0, 10, 1).is_empty());
+        assert!(leakage::simulate_leakage(10, 24, 12, 12, 0.0, 10.0, 10, 1).is_empty());
+        assert!(leakage::simulate_leakage(120, 1, 12, 12, 0.0, 10.0, 10, 1).is_empty());
+        assert!(leakage::simulate_leakage(120, 24, 12, 12, -0.1, 10.0, 10, 1).is_empty());
+        assert!(leakage::simulate_leakage(120, 24, 12, 12, 0.0, -1.0, 10, 1).is_empty());
     }
 }

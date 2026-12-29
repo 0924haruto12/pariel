@@ -1,5 +1,6 @@
 import { formatValue, tableToCsv } from "../lib/format";
-import { getQuantKernel } from "../lib/quantEngine";
+import { relativeGap, TOLERANCE } from "../lib/goldenCheck";
+import { getQuantKernel, setQuantKernel, tsQuantKernel } from "../lib/quantEngine";
 import {
   buildQueryString,
   clearToolInputs,
@@ -122,8 +123,8 @@ function applyFormValues(form: HTMLFormElement, tool: DemoDef, values: RawInputs
   }
 }
 
-function downloadCsv(filename: string, content: string): void {
-  const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
+function downloadFile(filename: string, content: string, mime: string): void {
+  const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -134,6 +135,36 @@ function downloadCsv(filename: string, content: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function maxResultGap(a: ToolResult, b: ToolResult): { maxGap: number; count: number } {
+  let maxGap = 0;
+  let count = 0;
+  a.facts.forEach((f, i) => {
+    const bf = b.facts[i];
+    if (typeof f.value === "number" && typeof bf?.value === "number") {
+      const gap = relativeGap(f.value, bf.value);
+      if (gap > maxGap) maxGap = gap;
+      count += 1;
+    }
+  });
+  a.tables.forEach((tbl, ti) => {
+    const bt = b.tables[ti];
+    if (!bt) return;
+    tbl.rows.forEach((row, ri) => {
+      const brow = bt.rows[ri];
+      if (!brow) return;
+      row.forEach((cell, ci) => {
+        const bcell = brow[ci];
+        if (typeof cell === "number" && typeof bcell === "number") {
+          const gap = relativeGap(cell, bcell);
+          if (gap > maxGap) maxGap = gap;
+          count += 1;
+        }
+      });
+    });
+  });
+  return { maxGap, count };
+}
+
 function hydrateWorkspace(root: HTMLElement): void {
   const slug = root.dataset.tool ?? "";
   const tool = getDemoBySlug(slug);
@@ -142,8 +173,10 @@ function hydrateWorkspace(root: HTMLElement): void {
   const form = root.querySelector<HTMLFormElement>("[data-tool-form]");
   const output = root.querySelector<HTMLElement>("[data-tool-output]");
   const errorBox = root.querySelector<HTMLElement>("[data-tool-error]");
+  const benchBox = root.querySelector<HTMLElement>("[data-tool-bench]");
+  const benchBtn = root.querySelector<HTMLButtonElement>("[data-action='benchmark']");
   const copyBtn = root.querySelector<HTMLButtonElement>("[data-action='copy-url']");
-  const shareLink = root.querySelector<HTMLAnchorElement>("[data-action='share-x']");
+  const exportJsonBtn = root.querySelector<HTMLButtonElement>("[data-action='export-json']");
   const resetBtn = root.querySelector<HTMLButtonElement>("[data-action='reset']");
   const toast = root.querySelector<HTMLElement>("[data-tool-toast]");
 
@@ -200,15 +233,6 @@ function hydrateWorkspace(root: HTMLElement): void {
       errorBox.textContent = "";
       output.innerHTML = renderResultHtml(result, badge);
       output.classList.remove("is-stale");
-
-      if (shareLink) {
-        const shareUrl = currentShareUrl(values);
-        const text = tool.shareText(result, values);
-        const intent = new URL("https://twitter.com/intent/tweet");
-        intent.searchParams.set("text", text);
-        intent.searchParams.set("url", shareUrl);
-        shareLink.href = intent.toString();
-      }
     } catch (err) {
       const message =
         err instanceof BadInputError
@@ -239,11 +263,19 @@ function hydrateWorkspace(root: HTMLElement): void {
   }
 
   let debounceTimer = 0;
+  const hideBench = () => {
+    if (benchBox) {
+      benchBox.hidden = true;
+      benchBox.innerHTML = "";
+    }
+  };
   form.addEventListener("input", () => {
+    hideBench();
     window.clearTimeout(debounceTimer);
     debounceTimer = window.setTimeout(() => compute(true), 120);
   });
   form.addEventListener("change", () => {
+    hideBench();
     window.clearTimeout(debounceTimer);
     compute(true);
   });
@@ -251,6 +283,70 @@ function hydrateWorkspace(root: HTMLElement): void {
     e.preventDefault();
     window.clearTimeout(debounceTimer);
     compute(true);
+  });
+
+  benchBtn?.addEventListener("click", async () => {
+    if (!benchBox || !tool.usesWasm) return;
+    benchBtn.disabled = true;
+    benchBox.hidden = false;
+    benchBox.innerHTML = `<p class="bench-loading">Rust / WASM と TypeScript ミラーを計測中…</p>`;
+    try {
+      const ready = await initWasmEngine();
+      if (!ready) {
+        benchBox.innerHTML = `<p class="bench-loading is-fail">WebAssembly を読み込めないため、比較計測を実行できませんでした。</p>`;
+        return;
+      }
+      const values = readFormValues(form, tool);
+      const wasmKernel = getQuantKernel();
+      let wasmRes: ToolResult;
+      let tsRes: ToolResult;
+      let wasmMs = 0;
+      let tsMs = 0;
+      let batch = 5;
+      try {
+        setQuantKernel(wasmKernel);
+        const p0 = performance.now();
+        wasmRes = runTool(tool, values);
+        const probeMs = Math.max(performance.now() - p0, 0.05);
+        batch = Math.max(5, Math.min(300, Math.round(30 / probeMs)));
+
+        const w0 = performance.now();
+        for (let i = 0; i < batch; i++) runTool(tool, values);
+        wasmMs = (performance.now() - w0) / batch;
+
+        setQuantKernel(tsQuantKernel);
+        tsRes = runTool(tool, values);
+        const t0 = performance.now();
+        for (let i = 0; i < batch; i++) runTool(tool, values);
+        tsMs = (performance.now() - t0) / batch;
+      } finally {
+        setQuantKernel(wasmKernel);
+      }
+
+      const { maxGap, count } = maxResultGap(wasmRes, tsRes);
+      const pass = maxGap <= TOLERANCE;
+      const speedup = tsMs / Math.max(wasmMs, 1e-6);
+      const fmtMs = (v: number) => (v < 0.01 ? "<0.01 ms" : `${v.toFixed(v < 1 ? 2 : 1)} ms`);
+      const fmtGap = maxGap === 0 ? "0" : maxGap.toExponential(2);
+      benchBox.innerHTML = `
+        <div class="bench-head">
+          <span class="summary-tag">LIVE BENCHMARK &amp; PARITY</span>
+          <span class="engine-badge${pass ? "" : " is-fail"}">${pass ? "PASS ≤ 1e-9" : "DIFF"}</span>
+        </div>
+        <dl class="bench-grid">
+          <div><dt>Rust / WASM</dt><dd>${esc(fmtMs(wasmMs))}</dd></div>
+          <div><dt>TypeScript</dt><dd>${esc(fmtMs(tsMs))}</dd></div>
+          <div><dt>速度比 (TS/WASM)</dt><dd>${esc(speedup.toFixed(2))}×</dd></div>
+          <div><dt>最大相対誤差 Δ (${count}値)</dt><dd>${esc(fmtGap)}</dd></div>
+          <div><dt>バッチ回数</dt><dd>${batch} × 2</dd></div>
+        </dl>`;
+    } catch (err) {
+      const msg =
+        err instanceof BadInputError ? err.message : "計測対象の入力値を確認してください。";
+      benchBox.innerHTML = `<p class="bench-loading is-fail">${esc(msg)}</p>`;
+    } finally {
+      benchBtn.disabled = false;
+    }
   });
 
   output.addEventListener("click", (e) => {
@@ -261,7 +357,11 @@ function hydrateWorkspace(root: HTMLElement): void {
     const idx = Number(btn.dataset.tableIndex ?? "0");
     const tbl = lastResult.tables[idx];
     if (!tbl) return;
-    downloadCsv(`pariel-${tool.slug}.csv`, tableToCsv(tbl));
+    downloadFile(
+      `pariel-${tool.slug}.csv`,
+      tableToCsv(tbl),
+      "text/csv;charset=utf-8;",
+    );
     showToast("CSVを保存しました");
   });
 
@@ -277,7 +377,29 @@ function hydrateWorkspace(root: HTMLElement): void {
     }
   });
 
+  exportJsonBtn?.addEventListener("click", () => {
+    if (!lastResult) return;
+    const values = readFormValues(form, tool);
+    const payload = JSON.stringify(
+      {
+        tool: tool.slug,
+        engine: tool.usesWasm ? getQuantKernel().engineName : "TypeScript",
+        inputs: values,
+        result: lastResult,
+      },
+      null,
+      2,
+    );
+    downloadFile(
+      `pariel-${tool.slug}.json`,
+      payload,
+      "application/json;charset=utf-8;",
+    );
+    showToast("JSONを保存しました");
+  });
+
   resetBtn?.addEventListener("click", () => {
+    hideBench();
     clearToolInputs(tool.slug);
     applyFormValues(form, tool, defaults);
     updateUrl("");

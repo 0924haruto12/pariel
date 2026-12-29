@@ -9,14 +9,17 @@ export const roiCiTool: ToolDef = {
   slug: "roi-ci",
   id: "roi_ci",
   usesWasm: true,
-  category: "成績の検定",
-  title: "回収率ブートストラップ 95% 信頼区間＆大当たり除外",
+  category: "統計検証・リーク解析",
+  group: "verification",
+  algorithm: "SplitMix64 / Tail Skew",
+  title: "回収率ブートストラップ 95% CI ＆尾部分布診断",
   shortTitle: "回収率 95% CI",
-  about: "的中した払戻し一覧から Poisson ブートストラップで回収率の 95% 信頼区間と分布を描き、大当たり 1〜10 本への依存度を診断します。",
-  seoTitle: "回収率ブートストラップ 95%信頼区間・大当たり除外診断｜PARIEL",
+  about:
+    "固定シードSplitMix64によるPoisson(1)ブートストラップを最大20,000回実行し、正規近似区間との乖離・歪度γ₁・超過尖度γ₂・払戻しHHI集中度・上位的中依存を同時診断します。",
+  seoTitle: "回収率ブートストラップ 95%信頼区間・歪度尖度・尾部分布診断｜PARIEL",
   seoDescription:
-    "購入点数と的中払戻し一覧を入力するだけで、Rust/WASMによる最大20,000回のPoissonブートストラップを実行。95%信頼区間・分布ヒストグラム・上位的中除外後の回収率を表示します。",
-  keywords: ["回収率", "ブートストラップ", "信頼区間", "大当たり依存", "Poisson bootstrap"],
+    "購入点数と的中払戻し一覧からRust/WASMで最大20,000回のPoissonブートストラップを実行。95%信頼区間・正規近似との差・歪度/超過尖度・HHI集中度を可視化します。",
+  keywords: ["回収率", "ブートストラップ", "信頼区間", "歪度", "超過尖度", "Poisson bootstrap"],
   inputs: [
     {
       name: "n",
@@ -60,19 +63,23 @@ export const roiCiTool: ToolDef = {
       "的中数が 20 本より少ないときは、観測されなかった高配当の影響が分布に反映されず、信頼区間が実際より狭く出ます。",
       "大きい方から 1〜2 本を除くだけで回収率が 100% を大きく割る場合、その実績は再現性の低い運に支えられている可能性が高いです。",
     ],
-    faq: [
+    specs: [
       {
-        q: "なぜ毎回同じ入力なら同じ結果になりますか？",
-        a: "再現性を重視し、固定シードの SplitMix64 擬似乱数を使っているためです。URL で共有すれば相手も完全に同じ信頼区間を再現できます。",
+        label: "Poisson(1) ブートストラップ近似",
+        detail:
+          "n ≫ m（大点数・低的中率）において通常の復元抽出を各的中の重み w_i ~ Poisson(1)（Knuth法）へ置換し、O(draws × m) で高速サンプリングします。",
       },
       {
-        q: "「引き直しで100%を超えた割合」の見方は？",
-        a: "ブートストラップ再抽出のうち回収率 100% を上回った割合です。95% 以上なら統計的にプラス圏が堅い目安になりますが、的中本数が少ないときは過信しないでください。",
+        label: "非正規性の定量診断",
+        detail:
+          "再抽出分布の3次・4次中心積率から歪度 γ₁ と超過尖度 γ₂ を計算し、正規近似区間（μ ± 1.96σ）とパーセンタイル区間の非対称誤差を比較します。",
+      },
+      {
+        label: "再現可能な PRNG と集中度",
+        detail:
+          "Rust / TS 共通の固定シード SplitMix64（seed=1）を使用。払戻し構成比の二乗和 HHI = Σs_i² で少数大当たりへの集中度を定量化します。",
       },
     ],
-  },
-  shareText(result) {
-    return `【PARIEL 回収率ブートストラップ診断】${result.summary}`;
   },
   run(parsed) {
     const n = Number(parsed.n);
@@ -98,7 +105,20 @@ export const roiCiTool: ToolDef = {
     const histMax = out[5];
     const step = (histMax - histMin) / 16;
 
+    const bootSd = out.length >= 28 ? out[23] : 0;
+    const skewness = out.length >= 28 ? out[24] : 0;
+    const excessKurtosis = out.length >= 28 ? out[25] : 0;
+    const normLow95 = out.length >= 28 ? out[26] : low95;
+    const normHigh95 = out.length >= 28 ? out[27] : high95;
+
     const totalPaid = paid.reduce((s, v) => s + v, 0);
+    const hhi =
+      totalPaid > 0
+        ? paid.reduce((s, v) => {
+            const share = v / totalPaid;
+            return s + share * share;
+          }, 0)
+        : 0;
     const ks = [0, 1, 2, 3, 5, 10].filter((k) => k < paid.length);
     const depRows = ks.map((k) => {
       const removed = paid.slice(0, k).reduce((s, v) => s + v, 0);
@@ -119,16 +139,24 @@ export const roiCiTool: ToolDef = {
       };
     });
 
+    const asymLowPp = (low95 - normLow95) * 100;
+    const asymHighPp = (high95 - normHigh95) * 100;
+    const pp = (v: number) => `${v >= 0 ? "+" : ""}${formatNumber(v, 1)} pp`;
+
     return answer(
-      `回収率は ${formatNumber(100 * roi, 0)}%。95% の範囲は ${formatNumber(100 * low95, 0)}〜${formatNumber(100 * high95, 0)}% です。`,
+      `回収率は ${formatNumber(100 * roi, 0)}%。95% の範囲は ${formatNumber(100 * low95, 0)}〜${formatNumber(100 * high95, 0)}%（歪度 γ₁ = ${formatNumber(skewness, 2)}）です。`,
       [
         fact("回収率", roi, "r", "", roi >= 1 ? "ok" : "bad"),
         fact(
           "95%信頼区間",
           `${formatNumber(100 * low95, 0)}〜${formatNumber(100 * high95, 0)}%`,
+          "s",
+          "Poisson(1) パーセンタイル法",
         ),
         fact("引き直しで100%超え", over, "p"),
-        fact("リサンプリング回数", draws, "i", "", "", "回"),
+        fact("歪度 γ₁", skewness, "f3", "正値で右裾が長い非対称分布"),
+        fact("超過尖度 γ₂", excessKurtosis, "f3", "正規分布は 0（正値で厚い裾）"),
+        fact("払戻し HHI", hhi, "f3", `実効的中本数 1/HHI = ${hhi > 0 ? formatNumber(1 / hhi, 1) : "—"}`),
       ],
       [
         table(
@@ -140,9 +168,36 @@ export const roiCiTool: ToolDef = {
           depRows,
           "大きな当たりへの依存度",
         ),
+        table(
+          [
+            ["区間推定手法", "s"],
+            ["下限 (2.5%)", "r"],
+            ["上限 (97.5%)", "r"],
+            ["区間幅", "s"],
+            ["対正規近似差（下/上）", "s"],
+          ],
+          [
+            [
+              "Poisson(1) Bootstrap",
+              low95,
+              high95,
+              `${formatNumber((high95 - low95) * 100, 1)} pp`,
+              `${pp(asymLowPp)} / ${pp(asymHighPp)}`,
+            ],
+            [
+              "正規近似 (μ ± 1.96σ)",
+              normLow95,
+              normHigh95,
+              `${formatNumber((normHigh95 - normLow95) * 100, 1)} pp`,
+              `σ = ${formatNumber(bootSd * 100, 1)} pp`,
+            ],
+          ],
+          "正規近似 CI と Poisson Bootstrap CI の非対称性比較",
+        ),
       ],
       [barChart("ブートストラップ回収率の分布（16区分）", histRows, "p")],
       [
+        `リサンプリング回数 ${formatNumber(draws, 0)} 回（SplitMix64 固定シード = 1）。`,
         "当たりが20本より少ないときは、範囲がまだ狭く出すぎます。",
         "1〜2本を除くだけで100%を割るなら、その回収率は当たりの運に支えられています。",
       ],

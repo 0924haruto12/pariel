@@ -6,8 +6,8 @@ import { lineChart } from "../src/lib/types";
 import { BadInputError } from "../src/lib/types";
 
 describe("tools", () => {
-  it("runs all 5 Rust/WASM tools cleanly on default inputs and renders charts", () => {
-    expect(TOOLS).toHaveLength(5);
+  it("runs all 7 Rust/WASM tools cleanly on default inputs and renders charts", () => {
+    expect(TOOLS).toHaveLength(7);
     for (const tool of TOOLS) {
       const defaults = getDefaultRawInputs(tool);
       const result = runTool(tool, defaults);
@@ -15,17 +15,16 @@ describe("tools", () => {
       expect(result.facts.length).toBeGreaterThan(0);
       expect(result.tables.length).toBeGreaterThan(0);
       expect(result.charts.length).toBeGreaterThan(0);
+      expect(tool.algorithm.length).toBeGreaterThan(0);
+      expect(tool.guide.specs.length).toBeGreaterThan(0);
       for (const chart of result.charts) {
         const html = renderChartHtml(chart);
         expect(html).toContain(chart.title);
       }
-      const share = tool.shareText(result, defaults);
-      expect(share).toContain("PARIEL");
-      expect(share).not.toContain("%%");
     }
   });
 
-  it("validates error paths and edge cases on the 5 quant/WASM tools", () => {
+  it("validates error paths and edge cases on the 7 quant/WASM tools", () => {
     const devig = getToolBySlug("devig")!;
     expect(devig.usesWasm).toBe(true);
     const devigRes = runTool(devig, { runners: "1 2.0\n2 2.0" });
@@ -167,6 +166,26 @@ describe("tools", () => {
         good: "80",
         alpha: "5",
         beta: "10",
+      }),
+    ).toThrow(BadInputError);
+
+    const cl = getToolBySlug("conditional-logit")!;
+    expect(cl.usesWasm).toBe(true);
+    expect(runTool(cl, getDefaultRawInputs(cl)).summary).toContain("収束");
+    expect(() =>
+      runTool(cl, {
+        ...getDefaultRawInputs(cl),
+        corr: "99.8",
+      }),
+    ).toThrow(BadInputError);
+
+    const leak = getToolBySlug("leakage")!;
+    expect(leak.usesWasm).toBe(true);
+    expect(() =>
+      runTool(leak, {
+        ...getDefaultRawInputs(leak),
+        jockeys: "10",
+        runners: "12",
       }),
     ).toThrow(BadInputError);
   });

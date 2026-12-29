@@ -99,7 +99,7 @@ const problems = [
     <dl class="case-facts">
       <div><dt>技術</dt><dd>Python、Rust、XGBoost、SQLite、Parquet、GitHub Actions</dd></div>
       <div><dt>規模</dt><dd>Python 約11.8万行、Rust 約10.2万行（テストを含む）</dd></div>
-      <div><dt>移植</dt><dd>402個の計算・分析ツールから数理・検証コア{TOOLS.length}個を Rust / WASM へ移植</dd></div>
+      <div><dt>公開コア</dt><dd>数理・最尤推定・統計検証・リーク解析の{TOOLS.length}エンジンを Rust / WASM へ実装・公開</dd></div>
     </dl>
 
     <section id="architecture" class="case-section">
@@ -148,7 +148,7 @@ const problems = [
     <section class="case-section">
       <h2>公開している実装（PARIEL）</h2>
       <p>
-        予測システム全体は非公開ですが、その数理計算・統計検証・シミュレーションのコアは独立した Rust / WebAssembly クレート（<code>pariel-core</code>）として公開し、GitHub Actions CI と {goldenValueCount().toLocaleString("ja-JP")} 個の参照値テストで継続的に検証しています。
+        予測システム全体は非公開ですが、その数理計算・最尤推定・統計検証・シミュレーションのコア（{TOOLS.length}エンジン）は独立した Rust / WebAssembly クレート（<code>pariel-core</code>）として公開し、{goldenValueCount().toLocaleString("ja-JP")} 個の Python 参照値テストと WASM ⇔ TS パリティ検証で品質を確認しています。
       </p>
       <div class="skill-links">
         <a href={REPO_URL} class="skill-link" target="_blank" rel="noopener noreferrer">0924haruto12/pariel（GitHub） ↗</a>

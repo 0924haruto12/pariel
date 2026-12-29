@@ -1,18 +1,34 @@
+import { formatNumber } from "../format";
 import { getQuantKernel } from "../quantEngine";
+import { normalCdf } from "../quantFallback";
 import { answer, BadInputError, fact, lineChart, table, type ToolDef } from "../types";
+
+function invNormalCdf(p: number): number {
+  let lo = -8;
+  let hi = 8;
+  for (let i = 0; i < 80; i++) {
+    const mid = 0.5 * (lo + hi);
+    if (normalCdf(mid) < p) lo = mid;
+    else hi = mid;
+  }
+  return 0.5 * (lo + hi);
+}
 
 export const sprtTool: ToolDef = {
   slug: "sprt",
   id: "sprt",
   usesWasm: true,
-  category: "成績の検定",
-  title: "Wald 逐次確率比検定（継続・撤退判定）",
+  category: "統計検証・リーク解析",
+  group: "verification",
+  algorithm: "Wald LLR / KL Drift / ASN",
+  title: "Wald 逐次確率比検定（LLR 境界＆ASN 効率）",
   shortTitle: "SPRT 逐次判定",
-  about: "毎回結果を見ながら判定しても誤判定率が増えない Wald の逐次確率比検定で、「継続」「撤退」「判定保留」とその境界線を計算します。",
+  about:
+    "逐次ピーキング下で誤り率(α, β)を制御する Wald SPRT の対数尤度比 Λₙ・継続/撤退境界・KL ドリフト・ASN(H₀/H₁)を計算し、固定標本検定に対する標本削減効率を評価します。",
   seoTitle: "Wald 逐次確率比検定（SPRT）継続・撤退ライン計算ツール｜PARIEL",
   seoDescription:
-    "購入点数・的中数・平均オッズ・許容誤り率（α/β）から、SPRTの対数尤度比スコア・継続/撤退境界・平均判定点数（ASN）を算出します。",
-  keywords: ["SPRT", "逐次確率比検定", "Wald", "撤退ライン", "継続判定", "フォワード検証"],
+    "購入点数・的中数・平均オッズ・許容誤り率（α/β）から、SPRTの対数尤度比Λₙ・継続/撤退境界・KLドリフト・ASN・固定標本N_fixedとの削減率を算出します。",
+  keywords: ["SPRT", "逐次確率比検定", "Wald", "KLダイバージェンス", "ASN", "フォワード検証"],
   inputs: [
     {
       name: "n",
@@ -95,19 +111,23 @@ export const sprtTool: ToolDef = {
       "仮説（H₀・H₁）と誤り率（α・β）は必ず検証を始める前に固定してください。途中で都合よく書き換えると統計保証が失われます。",
       "実際の配当が大きくばらつく場合、平均オッズによる二項SPRTは近似になります。極端な大穴が1本だけ混ざったときなどは注意して解釈してください。",
     ],
-    faq: [
+    specs: [
       {
-        q: "「判定までの平均（ASN）」とは何ですか？",
-        a: "もし本当の回収率が H₁（続けたい回収率）と等しかったときに、上限または下限へ到達して判定が終わるまでの平均的な点数です。",
+        label: "Wald の最適性定理",
+        detail:
+          "同一の第1種・第2種過誤率 (α, β) を満たすすべての逐次・固定検定の中で、H₀ / H₁ 下の期待判定サンプル数 ASN を最小化します（オーバーシュート無視時）。",
       },
       {
-        q: "表の「—」は何を意味しますか？",
-        a: "その点数では、全外れでも下限に届かない（または全的中でも上限に届かない）ため、まだ判定が確定し得ないことを示します。",
+        label: "KL ドリフトと期待停止時間",
+        detail:
+          "1試行あたりの期待対数尤度比は D_KL(p₁‖p₀)（H₁下）・−D_KL(p₀‖p₁)（H₀下）に一致し、ASN = E[Λ_τ] ÷ drift で算出されます。",
+      },
+      {
+        label: "固定標本検定 N_fixed との比較",
+        detail:
+          "同じ (α, β) を持つ片側正規近似固定検定 N_fixed = [(z_{1−α}σ₀ + z_{1−β}σ₁) / (p₁−p₀)]² と対比し、早期停止による標本削減率を示します。",
       },
     ],
-  },
-  shareText(result) {
-    return `【PARIEL SPRT 逐次判定】${result.summary}`;
   },
   run(parsed) {
     const n = Number(parsed.n);
@@ -135,12 +155,27 @@ export const sprtTool: ToolDef = {
     const bottom = out[2];
     const asn = out[3];
 
+    const dkl10 =
+      p1 * Math.log(p1 / p0) + (1 - p1) * Math.log((1 - p1) / (1 - p0));
+    const dkl01 =
+      p0 * Math.log(p0 / p1) + (1 - p0) * Math.log((1 - p0) / (1 - p1));
+    const asnH0 = ((1 - alpha) * bottom + alpha * top) / -dkl01;
+    const zAlpha = invNormalCdf(1 - alpha);
+    const zBeta = invNormalCdf(1 - beta);
+    const nFixed = Math.ceil(
+      ((zAlpha * Math.sqrt(p0 * (1 - p0)) + zBeta * Math.sqrt(p1 * (1 - p1))) /
+        (p1 - p0)) **
+        2,
+    );
+    const savingH1 = nFixed > 0 ? 1 - asn / nFixed : 0;
+    const savingH0 = nFixed > 0 ? 1 - asnH0 / nFixed : 0;
+
     const verdict =
       score >= top
-        ? "続けてよい成績です"
+        ? "継続判定（Λₙ ≥ A）"
         : score <= bottom
-          ? "やめたほうがよい成績です"
-          : "まだ判断できません";
+          ? "撤退判定（Λₙ ≤ B）"
+          : "判定保留（B < Λₙ < A）";
 
     const rows: Array<[number, number | null, number | null]> = [];
     for (let i = 4; i < out.length; i += 3) {
@@ -152,27 +187,46 @@ export const sprtTool: ToolDef = {
     }
 
     return answer(
-      `${verdict}。`,
+      `${verdict}：Λₙ = ${formatNumber(score, 2)}（継続境界 A = ${formatNumber(top, 2)} / 撤退境界 B = ${formatNumber(bottom, 2)}）。`,
       [
         fact(
-          "いまの点",
+          "対数尤度比 Λₙ",
           score,
           "f2",
-          "",
+          `n = ${n}, hits = ${hits}`,
           score >= top ? "ok" : score <= bottom ? "bad" : "",
+          "",
+          "いまの点",
         ),
-        fact("続ける線", top, "f2", "これ以上で継続判定"),
-        fact("やめる線", bottom, "f2", "これ以下で撤退判定"),
-        fact("判定までの平均", asn, "i", "本当に続けたい回収率だった場合", "", "点"),
+        fact("継続境界 A", top, "f2", "ln((1−β)/α)", "", "", "続ける線"),
+        fact("撤退境界 B", bottom, "f2", "ln(β/(1−α))", "", "", "やめる線"),
+        fact("平均判定数 ASN(H₁)", asn, "i", `固定検定比 −${formatNumber(savingH1 * 100, 0)}%`, "", "点", "判定までの平均"),
+        fact("KL ドリフト D_KL(p₁‖p₀)", dkl10, "f4", "H₁下の1点あたり期待増分"),
+        fact("平均判定数 ASN(H₀)", asnH0, "i", `固定検定比 −${formatNumber(savingH0 * 100, 0)}%`, "", "点"),
+        fact("固定標本 N_fixed", nFixed, "i", "同一 (α, β) の正規近似", "", "点"),
       ],
       [
         table(
           [
             ["点数", "i"],
-            ["的中がこれ以下ならやめる", "i"],
-            ["的中がこれ以上なら続ける", "i"],
+            ["撤退境界 (hits ≤)", "i", "的中がこれ以下ならやめる"],
+            ["継続境界 (hits ≥)", "i", "的中がこれ以上なら続ける"],
           ],
           rows,
+        ),
+        table(
+          [
+            ["仮説 / 手法", "s"],
+            ["期待判定点数", "i"],
+            ["対 N_fixed 比", "p"],
+            ["1試行 KL ドリフト", "f4"],
+          ],
+          [
+            ["Wald SPRT（真値 H₁）", asn, asn / nFixed, dkl10],
+            ["Wald SPRT（真値 H₀）", asnH0, asnH0 / nFixed, dkl01],
+            ["固定標本検定（片側近似）", nFixed, 1.0, null],
+          ],
+          "Wald SPRT と固定標本検定の標本効率比較",
         ),
       ],
       [

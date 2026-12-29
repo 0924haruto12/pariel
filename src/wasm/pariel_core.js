@@ -49,6 +49,41 @@ export function devig_compare(odds) {
 }
 
 /**
+ * @param {number} races
+ * @param {number} runners
+ * @param {number} corr
+ * @param {number} beta0
+ * @param {number} beta1
+ * @param {number} beta2
+ * @param {bigint} seed
+ * @returns {Float64Array}
+ */
+export function fit_conditional_logit_demo(races, runners, corr, beta0, beta1, beta2, seed) {
+    const ret = wasm.fit_conditional_logit_demo(races, runners, corr, beta0, beta1, beta2, seed);
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
+}
+
+/**
+ * @param {number} jockeys
+ * @param {number} days
+ * @param {number} races
+ * @param {number} runners
+ * @param {number} spread
+ * @param {number} prior_weight
+ * @param {number} repeats
+ * @param {bigint} seed
+ * @returns {Float64Array}
+ */
+export function simulate_leakage(jockeys, days, races, runners, spread, prior_weight, repeats, seed) {
+    const ret = wasm.simulate_leakage(jockeys, days, races, runners, spread, prior_weight, repeats, seed);
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
+}
+
+/**
  * @param {number} rules
  * @param {number} bets
  * @param {number} odds

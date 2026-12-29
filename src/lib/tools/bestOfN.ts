@@ -1,5 +1,6 @@
 import { formatNumber } from "../format";
 import { getQuantKernel } from "../quantEngine";
+import { normalCdf } from "../quantFallback";
 import { answer, BadInputError, fact, lineChart, table, type ToolDef } from "../types";
 
 const CURVE_KS = [1, 10, 50, 100, 500, 1000, 5000];
@@ -8,14 +9,17 @@ export const bestOfNTool: ToolDef = {
   slug: "best-of-n",
   id: "best_of_n",
   usesWasm: true,
-  category: "成績の検定",
+  category: "統計検証・リーク解析",
+  group: "verification",
+  algorithm: "Gauss-Factor erfc Quadrature",
   title: "多重探索（データスヌーピング）偽の最高回収率診断",
   shortTitle: "偽の最高回収率診断",
-  about: "優位な規則が1つもなくても、条件を何十・何百個と試せば「見かけ上は優秀な規則」が現れます。その期待最大値と偶然確率を数値積分します。",
+  about:
+    "単因子相関モデルの下でE[max]とFWER P(max ≥ seen)を自前erfcによる数値積分で計算し、単一検定の楽観p値およびBonferroni上界との差を定量比較します。",
   seoTitle: "データスヌーピング・多重探索の偽回収率診断ツール｜PARIEL",
   seoDescription:
-    "試した条件数・点数・平均オッズ・条件間の相関から、実力がなくても偶然生じる「見かけ上の最高回収率」をRust/WASMで数値計算。過剰適合の点検に必須。",
-  keywords: ["データスヌーピング", "多重比較", "過剰適合", "バックテスト", "見かけの回収率"],
+    "試した条件数・点数・平均オッズ・条件間の相関から、実力がなくても偶然生じる期待最大値E[max]とFWER・Bonferroni上界をRust/WASMで数値積分します。",
+  keywords: ["データスヌーピング", "多重比較", "FWER", "Bonferroni", "erfc", "過剰適合"],
   inputs: [
     {
       name: "rules",
@@ -90,19 +94,23 @@ export const bestOfNTool: ToolDef = {
       "「試した規則の数」は実際に最終候補に残した数ではなく、過去データ上で覗いた・比べた条件の総数を入れてください。",
       "正規近似のため、平均オッズが高く点数が少ないケースでは、実際の見かけの最高回収率はさらに上振れしやすくなります。",
     ],
-    faq: [
+    specs: [
       {
-        q: "見つけた値が「偽の最高回収率」以下ならどうすべき？",
-        a: "偶然で十分に生じる水準であるため、そのルールをそのまま採用する根拠はありません。探索に使っていない新しい期間（フォワード・未閲覧OOS）で必ず検証してください。",
+        label: "自前実装 erfc（マジック係数表なし）",
+        detail:
+          "|x| ≤ 1.2 では冪級数展開、|x| > 1.2 では Lentz 連分数展開を用いて、外部数値ライブラリなしで 1e-14 級精度の正規累積分布 Φ(z) を実装しています。",
       },
       {
-        q: "相関はどのくらいに設定すればいいですか？",
-        a: "完全に別の条件なら 0%、同じモデルや特徴量の閾値違いを並べた場合なら 30〜70% 程度が現実的な目安です。",
+        label: "交換可能1因子相関モデル",
+        detail:
+          "Z_i = √ρ·U + √(1−ρ)·ε_i を仮定し、共通因子 U に関する601点ガウス重み数値積分で FWER P(max_i Z_i ≥ z_obs) を評価します。",
+      },
+      {
+        label: "保守的上限との対比",
+        detail:
+          "補正なし単一検定 p = 1 − Φ(z_obs)、相関考慮の厳密 FWER、および独立性不要の Bonferroni 上界 min(1, k·p) を並べて過大・過小評価を確認できます。",
       },
     ],
-  },
-  shareText(result) {
-    return `【PARIEL 多重探索診断】${result.summary}`;
   },
   run(parsed) {
     const rules = Number(parsed.rules);
@@ -128,19 +136,27 @@ export const bestOfNTool: ToolDef = {
     const chance = out[1];
     const sd = out[2];
     const curveValues = CURVE_KS.map((_, i) => out[3 + i]);
+    const zObs = sd > 0 ? (seen - nullRoi) / sd : 0;
+    const eMaxZ = sd > 0 ? (top - nullRoi) / sd : 0;
+    const pNaive = Math.max(0, Math.min(1, 1 - normalCdf(zObs)));
+    const pBonferroni = Math.min(1, rules * pNaive);
 
     return answer(
       `全部が本当は ${formatNumber(100 * nullRoi, 0)}% の規則でも、${formatNumber(rules, 0)}個試せば、最高で平均 ${formatNumber(100 * top, 0)}% に見えます。`,
       [
-        fact("見かけの最高の回収率", top, "r"),
+        fact("期待最大値 E[max]", top, "r", "", "", "", "見かけの最高の回収率"),
         fact(
-          "見つけた値が偶然で出る確率",
+          "多重比較 FWER p値",
           chance,
           "p",
-          "",
+          `相関 ρ = ${formatNumber(alike * 100, 0)}% 下の P(max ≥ seen)`,
           chance < 0.05 ? "ok" : "bad",
+          "",
+          "見つけた値が偶然で出る確率",
         ),
-        fact("1つの規則のばらつき", sd, "r", "標準偏差"),
+        fact("単一試行 SE σ", sd, "r", "1規則あたりの標準偏差", "", "", "1つの規則のばらつき"),
+        fact("観測 z スコア", zObs, "f3", "(seen − nullRoi) / σ"),
+        fact("E[max Z]", eMaxZ, "f3", "期待最大値の標準化スコア"),
       ],
       [
         table(
@@ -149,6 +165,20 @@ export const bestOfNTool: ToolDef = {
             ["見かけの最高の回収率", "r"],
           ],
           CURVE_KS.map((k, i) => [k, curveValues[i]]),
+        ),
+        table(
+          [
+            ["有意水準評価法", "s"],
+            ["p値 / 誤陽性率", "e"],
+            ["%表記", "p"],
+            ["特徴", "s"],
+          ],
+          [
+            ["単一検定（補正なし）", pNaive, pNaive, "探索数 k を無視した楽観値"],
+            ["相関因子モデル FWER", chance, chance, `ρ = ${formatNumber(alike * 100, 0)}% の共通因子を考慮`],
+            ["Bonferroni 上界", pBonferroni, pBonferroni, "min(1, k·p_single) の最悪ケース上界"],
+          ],
+          "単一検定・相関因子 FWER・Bonferroni 上界の比較",
         ),
       ],
       [

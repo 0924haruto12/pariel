@@ -53,7 +53,10 @@ fn project_capped_simplex(xs: &[f64], uppers: &[f64], cap: f64) -> Vec<f64> {
 
 /// Simultaneous multi-ticket CRRA/Kelly optimization with Baker-McHale uncertainty penalty.
 /// Ticket kind codes: 0=win, 1=place, 2=quinella, 3=wide, 4=exacta, 5=trio, 6=trifecta.
-/// Returns `[cost, roi, hit_prob, profit_prob, torigami_prob, log_g, cvar95, ...(prob, share, stake) per ticket]`.
+/// Returns `[cost, roi, hit_prob, profit_prob, torigami_prob, log_g, cvar95,
+/// ...(prob, share, stake) per ticket,
+/// perm_count, state_count, spg_iters, final_pg_inf, final_obj, trace_len,
+/// ...(iter, obj, pg_inf) per trace entry]`.
 #[allow(clippy::too_many_arguments)]
 pub fn solve_portfolio_cvar(
     win_probs: &[f64],
@@ -232,6 +235,13 @@ pub fn solve_portfolio_cvar(
         })
         .collect();
 
+    let perm_count = (n_runners * (n_runners - 1) * (n_runners - 2)) as f64;
+    let state_count = cases.len() as f64;
+    let mut spg_iters = 0usize;
+    let mut final_pg_inf = 0.0_f64;
+    let mut final_obj = 0.0_f64;
+    let mut trace: Vec<(f64, f64, f64)> = Vec::new();
+
     let mut shares = vec![0.0; n_tickets];
     if uppers.iter().any(|&u| u > 0.0) {
         let eta = risk_aversion.max(1.0);
@@ -278,7 +288,24 @@ pub fn solve_portfolio_cvar(
         let mut alpha = 1.0_f64;
         let cap = max_race.min(0.85);
 
-        for _ in 0..100 {
+        let pg_norm = |cur_f: &[f64], cur_grad: &[f64]| -> f64 {
+            let shifted: Vec<f64> = cur_f
+                .iter()
+                .zip(cur_grad.iter())
+                .map(|(&x, &g)| x - g)
+                .collect();
+            let proj = project_capped_simplex(&shifted, &uppers, cap);
+            proj.iter()
+                .zip(cur_f.iter())
+                .map(|(&p, &x)| (p - x).abs())
+                .fold(0.0_f64, f64::max)
+        };
+
+        final_obj = val;
+        final_pg_inf = pg_norm(&f, &grad);
+        trace.push((0.0, final_obj, final_pg_inf));
+
+        for iter in 0..100 {
             let step_vec: Vec<f64> = f
                 .iter()
                 .zip(grad.iter())
@@ -320,6 +347,12 @@ pub fn solve_portfolio_cvar(
             f = fn_vec;
             val = vn;
             grad = gn;
+            spg_iters = iter + 1;
+            final_obj = val;
+            final_pg_inf = pg_norm(&f, &grad);
+            if trace.len() < 40 {
+                trace.push((spg_iters as f64, final_obj, final_pg_inf));
+            }
             alpha = if sy > 1e-16 {
                 (ss / sy).clamp(1e-4, 1e4)
             } else {
@@ -337,6 +370,8 @@ pub fn solve_portfolio_cvar(
                 *s *= 0.5;
             }
         }
+    } else {
+        trace.push((0.0, 0.0, 0.0));
     }
 
     let stakes: Vec<f64> = shares
@@ -381,7 +416,7 @@ pub fn solve_portfolio_cvar(
     let roi = if cost > 0.0 { exp_back / cost } else { 0.0 };
     let torigami_prob = (hit_prob - profit_prob).max(0.0);
 
-    let mut out = Vec::with_capacity(7 + n_tickets * 3);
+    let mut out = Vec::with_capacity(7 + n_tickets * 3 + 6 + trace.len() * 3);
     out.push(cost);
     out.push(roi);
     out.push(hit_prob);
@@ -393,6 +428,17 @@ pub fn solve_portfolio_cvar(
         out.push(probs[i]);
         out.push(shares[i]);
         out.push(stakes[i]);
+    }
+    out.push(perm_count);
+    out.push(state_count);
+    out.push(spg_iters as f64);
+    out.push(final_pg_inf);
+    out.push(final_obj);
+    out.push(trace.len() as f64);
+    for (it, obj, pg) in trace {
+        out.push(it);
+        out.push(obj);
+        out.push(pg);
     }
     out
 }

@@ -9,6 +9,7 @@ import { REPO_URL } from "../../lib/profile";
 import { TOOLS } from "../../lib/tools";
 import sprtPython from "../../snippets/sprt.py?raw";
 
+const goldenTools = TOOLS.filter((t) => goldenValueCount(t.slug) > 0);
 const total = goldenValueCount().toLocaleString("ja-JP");
 const sprtRust = excerpt(stats, "pub fn sprt_eval(", "let asn =") + "\n    // …（境界の表を作る処理を省略）";
 const gap = excerpt(goldenCheck, "/** 相対誤差", "Math.abs(expected);") + "\n}";
@@ -68,7 +69,7 @@ const gap = excerpt(goldenCheck, "/** 相対誤差", "Math.abs(expected);") + "\
             </tr>
           </thead>
           <tbody>
-            {TOOLS.map((tool) => (
+            {goldenTools.map((tool) => (
               <tr data-check-tool={tool.slug}>
                 <td class="align-left"><a href={`/tools/${tool.slug}/`}>{tool.shortTitle}</a></td>
                 <td class="align-left"><code>{goldenSource(tool.slug)}</code></td>
@@ -83,7 +84,7 @@ const gap = excerpt(goldenCheck, "/** 相対誤差", "Math.abs(expected);") + "\
       </div>
     </div>
     <p class="table-note">
-      誤差は相対誤差で、10億分の1まで許容します。0の値は、割合でずらしても0のままです。このサイトのテストでも、同じ関数で照合しています。
+      誤差は相対誤差で、10億分の1まで許容します。0の値は、割合でずらしても0のままです。このサイトのテストでも、同じ関数で照合しています。なお、PARIEL独自に追加した <a href="/tools/conditional-logit/">Conditional Logit MLE</a> と <a href="/tools/leakage/">時系列リーク定量解析</a> も、Rust / WASM と TypeScript ミラー間での一致（<code>1e-9</code> 以内）を自動テストと画面のライブ計測で検証しています。
     </p>
     <Snippet
       code={gap}

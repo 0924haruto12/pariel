@@ -100,15 +100,20 @@ const jsonLd = {
     <section class="tool-index" aria-labelledby="tools-title">
       <div>
         <h2 id="tools-title" class="big-title">動かせるツール</h2>
-        <p>予測システムの数理・統計検証コアから移植した{TOOLS.length}個です。すべて Rust / WebAssembly でブラウザ内で動きます。</p>
+        <p>
+          純Rust（<code>#![forbid(unsafe_code)]</code>）の最適化・最尤推定・統計検証コアを WebAssembly 化した {TOOLS.length} エンジンです。各ページで実測の WASM vs JS ベンチマークとパリティ誤差 <code>Δ</code> を検証できます。
+        </p>
         <a href="/tools/" class="skill-link">ツール一覧</a>
       </div>
       <ul>
         {TOOLS.map((tool) => (
           <li>
             <a href={`/tools/${tool.slug}/`}>
-              <span>{tool.shortTitle}</span>
-              <code class:list={{ "is-rust": tool.usesWasm }}>{tool.usesWasm ? "Rust" : "TypeScript"}</code>
+              <span class="tool-index-name">
+                <strong>{tool.shortTitle}</strong>
+                <span class="tool-index-algo">{tool.algorithm}</span>
+              </span>
+              <code class:list={{ "is-rust": tool.usesWasm }}>{tool.usesWasm ? "Rust / WASM" : "TypeScript"}</code>
             </a>
           </li>
         ))}

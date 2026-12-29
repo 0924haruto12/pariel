@@ -51,8 +51,11 @@ export function formatValue(value: CellValue | undefined, kind: ValueKind): stri
   if (kind === "d") {
     return `${formatNumber(value, 0, "exceptZero")}円`;
   }
-  if (kind === "f1" || kind === "f2" || kind === "f3") {
+  if (kind === "f1" || kind === "f2" || kind === "f3" || kind === "f4") {
     return formatNumber(value, Number(kind[1]));
+  }
+  if (kind === "e") {
+    return value === 0 ? "0" : value.toExponential(2);
   }
   return formatNumber(value, 0);
 }
@@ -74,6 +77,9 @@ export function axisText(
 ): string {
   if (kind === "p" || kind === "r") {
     return `${formatNumber(100 * v, countDecimals(100 * step))}%`;
+  }
+  if (kind === "e") {
+    return v === 0 ? "0" : v.toExponential(1);
   }
   if ((kind === "y" || kind === "d") && top >= 1e5) {
     return v ? `${formatNumber(v / 1e4, countDecimals(step / 1e4))}万` : "0";

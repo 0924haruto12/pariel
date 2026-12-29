@@ -3,6 +3,8 @@ import init, {
   best_of_n_eval,
   bootstrap_roi_ci,
   devig_compare,
+  fit_conditional_logit_demo,
+  simulate_leakage,
   simulate_paths,
   solve_portfolio_cvar,
   sprt_eval,
@@ -56,6 +58,28 @@ export function initWasmEngine(): Promise<boolean> {
           best_of_n_eval(rules, n, odds, nullRoi, alike, seen),
         sprtEval: (n, hits, odds, badRoi, goodRoi, alpha, beta) =>
           sprt_eval(n, hits, odds, badRoi, goodRoi, alpha, beta),
+        fitConditionalLogitDemo: (races, runners, corr, beta0, beta1, beta2, seed) =>
+          fit_conditional_logit_demo(races, runners, corr, beta0, beta1, beta2, seed),
+        simulateLeakage: (
+          jockeys,
+          days,
+          races,
+          runners,
+          spread,
+          priorWeight,
+          repeats,
+          seed,
+        ) =>
+          simulate_leakage(
+            jockeys,
+            days,
+            races,
+            runners,
+            spread,
+            priorWeight,
+            repeats,
+            seed,
+          ),
       });
       return true;
     } catch {

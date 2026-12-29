@@ -967,30 +967,101 @@ main {
   color: var(--text);
 }
 
-.faq-list {
+.engine-badge.is-fail {
+  color: var(--accent-coral);
+  background: var(--accent-coral-soft);
+  border-color: color-mix(in srgb, var(--accent-coral) 35%, var(--border));
+}
+
+.bench-banner {
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent-emerald) 35%, var(--border));
+}
+
+.bench-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.bench-head .summary-tag {
+  margin-bottom: 0;
+  color: var(--accent-emerald);
+}
+
+.bench-loading {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.bench-loading.is-fail {
+  color: var(--accent-coral);
+}
+
+.bench-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 10px 14px;
+  margin: 0;
+}
+
+.bench-grid div {
+  min-width: 0;
+}
+
+.bench-grid dt {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.bench-grid dd {
+  margin: 2px 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.spec-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  margin: 0;
 }
 
-.faq-item {
+.spec-item {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 12px 14px;
   background: var(--bg-subtle);
 }
 
-.faq-item summary {
-  cursor: pointer;
+.spec-item dt {
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   color: var(--text);
 }
 
-.faq-item p {
-  margin: 8px 0 0;
-  font-size: 0.86rem;
+.spec-item dd {
+  margin: 6px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.55;
   color: var(--text-secondary);
+}
+
+.tool-card-algo {
+  display: inline-block;
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--accent-emerald);
 }
 
 /* Prose (about page) */
@@ -1932,12 +2003,30 @@ main {
 
 .tool-index li a {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
   padding: 13px 2px;
   border-bottom: 1px solid var(--border);
   font-weight: 600;
+}
+
+.tool-index-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tool-index-name strong {
+  font-weight: 600;
+}
+
+.tool-index-algo {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 400;
+  color: var(--text-muted);
 }
 
 .tool-index li a:hover {

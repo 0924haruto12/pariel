@@ -7,6 +7,10 @@ export function bootstrap_roi_ci(n: number, paid: Float64Array | number[], draws
 
 export function devig_compare(odds: Float64Array | number[]): Float64Array;
 
+export function fit_conditional_logit_demo(races: number, runners: number, corr: number, beta0: number, beta1: number, beta2: number, seed: bigint): Float64Array;
+
+export function simulate_leakage(jockeys: number, days: number, races: number, runners: number, spread: number, prior_weight: number, repeats: number, seed: bigint): Float64Array;
+
 export function simulate_paths(rules: number, bets: number, odds: number, roi: number, seed: bigint): Float32Array;
 
 export function solve_portfolio_cvar(win_probs: Float64Array | number[], ticket_kinds: Uint32Array | number[], h0: Uint32Array | number[], h1: Uint32Array | number[], h2: Uint32Array | number[], ticket_odds: Float64Array | number[], bank: number, max_race: number, err_scale: number, risk_aversion: number, discount_b: number, discount_c: number): Float64Array;
@@ -20,6 +24,8 @@ export interface InitOutput {
     readonly best_of_n_eval: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly bootstrap_roi_ci: (a: number, b: number, c: number, d: number, e: bigint) => [number, number];
     readonly devig_compare: (a: number, b: number) => [number, number];
+    readonly fit_conditional_logit_demo: (a: number, b: number, c: number, d: number, e: number, f: number, g: bigint) => [number, number];
+    readonly simulate_leakage: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: bigint) => [number, number];
     readonly simulate_paths: (a: number, b: number, c: number, d: number, e: bigint) => [number, number];
     readonly solve_portfolio_cvar: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number, r: number) => [number, number];
     readonly sprt_eval: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];

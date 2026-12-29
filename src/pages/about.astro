@@ -24,10 +24,10 @@ import { REPO_URL } from "../lib/profile";
 
       <h2>設計と検証基盤</h2>
       <p>
-        高度数理・統計検証のコア（控除率除去4手法・同時相関ポートフォリオ最適化＆CVaR・Poissonブートストラップ・多重探索診断・Wald逐次確率比検定）は、<code>#![forbid(unsafe_code)]</code> の独立した Rust クレート（<code>pariel-core</code>）を WebAssembly へコンパイルして端末内で実行しています。
+        最適化・最尤推定・統計検証・リーク解析の7エンジン（Conditional Logit MLE・同時相関ポートフォリオ最適化＆CVaR・控除率除去4手法・時系列リーク定量シミュレータ・Poissonブートストラップ・多重探索診断・Wald逐次確率比検定）は、<code>#![forbid(unsafe_code)]</code> の独立した Rust クレート（<code>pariel-core</code>）を WebAssembly へコンパイルして端末内で実行しています。
       </p>
       <ul>
-        <li><strong>クロス言語パリティ:</strong> Rust / WASM 版と静的描画用 TypeScript ミラー、および移植元 Python 版の参照値 {goldenValueCount().toLocaleString("ja-JP")} 個を自動テストで照合しています（相対誤差 <code>1e-9</code> 以内）。</li>
+        <li><strong>クロス言語パリティ:</strong> Rust / WASM 版と静的描画用 TypeScript ミラー、および移植元 Python 版の参照値 {goldenValueCount().toLocaleString("ja-JP")} 個を自動テストで照合しています（相対誤差 <code>1e-9</code> 以内）。各ツール画面からライブの WASM vs JS 計測も実行できます。</li>
         <li><strong>陳腐化しない記事コード:</strong> サイトに掲載する Rust / TypeScript コードはビルド時に実ソースから自動抽出し、参照範囲がずれるとビルドが失敗する仕組みにしています。</li>
         <li><strong>再現性とゼロ外部依存:</strong> 固定シード擬似乱数（<code>SplitMix64</code>）と完全静的構成により、外部データ取得・サーバー通信・自動投票機能を一切持たずに結果を再現できます。</li>
       </ul>
@@ -37,7 +37,7 @@ import { REPO_URL } from "../lib/profile";
         入力フォームの値はサーバーへ送信されません。入力履歴と表示テーマ（ダーク／ライト）は、お使いのブラウザの <code>localStorage</code> にのみ保存され、各ツールの「初期値」ボタンから消去できます。
       </p>
       <p>
-        「URLをコピー」「Xでシェア」機能を使った場合のみ、現在の入力値が URL のクエリパラメータに含まれます。共有前に内容をご確認ください。
+        「URLコピー」機能を使った場合のみ、現在の入力値が URL のクエリパラメータに含まれます。共有前に内容をご確認ください。
       </p>
 
       <h2>免責事項</h2>

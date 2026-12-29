@@ -24,6 +24,8 @@ describe.each(["Rust / WASM", "TypeScript"] as const)(
         bootstrapRoiCi: wasm.bootstrap_roi_ci,
         bestOfNEval: wasm.best_of_n_eval,
         sprtEval: wasm.sprt_eval,
+        fitConditionalLogitDemo: wasm.fit_conditional_logit_demo,
+        simulateLeakage: wasm.simulate_leakage,
       };
       setQuantKernel(kernel);
     });
@@ -41,7 +43,8 @@ describe.each(["Rust / WASM", "TypeScript"] as const)(
 
     it("全項目を比べている", () => {
       expect(compared).toBe(goldenValueCount());
-      expect(new Set(GOLDEN_CASES.map((c) => c.tool)).size).toBe(TOOLS.length);
+      const goldenToolCount = TOOLS.filter((t) => goldenValueCount(t.slug) > 0).length;
+      expect(new Set(GOLDEN_CASES.map((c) => c.tool)).size).toBe(goldenToolCount);
     });
   },
 );

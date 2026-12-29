@@ -15,6 +15,8 @@ const kernel: QuantKernel = {
   bootstrapRoiCi: wasm.bootstrap_roi_ci,
   bestOfNEval: wasm.best_of_n_eval,
   sprtEval: wasm.sprt_eval,
+  fitConditionalLogitDemo: wasm.fit_conditional_logit_demo,
+  simulateLeakage: wasm.simulate_leakage,
 };
 setQuantKernel(kernel);
 const gaps = parityGaps();

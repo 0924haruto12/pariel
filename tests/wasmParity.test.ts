@@ -5,6 +5,8 @@ import {
   bestOfNEvalTs,
   bootstrapRoiCiTs,
   devigCompareTs,
+  fitConditionalLogitDemoTs,
+  simulateLeakageTs,
   simulatePathsTs,
   solvePortfolioCvarTs,
   sprtEvalTs,
@@ -13,7 +15,9 @@ import {
   best_of_n_eval,
   bootstrap_roi_ci,
   devig_compare,
+  fit_conditional_logit_demo,
   initSync,
+  simulate_leakage,
   simulate_paths,
   solve_portfolio_cvar,
   sprt_eval,
@@ -140,6 +144,32 @@ describe("Rust/WASM <-> TypeScript parity", () => {
       solve_portfolio_cvar(p6, kinds, h0, h1, h2, odds, 100_000, 0.05, 0.1, 1.0, 1.0, 1.0),
       solvePortfolioCvarTs(p6, kinds, h0, h1, h2, odds, 100_000, 0.05, 0.1, 1.0, 1.0, 1.0),
       1e-9,
+    );
+  });
+
+  it("matches fit_conditional_logit_demo within 1e-9", () => {
+    expectCloseArray(
+      fit_conditional_logit_demo(300, 12, 0.6, 1.1, -0.45, 0.75, 42n),
+      fitConditionalLogitDemoTs(300, 12, 0.6, 1.1, -0.45, 0.75, 42n),
+      1e-9,
+    );
+    expectCloseArray(
+      fit_conditional_logit_demo(300, 12, 0.95, 1.1, -0.45, 0.75, 42n),
+      fitConditionalLogitDemoTs(300, 12, 0.95, 1.1, -0.45, 0.75, 42n),
+      1e-9,
+    );
+  });
+
+  it("matches simulate_leakage within 1e-12", () => {
+    expectCloseArray(
+      simulate_leakage(120, 24, 12, 12, 0.0, 10.0, 200, 1n),
+      simulateLeakageTs(120, 24, 12, 12, 0.0, 10.0, 200, 1n),
+      1e-12,
+    );
+    expectCloseArray(
+      simulate_leakage(120, 24, 12, 12, 0.8, 10.0, 200, 1n),
+      simulateLeakageTs(120, 24, 12, 12, 0.8, 10.0, 200, 1n),
+      1e-12,
     );
   });
 });

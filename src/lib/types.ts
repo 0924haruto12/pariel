@@ -11,6 +11,8 @@ export type ValueKind =
   | "f1"
   | "f2"
   | "f3"
+  | "f4"
+  | "e"
   | "p"
   | "x"
   | "y"
@@ -28,11 +30,13 @@ export interface Fact {
   note: string;
   tone: Tone;
   unit: string;
+  goldenKey?: string;
 }
 
 export interface TableHead {
   label: string;
   kind: ValueKind;
+  goldenKey?: string;
 }
 
 export interface Table {
@@ -146,9 +150,9 @@ export interface RunnerInput {
   typed: boolean;
 }
 
-export interface ToolFaq {
-  q: string;
-  a: string;
+export interface ToolSpecItem {
+  label: string;
+  detail: string;
 }
 
 export interface ToolGuide {
@@ -156,7 +160,7 @@ export interface ToolGuide {
   formula: string;
   formulaNote: string;
   pitfalls: string[];
-  faq: ToolFaq[];
+  specs: ToolSpecItem[];
 }
 
 /** 入力欄と計算を持つ、画面に埋め込めるデモ。 */
@@ -164,13 +168,14 @@ export interface DemoDef {
   slug: string;
   usesWasm?: boolean;
   inputs: FieldSpec[];
-  shareText: (result: ToolResult, raw: RawInputs) => string;
   run: (parsed: ParsedInputs) => ToolResult;
 }
 
 export interface ToolDef extends DemoDef {
   id: string;
   category: string;
+  group: "optimization" | "verification";
+  algorithm: string;
   title: string;
   shortTitle: string;
   about: string;
@@ -204,19 +209,24 @@ export function fact(
   note = "",
   tone: Tone = "",
   unit = "",
+  goldenKey?: string,
 ): Fact {
-  return { label, value, kind, note, tone, unit };
+  return goldenKey === undefined
+    ? { label, value, kind, note, tone, unit }
+    : { label, value, kind, note, tone, unit, goldenKey };
 }
 
 export function table(
-  head: Array<[string, ValueKind]>,
+  head: Array<[string, ValueKind] | [string, ValueKind, string]>,
   rows: CellValue[][],
   title = "",
   note = "",
 ): Table {
   return {
     title,
-    head: head.map(([label, kind]) => ({ label, kind })),
+    head: head.map(([label, kind, goldenKey]) =>
+      goldenKey === undefined ? { label, kind } : { label, kind, goldenKey },
+    ),
     rows,
     note,
   };

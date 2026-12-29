@@ -27,7 +27,11 @@ export function compareGolden(golden: GoldenCase, shift = 0): Compared[] {
   };
 
   for (const [label, expected] of Object.entries(golden.facts)) {
-    compare(label, result.facts.find((f) => f.label === label)?.value, expected);
+    compare(
+      label,
+      result.facts.find((f) => (f.goldenKey ?? f.label) === label)?.value,
+      expected,
+    );
   }
   golden.tables.forEach((table, t) => {
     const actual = result.tables[t];
@@ -35,7 +39,7 @@ export function compareGolden(golden: GoldenCase, shift = 0): Compared[] {
       throw new Error(`${golden.tool}: 表の行数が違います`);
     }
     table.columns.forEach((column, c) => {
-      const at = actual.head.findIndex((h) => h.label === column);
+      const at = actual.head.findIndex((h) => (h.goldenKey ?? h.label) === column);
       table.rows.forEach((row, r) => {
         const expected = row[c];
         if (expected !== null) compare(`${column}[${r}]`, actual.rows[r][at], expected);

@@ -1,6 +1,6 @@
 use wasm_bindgen::prelude::*;
 
-use crate::{bootstrap, devig, paths, portfolio, stats};
+use crate::{bootstrap, devig, leakage, optim, paths, portfolio, stats};
 
 #[wasm_bindgen]
 pub fn devig_compare(odds: &[f64]) -> Vec<f64> {
@@ -72,4 +72,32 @@ pub fn sprt_eval(
     beta: f64,
 ) -> Vec<f64> {
     stats::sprt_eval(n, hits, odds, bad_roi, good_roi, alpha, beta)
+}
+
+#[wasm_bindgen]
+pub fn fit_conditional_logit_demo(
+    races: u32,
+    runners: u32,
+    corr: f64,
+    beta0: f64,
+    beta1: f64,
+    beta2: f64,
+    seed: u64,
+) -> Vec<f64> {
+    optim::fit_conditional_logit_demo(races, runners, corr, beta0, beta1, beta2, seed)
+}
+
+#[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
+pub fn simulate_leakage(
+    jockeys: u32,
+    days: u32,
+    races: u32,
+    runners: u32,
+    spread: f64,
+    prior_weight: f64,
+    repeats: u32,
+    seed: u64,
+) -> Vec<f64> {
+    leakage::simulate_leakage(jockeys, days, races, runners, spread, prior_weight, repeats, seed)
 }

@@ -2,11 +2,14 @@
 import ToolCard from "../../components/ToolCard.astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { TOOLS } from "../../lib/tools";
+
+const optimization = TOOLS.filter((t) => t.group === "optimization");
+const verification = TOOLS.filter((t) => t.group === "verification");
 ---
 
 <BaseLayout
   title="ツール一覧｜PARIEL"
-  description={`競馬の予測・検証システムの数理・統計検証コアから移植した、Rust / WebAssembly 製ツール${TOOLS.length}個の一覧です。すべてブラウザ内で動きます。`}
+  description={`Rust / WebAssembly でブラウザ内完結する最適化・最尤推定および統計検証・リーク解析エンジン ${TOOLS.length} 個の一覧です。ライブベンチマークと JSON / CSV 出力に対応。`}
   canonicalPath="/tools/"
 >
   <div class="container case">
@@ -18,16 +21,27 @@ import { TOOLS } from "../../lib/tools";
     <header class="case-head">
       <h1>ツール一覧</h1>
       <p>
-        競馬の予測・検証システムの数理・統計検証コアから移植した{TOOLS.length}個の Rust / WebAssembly ツールです。使っている技術は<a href="/#notes" class="skill-link-inline">技術ノート</a>で説明しています。
+        すべて <code>#![forbid(unsafe_code)]</code> の Rust クレート（<code>pariel-core</code>）から WebAssembly へコンパイルした {TOOLS.length} 個の数理・ML検証エンジンです。各ページで <strong>WASM vs JS ライブ計測</strong> とソース抜粋を確認できます。設計背景は<a href="/#notes" class="skill-link-inline">技術ノート</a>で解説しています。
       </p>
     </header>
+
     <section class="section">
       <div class="section-header">
-        <h2 class="section-title">統計検証・最適化（Rust / WASM）</h2>
-        <span class="section-kicker">{TOOLS.length} tools</span>
+        <h2 class="section-title">最適化・最尤推定（Optimization &amp; MLE）</h2>
+        <span class="section-kicker">{optimization.length} engines</span>
       </div>
       <div class="tool-grid">
-        {TOOLS.map((tool) => <ToolCard tool={tool} />)}
+        {optimization.map((tool) => <ToolCard tool={tool} />)}
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-header">
+        <h2 class="section-title">統計検証・リーク解析（Statistical Verification &amp; ML Rigor）</h2>
+        <span class="section-kicker">{verification.length} engines</span>
+      </div>
+      <div class="tool-grid">
+        {verification.map((tool) => <ToolCard tool={tool} />)}
       </div>
     </section>
   </div>

@@ -10,14 +10,17 @@ export const devigTool: ToolDef = {
   slug: "devig",
   id: "devig",
   usesWasm: true,
-  category: "オッズと確率",
+  category: "最適化・最尤推定",
+  group: "optimization",
+  algorithm: "Bisection / 4-Model KL",
   title: "控除率除去 4手法比較（Power / Shin / オッズ比）",
   shortTitle: "控除率除去 4手法比較",
-  about: "オッズに含まれる控除率（オーバーラウンド）を、比例・べき乗・Shin（1993）・オッズ比の4手法で同時に取り除き、モデル間の乖離を可視化します。",
+  about:
+    "オッズに含まれるオーバーラウンド（控除率）を比例・べき乗・Shin（1993）・オッズ比の4理論モデルで二分法求解し、エントロピー・KL情報量・全変動距離からモデル間感度を定量比較します。",
   seoTitle: "控除率除去（De-vig）4手法比較ツール｜Power・Shin・オッズ比｜PARIEL",
   seoDescription:
-    "単勝オッズから控除率を除く4手法（比例・べき乗法・Shinモデル・オッズ比法）をRust/WASMで高速比較。各馬の推定勝率と手法間の差を一覧・グラフ化します。",
-  keywords: ["控除率除去", "devig", "Shin法", "べき乗法", "オッズ比", "フェアオッズ"],
+    "単勝オッズから控除率を除く4手法（比例・べき乗法・Shinモデル・オッズ比法）をRust/WASMで高速比較。各馬の推定勝率とKL情報量・全変動距離を一覧・グラフ化します。",
+  keywords: ["控除率除去", "devig", "Shin法", "べき乗法", "オッズ比", "KLダイバージェンス"],
   inputs: [
     {
       name: "runners",
@@ -42,19 +45,23 @@ export const devigTool: ToolDef = {
       "どの手法も「控除率の偏り構造」に関する理論的仮定に依存します。パリミュチュエル市場では、控除率の一部は全馬に一律に掛かるため、べき乗・Shin・オッズ比は人気馬を高めに見積もる傾向があります。",
       "特定の1手法を盲信するより、「手法間の差が小さいゾーン」を基準に市場評価の堅牢さを点検する使い方が有効です。",
     ],
-    faq: [
+    specs: [
       {
-        q: "Shin 法のパラメータ z とは何ですか？",
-        a: "Hyun Song Shin（1993）のモデルにおける「インサイダー（優位な情報を持つ参加者）の取引比率」に相当するパラメータです。0 に近いほど通常の比例正規化と一致します。",
+        label: "二分法ソルバ精度",
+        detail:
+          "単調関数に対し最大200回（Shin / べき乗）・300回（オッズ比）の二分探索を行い、浮動小数点区間が潰れる機械精度（~1e-16）までパラメータを確定します。",
       },
       {
-        q: "べき乗指数 k とオッズ比 c の意味は？",
-        a: "k が 1.0 を大きく超えるほど穴馬の確率が強く割り引かれます。オッズ比法は各馬のオッズ（勝率/(1−勝率)）に共通の倍率 c を掛けて確率和を 1 に揃えます。",
+        label: "情報理論による乖離評価",
+        detail:
+          "比例正規化 p_prop を基準分布として、Shannon エントロピー H(p)、KLダイバージェンス D_KL(p ‖ p_prop)、全変動距離 TV = ½Σ|p − p_prop|、本命確率シフト量を算出します。",
+      },
+      {
+        label: "市場構造と FLB",
+        detail:
+          "べき乗法・Shin・オッズ比はいずれも低確率イベントのインプライド確率を強く圧縮し、Favorite-Longshot Bias（本命-大穴バイアス）の仮定差を直接比較できます。",
       },
     ],
-  },
-  shareText(result) {
-    return `【PARIEL 控除率除去 4手法比較】${result.summary}`;
   },
   run(parsed) {
     const runners = readRunners(String(parsed.runners ?? ""), false);
@@ -81,6 +88,27 @@ export const devigTool: ToolDef = {
 
     const widest = rows.reduce((best, cur) => (cur[6] > best[6] ? cur : best), rows[0]);
 
+    const propDist = rows.map((r) => r[2]);
+    const methodSpecs: Array<{ name: string; dist: number[] }> = [
+      { name: "比例正規化", dist: propDist },
+      { name: "べき乗法 (Power)", dist: rows.map((r) => r[3]) },
+      { name: "Shin (1993)", dist: rows.map((r) => r[4]) },
+      { name: "オッズ比 (Odds Ratio)", dist: rows.map((r) => r[5]) },
+    ];
+    const metricRows = methodSpecs.map(({ name, dist }) => {
+      const sumP = dist.reduce((s, v) => s + v, 0);
+      const residual = Math.abs(sumP - 1);
+      const entropy = -dist.reduce((s, p) => s + (p > 0 ? p * Math.log(p) : 0), 0);
+      const kl = dist.reduce(
+        (s, p, i) => s + (p > 0 && propDist[i] > 0 ? p * Math.log(p / propDist[i]) : 0),
+        0,
+      );
+      const tv = 0.5 * dist.reduce((s, p, i) => s + Math.abs(p - propDist[i]), 0);
+      const favShiftPp = (dist[0] - propDist[0]) * 100;
+      const favShiftText = `${favShiftPp >= 0 ? "+" : ""}${formatNumber(favShiftPp, 2)} pp`;
+      return [name, residual, entropy, kl, tv, favShiftText];
+    });
+
     return answer(
       `手法による差がいちばん大きいのは ${widest[0]}番で、${formatNumber(100 * widest[6], 1)} ポイントです。`,
       [
@@ -101,6 +129,18 @@ export const devigTool: ToolDef = {
             ["手法間の差", "p"],
           ],
           rows.map((r) => [...r]),
+        ),
+        table(
+          [
+            ["正規化モデル", "s"],
+            ["|Σp − 1|", "e"],
+            ["H(p) [nat]", "f4"],
+            ["D_KL(p‖p_prop)", "e"],
+            ["TV 距離", "f4"],
+            ["本命シフト", "s"],
+          ],
+          metricRows,
+          "情報理論的距離と数値求解精度（基準：比例正規化）",
         ),
       ],
       [

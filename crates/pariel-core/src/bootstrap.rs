@@ -15,6 +15,12 @@ impl SplitMix64 {
         (self.next_u64() >> 11) as f64 / ((1u64 << 53) as f64)
     }
 
+    pub(crate) fn next_normal(&mut self) -> f64 {
+        let u1 = (1.0 - self.next_f64()).max(1e-15);
+        let u2 = self.next_f64();
+        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+    }
+
     fn poisson_one(&mut self, limit: f64) -> f64 {
         let mut k = 0u32;
         let mut product = self.next_f64();
@@ -33,8 +39,9 @@ fn quantile(ordered: &[f64], q: f64) -> f64 {
     ordered[low] + (ordered[high] - ordered[low]) * (place - low as f64)
 }
 
-/// Deterministic Poisson(1) bootstrap ROI confidence interval and 16-bin histogram.
-/// Returns `[roi, low95, high95, prob_over_100, hist_min, hist_max, ...16 bin fractions]`.
+/// Deterministic Poisson(1) bootstrap ROI confidence interval, 16-bin histogram, and moments.
+/// Returns `[roi, low95, high95, prob_over_100, hist_min, hist_max, ...16 bin fractions,
+/// boot_mean, boot_sd, skewness, excess_kurtosis, norm_low95, norm_high95]`.
 pub fn bootstrap_roi_ci(n: u32, paid: &[f64], draws: u32, seed: u64) -> Vec<f64> {
     let n_f = n.max(1) as f64;
     let paid_sum: f64 = paid.iter().sum();
@@ -78,7 +85,33 @@ pub fn bootstrap_roi_ci(n: u32, paid: &[f64], draws: u32, seed: u64) -> Vec<f64>
         counts[idx] += 1;
     }
 
-    let mut out = Vec::with_capacity(6 + BINS);
+    let boot_mean = found.iter().sum::<f64>() / draw_count as f64;
+    let mut m2 = 0.0;
+    let mut m3 = 0.0;
+    let mut m4 = 0.0;
+    for &v in &found {
+        let d = v - boot_mean;
+        let d2 = d * d;
+        m2 += d2;
+        m3 += d2 * d;
+        m4 += d2 * d2;
+    }
+    let count_f = draw_count as f64;
+    let boot_var = m2 / count_f;
+    let boot_sd = boot_var.sqrt();
+    let (skewness, excess_kurtosis) = if boot_sd <= 1e-15 {
+        (0.0, 0.0)
+    } else {
+        (
+            (m3 / count_f) / (boot_sd * boot_sd * boot_sd),
+            (m4 / count_f) / (boot_var * boot_var) - 3.0,
+        )
+    };
+    const Z975: f64 = 1.959963984540054;
+    let norm_low95 = (roi - Z975 * boot_sd).max(0.0);
+    let norm_high95 = roi + Z975 * boot_sd;
+
+    let mut out = Vec::with_capacity(6 + BINS + 6);
     out.push(roi);
     out.push(low95);
     out.push(high95);
@@ -88,5 +121,11 @@ pub fn bootstrap_roi_ci(n: u32, paid: &[f64], draws: u32, seed: u64) -> Vec<f64>
     for c in counts {
         out.push(c as f64 / draw_count as f64);
     }
+    out.push(boot_mean);
+    out.push(boot_sd);
+    out.push(skewness);
+    out.push(excess_kurtosis);
+    out.push(norm_low95);
+    out.push(norm_high95);
     out
 }

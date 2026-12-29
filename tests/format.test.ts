@@ -22,6 +22,10 @@ describe("format", () => {
     expect(formatValue(0.000045, "p")).toBe("0.0045%");
     expect(formatValue(1.1, "r")).toBe("110%");
     expect(formatValue(0.12345, "f3")).toBe("0.123");
+    expect(formatValue(0.12345, "f4")).toBe("0.1234");
+    expect(formatValue(0.12355, "f4")).toBe("0.1236");
+    expect(formatValue(0, "e")).toBe("0");
+    expect(formatValue(0.0000123, "e")).toBe("1.23e-5");
   });
 
   it("exports UTF-8 BOM CSV with proper escaping", () => {

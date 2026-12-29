@@ -6,6 +6,7 @@ import {
   BadInputError,
   barChart,
   fact,
+  lineChart,
   table,
   type TicketKind,
   type ToolDef,
@@ -37,10 +38,13 @@ export const portfolioCvarTool: ToolDef = {
   slug: "portfolio-cvar",
   id: "portfolio_cvar",
   usesWasm: true,
-  category: "資金配分",
+  category: "最適化・最尤推定",
+  group: "optimization",
+  algorithm: "SPG + Capped Simplex / O(N³)",
   title: "同時相関・誤差縮小ポートフォリオ最適化＆CVaR",
   shortTitle: "同時相関ケリー & CVaR",
-  about: "複数券種にまたがる買い目の同時的中・重複リスク・勝率推定誤差・投資上限を織り込み、SPG最適化で配分と95% CVaRを厳密計算します。",
+  about:
+    "上位3着の全順列O(N³)から同時的中集合を厳密列挙し、Baker-McHale誤差縮小ペナルティ付きCRRA効用をキャップ付き単体上のSPG法（Barzilai-Borweinステップ）で最適化します。",
   seoTitle: "同時相関ケリー最適化・CVaRリスク計算ツール（SPG / Rust WASM）｜PARIEL",
   seoDescription:
     "単勝・複勝・馬連・ワイド・馬単・三連複・三連単の同時的中確率を全順列列挙し、誤差縮小付きCRRA/ケリー凸最適化（SPG）で100円単位の最適配分とCVaRを算出します。",
@@ -129,19 +133,23 @@ export const portfolioCvarTool: ToolDef = {
       "すべての買い目の期待値が 100% 未満の場合、最適配分は 0 円（見送り）になります。",
       "複勝は 5 頭以上（8 頭以上は 3着以内、5〜7 頭は 2着以内）、ワイドは 4 頭以上（常に 3着以内）のレースで計算できます。",
     ],
-    faq: [
+    specs: [
       {
-        q: "CRRA（相対的リスク回避度 η）を上げると何が変わりますか？",
-        a: "η=1 は期待対数成長率を最大化するケリー基準（安全のため0.5倍を適用）です。η=2, 3 と大きくするほど、外れたときの資金減少に対するペナルティが強くなり、より保守的な配分になります。",
+        label: "同時状態空間の圧縮",
+        detail:
+          "上位3着の N(N−1)(N−2) 通りの順列を「同時的中する買い目インデックス集合」ごとに BTreeMap で集約し、最適化ループ内の状態評価回数を大幅に削減します。",
       },
       {
-        q: "標準 Harville とフラット補正の違いは？",
-        a: "標準 Harville（指数 1.0 / 1.0）は1着と同一の強さ比で2・3着を割り当てます。フラット補正（0.85 / 0.75）は理論的な選択肢として2・3着の分散をやや平坦化した挙動を比較できます。",
+        label: "SPG（Spectral Projected Gradient）",
+        detail:
+          "Barzilai-Borwein ステップ長 α = sᵀs / sᵀy を [1e-4, 1e4] に制限し、52回の二分探索によるキャップ付き単体射影と Armijo 直線探索で KKT 条件を満たします。",
+      },
+      {
+        label: "95% CVaR（Expected Shortfall）",
+        detail:
+          "離散損失分布を降順ソートして上位5%テールを厳密積分し、最悪確率質量 acc_p で割った条件付き期待損失を算出します。",
       },
     ],
-  },
-  shareText(result) {
-    return `【PARIEL 同時相関ケリー & CVaR】${result.summary}`;
   },
   run(parsed) {
     const runners = readRunners(String(parsed.runners ?? ""), true);
@@ -215,6 +223,22 @@ export const portfolioCvarTool: ToolDef = {
     const logG = out[5];
     const cvar95 = out[6];
 
+    const telBase = 7 + tickets.length * 3;
+    const hasTelemetry = out.length >= telBase + 6;
+    const permCount = hasTelemetry ? out[telBase] : runners.length * (runners.length - 1) * (runners.length - 2);
+    const stateCount = hasTelemetry ? out[telBase + 1] : 0;
+    const spgIters = hasTelemetry ? out[telBase + 2] : 0;
+    const finalPgInf = hasTelemetry ? out[telBase + 3] : 0;
+    const finalObj = hasTelemetry ? out[telBase + 4] : 0;
+    const traceLen = hasTelemetry ? Math.trunc(out[telBase + 5]) : 0;
+    const traceIters: string[] = [];
+    const traceLogPg: number[] = [];
+    for (let i = 0; i < traceLen; i++) {
+      const base = telBase + 6 + i * 3;
+      traceIters.push(`${out[base]}`);
+      traceLogPg.push(Math.max(-16, Math.log10(Math.max(1e-16, out[base + 2]))));
+    }
+
     const entries = tickets.map((t, i) => {
       const base = 7 + i * 3;
       const prob = out[base];
@@ -252,6 +276,27 @@ export const portfolioCvarTool: ToolDef = {
     }
 
     const sorted = [...entries].sort((a, b) => b.stake - a.stake || b.ev - a.ev);
+    const compression = permCount > 0 ? 1 - stateCount / permCount : 0;
+    const charts = [
+      barChart(
+        "買い目ごとの配分比率",
+        sorted
+          .filter((r) => r.stake > 0)
+          .map((r) => ({ label: r.name, value: r.ratio })),
+        "p",
+      ),
+      ...(traceLen > 1
+        ? [
+            lineChart(
+              "SPG 射影勾配残差 log₁₀(‖PG‖∞) の推移",
+              traceIters,
+              [["log₁₀(‖PG‖∞)", traceLogPg]],
+              "SPG 反復",
+              "f1",
+            ),
+          ]
+        : []),
+    ];
 
     return answer(
       `合計 ${formatNumber(cost, 0)}円（資金の ${formatNumber((100 * cost) / bank, 1)}%）、期待回収率 ${formatNumber(100 * roi, 0)}%、プラス確率 ${formatNumber(100 * profitProb, 1)}%、トリガミ確率 ${formatNumber(100 * torigamiProb, 1)}% です。`,
@@ -262,6 +307,9 @@ export const portfolioCvarTool: ToolDef = {
         fact("トリガミ確率", torigamiProb, "p"),
         fact("最悪5%の平均損失（CVaR）", cvar95, "y"),
         fact("期待対数成長率", 100 * logG, "f3", "", "", "%"),
+        fact("SPG 反復", spgIters, "i", `最終目的関数 ${formatNumber(finalObj, 4)}`, "", "回"),
+        fact("射影勾配残差 ‖PG‖∞", finalPgInf, "e", "キャップ付き単体上のKKT残差"),
+        fact("状態空間 |S| / 順列数", `${formatNumber(stateCount, 0)} / ${formatNumber(permCount, 0)}`, "s", `圧縮率 ${formatNumber(compression * 100, 1)}%`),
       ],
       [
         table(
@@ -286,16 +334,23 @@ export const portfolioCvarTool: ToolDef = {
             r.ratio,
           ]),
         ),
-      ],
-      [
-        barChart(
-          "買い目ごとの配分比率",
-          sorted
-            .filter((r) => r.stake > 0)
-            .map((r) => ({ label: r.name, value: r.ratio })),
-          "p",
+        table(
+          [
+            ["ソルバ指標", "s"],
+            ["値", "s"],
+            ["補足", "s"],
+          ],
+          [
+            ["全順列数 N(N−1)(N−2)", formatNumber(permCount, 0), `${runners.length}頭の上位3着順列`],
+            ["集約状態数 |S|", formatNumber(stateCount, 0), `同一的中集合への圧縮率 ${formatNumber(compression * 100, 1)}%`],
+            ["SPG 受理反復数", `${formatNumber(spgIters, 0)} 回`, "上限 100 回（Barzilai-Borwein）"],
+            ["最終目的関数値", formatNumber(finalObj, 6), "誤差罰則 − 期待CRRA効用"],
+            ["最終射影勾配 ‖PG‖∞", finalPgInf === 0 ? "0" : finalPgInf.toExponential(2), "単位ステップ射影後の最大変化"],
+          ],
+          "Harville 状態空間と SPG ソルバ診断",
         ),
       ],
+      charts,
       [
         "同じ軸馬に依存する複数買い目は、同時外れリスクを避けるため単独計算より配分が抑えられます。",
         "標準ケリー（η=1）時は安全のため0.5倍スケーリングを適用しています。",

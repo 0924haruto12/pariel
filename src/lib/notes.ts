@@ -15,7 +15,7 @@ export const NOTES: Note[] = [
     title: "未来の情報を混ぜない学習",
     summary:
       "集計した勝率に、これから当てるレースの結果が混ざると、成績は実際より良く見えます。開催日ごとに集計し、その日の分を引いて防ぎます。",
-    tools: [],
+    tools: ["leakage"],
   },
   {
     slug: "python-to-rust",
@@ -39,7 +39,7 @@ export const NOTES: Note[] = [
     title: "確率の推定と資金配分",
     summary:
       "オッズから控除率を除いて確率を求めます。同時に当たる買い目の関係と、確率の誤差を含めて、資金の配分を最適化します。",
-    tools: ["devig", "portfolio-cvar"],
+    tools: ["conditional-logit", "devig", "portfolio-cvar"],
   },
 ];
 

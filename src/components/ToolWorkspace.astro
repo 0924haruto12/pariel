@@ -6,19 +6,13 @@ import type { DemoDef } from "../lib/types";
 
 interface Props {
   tool: DemoDef;
-  /** シェアするURLのパス */
+  /** URL path used by the workspace (kept for callers embedding demos inside notes). */
   path?: string;
 }
 
-const { tool, path = `/tools/${tool.slug}/` } = Astro.props;
+const { tool } = Astro.props;
 const defaultRaw = getDefaultRawInputs(tool);
 const defaultResult = runTool(tool, defaultRaw);
-const defaultShareIntent = new URL("https://twitter.com/intent/tweet");
-defaultShareIntent.searchParams.set("text", tool.shareText(defaultResult, defaultRaw));
-defaultShareIntent.searchParams.set(
-  "url",
-  new URL(path, Astro.site?.origin ?? "https://pariel.0924h.com").toString(),
-);
 ---
 
 <div class="tool-workspace" data-tool={tool.slug}>
@@ -71,20 +65,19 @@ defaultShareIntent.searchParams.set(
       ))}
 
       <div class="form-actions">
-        <button type="submit" class="btn-primary">計算する</button>
+        <button type="submit" class="btn-primary">実行</button>
+        {tool.usesWasm && (
+          <button type="button" class="btn-ghost" data-action="benchmark">
+            WASM vs JS 計測
+          </button>
+        )}
         <div class="action-row">
           <button type="button" class="btn-ghost" data-action="copy-url">
-            URLをコピー
+            URLコピー
           </button>
-          <a
-            href={defaultShareIntent.toString()}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="btn-ghost"
-            data-action="share-x"
-          >
-            Xでシェア
-          </a>
+          <button type="button" class="btn-ghost" data-action="export-json">
+            JSON保存
+          </button>
           <button type="button" class="btn-ghost" data-action="reset">
             初期値
           </button>
@@ -96,6 +89,7 @@ defaultShareIntent.searchParams.set(
 
   <div class="tool-panel-output">
     <div class="tool-error" data-tool-error hidden role="alert"></div>
+    <div class="bench-banner" data-tool-bench hidden role="status" aria-live="polite"></div>
     <div class="tool-output" data-tool-output>
       <div class="summary-banner">
         <div class="summary-head">
