@@ -800,7 +800,7 @@ interface ClEvalState {
   brier: number;
 }
 
-function evaluateConditionalLogit(
+export function evaluateConditionalLogit(
   x: Float64Array,
   winners: Int32Array,
   runners: number,
@@ -1021,31 +1021,14 @@ function sym3x3Eigenvalues(a: Mat3): [number, number, number] {
   return eigs;
 }
 
-export function fitConditionalLogitDemoTs(
-  races: number,
-  runners: number,
+/** 特徴量3つの合成レースと、真の係数から引いた勝ち馬を作る。 */
+export function conditionalLogitSample(
+  nRaces: number,
+  nRunners: number,
   corr: number,
-  beta0: number,
-  beta1: number,
-  beta2: number,
+  betaTrue: [number, number, number],
   seed: bigint,
-): Float64Array {
-  if (
-    races < 5 ||
-    races > 5000 ||
-    runners < 2 ||
-    runners > 28 ||
-    !Number.isFinite(corr) ||
-    corr < 0 ||
-    corr > 0.995 ||
-    ![beta0, beta1, beta2].every((b) => Number.isFinite(b) && Math.abs(b) <= 10)
-  ) {
-    return new Float64Array(0);
-  }
-
-  const nRaces = Math.trunc(races);
-  const nRunners = Math.trunc(runners);
-  const betaTrue: [number, number, number] = [beta0, beta1, beta2];
+): { x: Float64Array; winners: Int32Array } {
   const orth = Math.sqrt(Math.max(0, 1 - corr * corr));
 
   const rng = new SplitMix64(seed);
@@ -1089,6 +1072,40 @@ export function fitConditionalLogitDemoTs(
     }
     winners[r] = winner;
   }
+  return { x, winners };
+}
+
+export function fitConditionalLogitDemoTs(
+  races: number,
+  runners: number,
+  corr: number,
+  beta0: number,
+  beta1: number,
+  beta2: number,
+  seed: bigint,
+): Float64Array {
+  if (
+    races < 5 ||
+    races > 5000 ||
+    runners < 2 ||
+    runners > 28 ||
+    !Number.isFinite(corr) ||
+    corr < 0 ||
+    corr > 0.995 ||
+    ![beta0, beta1, beta2].every((b) => Number.isFinite(b) && Math.abs(b) <= 10)
+  ) {
+    return new Float64Array(0);
+  }
+
+  const nRaces = Math.trunc(races);
+  const nRunners = Math.trunc(runners);
+  const { x, winners } = conditionalLogitSample(
+    nRaces,
+    nRunners,
+    corr,
+    [beta0, beta1, beta2],
+    seed,
+  );
 
   const invRaces = 1 / nRaces;
   let beta: [number, number, number] = [1 / 3, 1 / 3, 1 / 3];

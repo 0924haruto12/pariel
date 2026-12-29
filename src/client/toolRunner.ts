@@ -1,5 +1,5 @@
 import { formatValue, tableToCsv } from "../lib/format";
-import { relativeGap, TOLERANCE } from "../lib/goldenCheck";
+import { maxResultGap, TOLERANCE } from "../lib/goldenCheck";
 import { getQuantKernel, setQuantKernel, tsQuantKernel } from "../lib/quantEngine";
 import {
   buildQueryString,
@@ -23,6 +23,8 @@ function esc(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
+const narrowScreen = window.matchMedia("(max-width: 599px)");
+
 function renderResultHtml(result: ToolResult, engineBadge = ""): string {
   const factsHtml =
     result.facts.length > 0
@@ -37,7 +39,7 @@ function renderResultHtml(result: ToolResult, engineBadge = ""): string {
           .join("")}</div>`
       : "";
 
-  const chartsHtml = result.charts.map(renderChartHtml).join("");
+  const chartsHtml = result.charts.map((chart) => renderChartHtml(chart, narrowScreen.matches)).join("");
 
   const tablesHtml = result.tables.map((tbl, idx) => renderTableHtml(tbl, idx)).join("");
 
@@ -91,36 +93,6 @@ function downloadFile(filename: string, content: string, mime: string): void {
   a.click();
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function maxResultGap(a: ToolResult, b: ToolResult): { maxGap: number; count: number } {
-  let maxGap = 0;
-  let count = 0;
-  a.facts.forEach((f, i) => {
-    const bf = b.facts[i];
-    if (typeof f.value === "number" && typeof bf?.value === "number") {
-      const gap = relativeGap(f.value, bf.value);
-      if (gap > maxGap) maxGap = gap;
-      count += 1;
-    }
-  });
-  a.tables.forEach((tbl, ti) => {
-    const bt = b.tables[ti];
-    if (!bt) return;
-    tbl.rows.forEach((row, ri) => {
-      const brow = bt.rows[ri];
-      if (!brow) return;
-      row.forEach((cell, ci) => {
-        const bcell = brow[ci];
-        if (typeof cell === "number" && typeof bcell === "number") {
-          const gap = relativeGap(cell, bcell);
-          if (gap > maxGap) maxGap = gap;
-          count += 1;
-        }
-      });
-    });
-  });
-  return { maxGap, count };
 }
 
 function hydrateWorkspace(root: HTMLElement): void {
@@ -220,6 +192,8 @@ function hydrateWorkspace(root: HTMLElement): void {
     });
   }
 
+  narrowScreen.addEventListener("change", () => compute(false));
+
   let debounceTimer = 0;
   const hideBench = () => {
     if (benchBox) {
@@ -247,11 +221,11 @@ function hydrateWorkspace(root: HTMLElement): void {
     if (!benchBox || !tool.usesWasm) return;
     benchBtn.disabled = true;
     benchBox.hidden = false;
-    benchBox.innerHTML = `<p class="bench-loading">Rust / WASM と TypeScript ミラーを計測中…</p>`;
+    benchBox.innerHTML = `<p class="bench-loading">WASM版とTypeScript版を計測しています…</p>`;
     try {
       const ready = await initWasmEngine();
       if (!ready) {
-        benchBox.innerHTML = `<p class="bench-loading is-fail">WebAssembly を読み込めないため、比較計測を実行できませんでした。</p>`;
+        benchBox.innerHTML = `<p class="bench-loading is-fail">WebAssemblyを読み込めないため、比較できませんでした。</p>`;
         return;
       }
       const values = readFormValues(form, tool);
@@ -291,15 +265,15 @@ function hydrateWorkspace(root: HTMLElement): void {
       const tsPct = Math.max(3, (tsMs / maxBar) * 100);
       benchBox.innerHTML = `
         <div class="bench-head">
-          <span class="summary-tag">LIVE BENCHMARK &amp; PARITY</span>
-          <span class="engine-badge${pass ? "" : " is-fail"}">${pass ? "PASS ≤ 1e-9" : "DIFF"}</span>
+          <span class="summary-tag">WASMとTypeScriptの比較</span>
+          <span class="engine-badge${pass ? "" : " is-fail"}">${pass ? "結果は一致（1e-9以内）" : "結果が不一致"}</span>
         </div>
         <dl class="bench-grid">
           <div><dt>Rust / WASM</dt><dd>${esc(fmtMs(wasmMs))}</dd></div>
           <div><dt>TypeScript</dt><dd>${esc(fmtMs(tsMs))}</dd></div>
-          <div><dt>速度比 (TS/WASM)</dt><dd>${esc(speedup.toFixed(2))}×</dd></div>
-          <div><dt>最大相対誤差 Δ (${count}値)</dt><dd>${esc(fmtGap)}</dd></div>
-          <div><dt>バッチ回数</dt><dd>${batch} × 2</dd></div>
+          <div><dt>速度比（TypeScript ÷ WASM）</dt><dd>${esc(speedup.toFixed(2))}×</dd></div>
+          <div><dt>最大の差（${count}個の値）</dt><dd>${esc(fmtGap)}</dd></div>
+          <div><dt>平均した回数</dt><dd>各${batch}回</dd></div>
         </dl>
         <div class="bench-bars" aria-hidden="true">
           <div class="bench-bar-row">
@@ -488,6 +462,11 @@ function hydrateWorkspace(root: HTMLElement): void {
     compute(false);
     showToast("初期値に戻しました");
   });
+
+  // 準備が終わる前に押しても反応しないので、HTMLでは無効にしてある。
+  for (const btn of [benchBtn, copyBtn, exportJsonBtn, resetBtn]) {
+    if (btn) btn.disabled = false;
+  }
 }
 
 document.querySelectorAll<HTMLElement>(".tool-workspace[data-tool]").forEach(hydrateWorkspace);

@@ -1,3 +1,5 @@
+import { goldenValueCount } from "./golden";
+
 export interface Note {
   slug: string;
   no: string;
@@ -12,34 +14,34 @@ export const NOTES: Note[] = [
   {
     slug: "no-future-leak",
     no: "01",
-    title: "時系列リークの分離",
+    title: "時系列リークの防止",
     summary:
-      "開催日単位の累積除外と経験ベイズ平滑化により、特徴量への未来情報混入を構造的に防ぐ。",
+      "予測する時点で分からない結果が特徴量に混ざらないように、集計を前日までに限る方法です。混ざった場合の影響も測ります。",
     tools: ["leakage"],
   },
   {
     slug: "python-to-rust",
     no: "02",
-    title: "Python / Rust 数値パリティ",
+    title: "Python と Rust の数値照合",
     summary:
-      "Python 参照値 288 件と Rust / WASM 実装を相対誤差 1e-9 以内で自動照合し、移植時の数値ドリフトを検知する。",
+      `Python版で計算した${goldenValueCount()}個の値とRust版の結果を、相対誤差 1e-9 以内で照合し、移植で生じるずれを見つける方法です。`,
     tools: ["sprt"],
   },
   {
     slug: "luck-or-skill",
     no: "03",
-    title: "多重検定と逐次停止",
+    title: "多重検定と逐次検定",
     summary:
-      "データスヌーピングの期待最大値 E[max]、Poisson ブートストラップ、Wald SPRT による統計的妥当性検証。",
+      "たくさん試した中のいちばん良い成績が、偶然でどこまで良く見えるかを計算します。信頼区間と逐次検定で、続けるかやめるかを決めます。",
     tools: ["roi-ci", "best-of-n", "sprt"],
   },
   {
     slug: "odds-to-allocation",
     no: "04",
-    title: "暗示確率と凸最適化",
+    title: "控除率の除去と資金配分",
     summary:
-      "4手法によるオッズの控除率除去、Harville O(N³) 同時的中列挙、SPG による誤差縮小ポートフォリオ最適化。",
-    tools: ["conditional-logit", "devig", "portfolio-cvar"],
+      "オッズから控除率を除いて勝率に直し、同時に当たる買い目をまとめて配分を最適化する方法です。",
+    tools: ["devig", "portfolio-cvar"],
   },
 ];
 

@@ -19,8 +19,8 @@ const defaultResult = runTool(tool, defaultRaw);
 <div class="tool-workspace" data-tool={tool.slug}>
   <aside class="tool-panel-input">
     <div class="panel-head">
-      <span class="panel-tag">PARAMETERS</span>
-      {tool.usesWasm && <span class="panel-engine">RUST / WASM</span>}
+      <span class="panel-tag">入力</span>
+      {tool.usesWasm && <span class="panel-engine">Rust / WASM</span>}
     </div>
     <form data-tool-form novalidate>
       {tool.inputs.map((spec) => (
@@ -72,18 +72,18 @@ const defaultResult = runTool(tool, defaultRaw);
       <div class="form-actions">
         <button type="submit" class="btn-primary">実行</button>
         {tool.usesWasm && (
-          <button type="button" class="btn-bench" data-action="benchmark">
-            WASM vs JS 計測
+          <button type="button" class="btn-bench" data-action="benchmark" disabled>
+            WASMとTypeScriptを比較
           </button>
         )}
         <div class="action-row">
-          <button type="button" class="btn-ghost" data-action="copy-url">
+          <button type="button" class="btn-ghost" data-action="copy-url" disabled>
             URLコピー
           </button>
-          <button type="button" class="btn-ghost" data-action="export-json">
+          <button type="button" class="btn-ghost" data-action="export-json" disabled>
             JSON保存
           </button>
-          <button type="button" class="btn-ghost" data-action="reset">
+          <button type="button" class="btn-ghost" data-action="reset" disabled>
             初期値
           </button>
         </div>

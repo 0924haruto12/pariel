@@ -84,7 +84,7 @@ const gap = excerpt(goldenCheck, "/** 相対誤差", "Math.abs(expected);") + "\
       </div>
     </div>
     <p class="table-note">
-      誤差は相対誤差で、10億分の1まで許容します。0の値は、割合でずらしても0のままです。このサイトのテストでも、同じ関数で照合しています。なお、PARIEL独自に追加した <a href="/tools/conditional-logit/">Conditional Logit MLE</a> と <a href="/tools/leakage/">時系列リーク定量解析</a> も、Rust / WASM と TypeScript ミラー間での一致（<code>1e-9</code> 以内）を自動テストと画面のライブ計測で検証しています。
+      誤差は相対誤差で、10億分の1まで許容します。0の値は、割合でずらしても0のままです。このサイトのテストでも、同じ関数で照合しています。<a href="/tools/conditional-logit/">条件付きロジット</a>と<a href="/tools/leakage/">時系列リーク</a>はPython版がないので、Rust版とTypeScript版の結果の差が <code>1e-9</code> 以内であることを確かめています。
     </p>
     <Snippet
       code={gap}

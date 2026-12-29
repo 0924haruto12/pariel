@@ -63,7 +63,7 @@ function fiducial(x: number, y: number): string {
   return `M${(x - 3.5).toFixed(1)} ${y.toFixed(1)}H${(x + 3.5).toFixed(1)}M${x.toFixed(1)} ${(y - 3.5).toFixed(1)}V${(y + 3.5).toFixed(1)}`;
 }
 
-function renderBarChart(spec: BarChartSpec): string {
+function renderBarChart(spec: BarChartSpec, compact: boolean): string {
   const values = spec.rows
     .map((r) => r.value)
     .filter((v): v is number => v !== null && Number.isFinite(v));
@@ -77,15 +77,17 @@ function renderBarChart(spec: BarChartSpec): string {
   const base = spec.mark !== null && isRatioOrSigned ? spec.mark : 0;
   const loRaw = Math.min(base, ...all);
   const hiRaw = Math.max(base, ...all);
-  const ticks = computeTicks(loRaw, hiRaw === loRaw ? loRaw + 1 : hiRaw, 4);
+  const ticks = computeTicks(loRaw, hiRaw === loRaw ? loRaw + 1 : hiRaw, compact ? 3 : 4);
   const lo = Math.min(loRaw, ticks.values[0]);
   const hi = Math.max(hiRaw, ticks.values[ticks.values.length - 1]);
   const span = hi - lo || 1;
   const topAbs = Math.max(Math.abs(lo), Math.abs(hi));
 
-  const w = 540;
-  const padLeft = 126;
-  const padRight = 72;
+  const w = compact ? 340 : 540;
+  const padLeft = compact
+    ? Math.max(...spec.rows.map((r) => estimateTextWidth(truncateLabel(r.label)))) * 1.08 + 16
+    : 126;
+  const padRight = compact ? 56 : 72;
   const padTop = spec.mark !== null ? 36 : 20;
   const padBottom = 28;
   const rowPitch = 36;
@@ -129,8 +131,8 @@ function renderBarChart(spec: BarChartSpec): string {
       const val = row.value;
       const formatted = formatValue(val, spec.kind);
       const y = padTop + i * rowPitch + (rowPitch - barH) * 0.5;
-      const lane = `<rect class="bar3d-track" x="${padLeft}" y="${y.toFixed(1)}" width="${plotW}" height="${barH}"/>`;
-      const lbl = `<text class="bar3d-label" x="${padLeft - 10}" y="${(y + barH * 0.5 + 4).toFixed(1)}" text-anchor="end">${esc(truncateLabel(row.label))}</text>`;
+      const lane = `<rect class="bar3d-track" x="${padLeft.toFixed(1)}" y="${y.toFixed(1)}" width="${plotW.toFixed(1)}" height="${barH}"/>`;
+      const lbl = `<text class="bar3d-label" x="${(padLeft - 10).toFixed(1)}" y="${(y + barH * 0.5 + 4).toFixed(1)}" text-anchor="end">${esc(truncateLabel(row.label))}</text>`;
       const valText = `<text class="bar3d-val" x="${w - 4}" y="${(y + barH * 0.5 + 4).toFixed(1)}" text-anchor="end">${esc(formatted)}</text>`;
 
       let bar = "";
@@ -139,12 +141,13 @@ function renderBarChart(spec: BarChartSpec): string {
         const x1 = X(Math.max(val, base));
         const bw = Math.max(2.6, x1 - x0);
         const rx = x0 + bw;
-        const isNeg = (spec.mark !== null && val < spec.mark) || val < 0;
+        const isNeg = val < 0 || (spec.mark !== null && isRatioOrSigned && val < spec.mark);
         const isPeak =
           !isNeg &&
           ((spec.mark !== null && isRatioOrSigned && val > spec.mark) ||
             (spec.rows.length > 1 && Math.abs(val - peakVal) <= 1e-12 && val > 0));
-        const tone = isNeg ? "bar3d-neg" : isPeak ? "bar3d-peak" : "bar3d-std";
+        const auto = isNeg ? "bad" : isPeak ? "peak" : "std";
+        const tone = { bad: "bar3d-neg", peak: "bar3d-peak", std: "bar3d-std" }[row.tone ?? auto];
         const shadow = `<rect class="bar3d-shadow" x="${(x0 + 2).toFixed(1)}" y="${(y + barH + 2).toFixed(1)}" width="${(bw + 2).toFixed(1)}" height="3.5"/>`;
         const front = `<rect class="b3-front" x="${x0.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${barH}"/>`;
         const top = `<polygon class="b3-top" points="${x0.toFixed(1)},${y.toFixed(1)} ${(x0 + dx).toFixed(1)},${(y + dy).toFixed(1)} ${(rx + dx).toFixed(1)},${(y + dy).toFixed(1)} ${rx.toFixed(1)},${y.toFixed(1)}"/>`;
@@ -158,9 +161,10 @@ function renderBarChart(spec: BarChartSpec): string {
   return `<svg class="bar-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(`${spec.title}。数値は表に掲載しています。`)}">${gridSvg}${fiducials}${rowsSvg}${refSvg}</svg>`;
 }
 
-function renderLineChart(spec: LineChartSpec): { body: string; inspectAttr: string } {
-  const w = 560;
-  const h = 248;
+function renderLineChart(spec: LineChartSpec, compact: boolean): { body: string; inspectAttr: string } {
+  const w = compact ? 340 : 560;
+  const h = compact ? 232 : 248;
+  const maxXLabels = compact ? 4 : 6;
   const dx = 9;
   const dy = -7;
   const xs = spec.x.map((v, i) => (typeof v === "number" ? v : i));
@@ -191,11 +195,11 @@ function renderLineChart(spec: LineChartSpec): { body: string; inspectAttr: stri
   const top = Math.max(Math.abs(lo), Math.abs(hi));
   const yTicks = computeTicks(lo, hi, 4);
   const wholeX = xs.every((v) => Number.isInteger(v));
-  const xTicks = computeTicks(xs[0], xs[xs.length - 1], 6, wholeX);
+  const xTicks = computeTicks(xs[0], xs[xs.length - 1], maxXLabels, wholeX);
 
   const yLabels = yTicks.values.map((v) => axisText(v, spec.kind, yTicks.step, top));
   const padLeft = Math.max(48, Math.max(...yLabels.map(estimateTextWidth)) + 14);
-  const padRight = 64;
+  const padRight = compact ? 52 : 64;
   const padTop = 26;
   const padBottom = spec.xName ? 46 : 30;
   const xRight = w - padRight;
@@ -224,7 +228,7 @@ function renderLineChart(spec: LineChartSpec): { body: string; inspectAttr: stri
     .join("");
 
   const xMarkValues = texts
-    ? xs.filter((_, i) => i % Math.max(1, Math.ceil(xs.length / 6)) === 0)
+    ? xs.filter((_, i) => i % Math.max(1, Math.ceil(xs.length / maxXLabels)) === 0)
     : xTicks.values.filter((v) => v >= xMin - 1e-9 && v <= xMax + 1e-9);
 
   const xGridSvg = xMarkValues
@@ -258,8 +262,19 @@ function renderLineChart(spec: LineChartSpec): { body: string; inspectAttr: stri
           const ry = Y(spec.mark);
           const strip = `<polygon class="ex-ref-wall" points="${padLeft},${ry.toFixed(1)} ${padLeft + dx},${(ry + dy).toFixed(1)} ${xRight + dx},${(ry + dy).toFixed(1)} ${xRight},${ry.toFixed(1)}"/>`;
           const lbl = spec.markName ? `${spec.markName} ${formatValue(spec.mark, spec.kind)}` : "";
+          // 線と重ならないように、折れ線から遠いほうの端に書く
+          const gapNear = (from: number, to: number) =>
+            Math.min(
+              ...spec.series.flatMap((sr) =>
+                sr.values.flatMap((v, i) => {
+                  const at = (X(xs[i]) - padLeft) / (xRight - padLeft);
+                  return v !== null && at >= from && at <= to ? [Math.abs(Y(v) - (ry - 9))] : [];
+                }),
+              ),
+            );
+          const atLeft = gapNear(0, 0.35) > gapNear(0.65, 1);
           const tag = lbl
-            ? `<text class="svg-ref-label" x="${xRight - 4}" y="${Math.max(padTop + 11, ry - 5).toFixed(1)}" text-anchor="end">${esc(lbl)}</text>`
+            ? `<text class="svg-ref-label" x="${atLeft ? padLeft + 6 : xRight - 4}" y="${Math.max(padTop + 11, ry - 5).toFixed(1)}" text-anchor="${atLeft ? "start" : "end"}">${esc(lbl)}</text>`
             : "";
           return `${strip}<line class="svg-ref" x1="${padLeft}" x2="${xRight}" y1="${ry.toFixed(1)}" y2="${ry.toFixed(1)}"/>${tag}`;
         })()
@@ -349,11 +364,11 @@ function renderLineChart(spec: LineChartSpec): { body: string; inspectAttr: stri
   return { body, inspectAttr: ` data-line-inspect="${esc(inspectPayload)}"` };
 }
 
-export function renderChartHtml(spec: ChartSpec): string {
-  const kicker = spec.type === "bar" ? "CHART · BAR" : "CHART · CURVE";
+/** compact はスマートフォン用。文字が縮まないように、狭い幅で描く。 */
+export function renderChartHtml(spec: ChartSpec, compact = false): string {
   if (spec.type === "bar") {
-    return `<section class="chart-card"><div class="chart-card-head"><div><span class="card-kicker">${kicker}</span><h3 class="card-heading">${esc(spec.title)}</h3></div></div>${renderBarChart(spec)}</section>`;
+    return `<section class="chart-card"><div class="chart-card-head"><h3 class="card-heading">${esc(spec.title)}</h3></div>${renderBarChart(spec, compact)}</section>`;
   }
-  const { body, inspectAttr } = renderLineChart(spec);
-  return `<section class="chart-card"${inspectAttr}><div class="chart-card-head"><div><span class="card-kicker">${kicker}</span><h3 class="card-heading">${esc(spec.title)}</h3></div><span class="chart-readout" data-chart-readout></span></div>${body}</section>`;
+  const { body, inspectAttr } = renderLineChart(spec, compact);
+  return `<section class="chart-card"${inspectAttr}><div class="chart-card-head"><h3 class="card-heading">${esc(spec.title)}</h3><span class="chart-readout" data-chart-readout></span></div>${body}</section>`;
 }

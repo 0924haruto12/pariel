@@ -41,17 +41,17 @@ const coreSnippets: Record<string, { code: string; source: string }> = {
     code:
       excerpt(optimRs, "fn solve_hessian_lm(", "return Some((step, lambda));") +
       "\n            }\n        }\n    }\n    None\n}",
-    source: "pariel-core：LM減衰付きNewton方向ソルバ",
+    source: "pariel-core：LM減衰を加えたNewton方向の計算",
   },
   "portfolio-cvar": {
     code:
       excerpt(portfolioRs, "let obj_and_grad = |f: &[f64]|", "(val, grad)") +
       "\n};",
-    source: "pariel-core：誤差罰則付き CRRA 目的関数と勾配",
+    source: "pariel-core：目的関数と勾配",
   },
   devig: {
     code: excerpt(devigRs, "let (z, shin) =", "(z_sol, scaled(") + "\n};",
-    source: "pariel-core：Shin (1993) 二分法ソルバ",
+    source: "pariel-core：Shinの方法",
   },
   leakage: {
     code:
@@ -60,21 +60,21 @@ const coreSnippets: Record<string, { code: string; source: string }> = {
         "let rate_before =",
         "(wins[day * n_jockeys + j] + prior_num) / denom",
       ) + "\n    }\n};",
-    source: "pariel-core：開催日排他・経験ベイズ平滑化推定量",
+    source: "pariel-core：前日までの勝率と平滑化",
   },
   "roi-ci": {
     code: excerpt(bootstrapRs, "fn poisson_one(", "k as f64") + "\n}",
-    source: "pariel-core：Knuth 法による Poisson(1) 重み生成",
+    source: "pariel-core：Poisson(1) の重みを作る関数",
   },
   "best-of-n": {
     code: excerpt(statsRs, "let expected = |k: u32|", "total * step") + "\n};",
-    source: "pariel-core：相関因子モデル下の E[max] 数値積分",
+    source: "pariel-core：最高値の期待値を求める数値積分",
   },
   sprt: {
     code:
       excerpt(statsRs, "pub fn sprt_eval(", "let asn =") +
       "\n    // …（境界テーブル生成を省略）",
-    source: "pariel-core：Wald SPRT 対数尤度比と ASN",
+    source: "pariel-core：対数尤度比と平均点数",
   },
 };
 const snippet = coreSnippets[tool.slug];
@@ -122,12 +122,12 @@ const jsonLd = {
       <p>{tool.about}</p>
       {source ? (
         <p class="tool-origin">
-          検証用コア <code>{source}</code> を移植し、Python版の参照値{goldenCount}個と照合しています（相対誤差 <code>1e-9</code> 以内）。
+          予測システムのPython版 <code>{source}</code> をRustへ移植し、{goldenCount}個の値が相対誤差 <code>1e-9</code> 以内で一致することを確かめています。
           <a href="/notes/python-to-rust/#check">照合の結果</a>
         </p>
       ) : (
         <p class="tool-origin">
-          Rust / WebAssembly 実装と TypeScript 静的描画ミラーの完全一致（<code>Δ ≤ 1e-9</code>）を自動テストと画面上のライブ計測で検証しています。
+          PARIELのために新しく書いたツールです。Rust版とTypeScript版の結果の差が <code>1e-9</code> 以内であることを、テストで確かめています。
         </p>
       )}
       {notes.length > 0 && (
@@ -157,7 +157,7 @@ const jsonLd = {
       </article>
 
       <article class="guide-card">
-        <h2>アルゴリズム設計と計算量</h2>
+        <h2>計算方法</h2>
         <dl class="spec-list">
           {tool.guide.specs.map((spec) => (
             <div class="spec-item">
@@ -172,7 +172,7 @@ const jsonLd = {
     {snippet && rustFile && (
       <section class="case-section">
         <h2>実装のコア（Rust）</h2>
-        <p>ビルド時に実ソースから自動抽出した抜粋です。範囲がずれるとビルドが失敗します。</p>
+        <p>サイトを作るたびに、公開しているソースコードから抜き出しています。</p>
         <Snippet
           code={snippet.code}
           lang="rust"
@@ -185,7 +185,7 @@ const jsonLd = {
 
     <section class="section">
       <div class="section-header">
-        <h2 class="section-title">他のエンジン</h2>
+        <h2 class="section-title">ほかのツール</h2>
       </div>
       <div class="tool-grid">
         {others.map((other) => <ToolCard tool={other} />)}

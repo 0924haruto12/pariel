@@ -51,7 +51,11 @@ export interface BarChartRow {
   value: number | null;
   low?: number | null;
   high?: number | null;
+  /** 棒の色。省くと、最大の値だけを強調する */
+  tone?: BarTone;
 }
+
+export type BarTone = "std" | "peak" | "bad";
 
 export interface BarChartSpec {
   type: "bar";

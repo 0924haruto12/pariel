@@ -15,16 +15,17 @@ export const conditionalLogitTool: ToolDef = {
   usesWasm: true,
   category: "最適化・最尤推定",
   group: "optimization",
-  algorithm: "Newton-LM / Analytic Hessian",
-  title: "Conditional Logit 最尤推定（解析ヘッセ＆LM減衰）",
-  shortTitle: "Conditional Logit MLE",
+  algorithm: "Newton法 / 解析ヘッセ行列",
+  title: "条件付きロジットの最尤推定",
+  shortTitle: "条件付きロジット",
   about:
-    "レース内ソフトマックス（Conditional Logit）の負の対数尤度に対し、解析勾配・厳密ヘッセ行列・Levenberg-Marquardt減衰付きNewton法をRust/WASMで実行し、二次収束と多重共線性の影響を可視化します。",
+    "レースの中で1頭が勝つ確率を表すモデルを、合成データに当てはめます。解析勾配と解析ヘッセ行列を使うNewton法をRustで実装し、収束の様子と、特徴量どうしの相関が標準誤差に与える影響を表示します。",
   seoTitle:
-    "Conditional Logit 最尤推定ソルバ（Newton-LM / Rust WASM）｜PARIEL",
+    "条件付きロジットの最尤推定（Newton法 / Rust WASM）｜PARIEL",
   seoDescription:
-    "レース内ソフトマックスモデルの最尤推定を解析勾配・厳密3×3ヘッセ行列・LM減衰・Armijo直線探索で解くRust/WASM検証ツール。収束トレース・条件数・漸近標準誤差をリアルタイム算出します。",
+    "レース内ソフトマックスモデルの最尤推定を、解析勾配・3×3の解析ヘッセ行列・LM減衰・Armijo直線探索で解くRust/WASMのデモ。収束の過程、条件数、漸近標準誤差を表示します。",
   keywords: [
+    "条件付きロジット",
     "Conditional Logit",
     "最尤推定",
     "Newton法",
@@ -60,7 +61,7 @@ export const conditionalLogitTool: ToolDef = {
       high: 99,
       step: "1",
       unit: "%",
-      note: "高くするほど多重共線性が強まり、ヘッセ条件数 κ(H) と漸近標準誤差 SE が増大します。",
+      note: "高くするほど多重共線性が強まり、条件数 κ(H) と標準誤差が大きくなります。",
     },
     {
       name: "beta0",
@@ -100,16 +101,16 @@ export const conditionalLogitTool: ToolDef = {
   ],
   guide: {
     overview: [
-      "Conditional Logit（レース内ソフトマックス）は、グループごとに和が1となる多項選択モデルです。目的関数は厳密に凸であり、各レースの確率分布に基づく中心化共分散行列がそのまま解析ヘッセ行列になります。",
-      "このデモは固定シード SplitMix64 で相関 ρ を持つ設計行列 X と勝者ラベルを合成し、純Rust実装の Newton-LM ソルバ（Armijo 直線探索＋ULP雑音域での勾配ノルム・フォールバック）で ‖∇L‖∞ < 1e-10 まで解きます。",
+      "条件付きロジット（レース内ソフトマックス）は、レースごとに勝率の合計が1になる選択モデルです。負の対数尤度は凸関数で、各レースの確率で重み付けした特徴量の共分散行列を足し合わせると、そのままヘッセ行列になります。",
+      "このデモは、相関 ρ を持つ特徴量と勝ち馬を固定シードで合成し、Rustで書いたNewton法（LM減衰とArmijo直線探索付き）で ‖∇L‖∞ < 1e-10 まで解きます。",
     ],
     formula:
-      "p_{r,i} = exp(x_{r,i}·β) / Σ_j exp(x_{r,j}·β)\n∇L(β) = Σ_r (μ_r − x_{r,w}),   H(β) = Σ_r Σ_i p_{r,i}(x_{r,i} − μ_r)(x_{r,i} − μ_r)ᵀ\n(H + λI) Δ = ∇L,   SE(β̂_j) = √(H⁻¹)_{jj}",
+      "p_{r,i} = exp(x_{r,i}·β) / Σ_j exp(x_{r,j}·β)\n∇L(β) = Σ_r (μ_r − x_{r,w}),   H(β) = Σ_r Σ_i p_{r,i}(x_{r,i} − μ_r)(x_{r,i} − μ_r)ᵀ\n(H + λI) Δ = ∇L,   SE_j = √(H⁻¹)_{jj}",
     formulaNote:
-      "μ_r = Σ_i p_{r,i} x_{r,i} はレース r 内の期待特徴量ベクトルです。log-sum-exp シフトにより指数オーバーフローを防ぎ、固有値は3×3実対称行列の三角関数閉形式解で算出します。",
+      "μ_r = Σ_i p_{r,i} x_{r,i} はレース r 内の期待特徴量ベクトルです。指数のオーバーフローは log-sum-exp で防ぎ、固有値は3×3実対称行列の閉形式で計算します。",
     pitfalls: [
-      "特徴量相関 ρ を 95% 以上へ上げると、ヘッセ行列の最小固有値が潰れて条件数 κ(H) が急上昇します。推定値 β̂ は不偏に近いままでも、漸近標準誤差 SE と係数間の相殺誤差が大きくなります。",
-      "最適解近傍では損失の減少量（~1e-14）が倍精度丸め誤差（ULP）を下回るため、Armijo 判定だけでは停止しやすいことがあります。本実装では ‖∇L‖∞ が1%以上改善するステップをフォールバック採用して機械精度まで追い込みます。",
+      "相関 ρ を95%以上にすると、ヘッセ行列の最小固有値が小さくなり、条件数 κ(H) が急に大きくなります。推定値の偏りは小さいままでも、標準誤差が大きくなり、β₀ と β₁ の誤差が互いに打ち消し合うように動きます。",
+      "最適解の近くでは、損失の減り方（約1e-14）が倍精度の丸め誤差より小さくなり、Armijo条件だけでは途中で止まることがあります。その場合は、‖∇L‖∞ が1%以上小さくなるステップも採用します。",
     ],
     specs: [
       {
@@ -125,7 +126,7 @@ export const conditionalLogitTool: ToolDef = {
       {
         label: "識別性の診断",
         detail:
-          "最終ヘッセ行列の最大/最小固有値比 κ(H) = λ_max / λ_min と逆行列対角成分の平方根 √(H⁻¹)_jj（Fisher情報量の下界）を同時出力します。",
+          "最終ヘッセ行列の最大/最小固有値比 κ(H) = λ_max / λ_min と逆行列対角成分の平方根 √(H⁻¹)_jj（クラメール・ラオの下界にあたる標準誤差）を表示します。",
       },
     ],
   },
@@ -193,56 +194,56 @@ export const conditionalLogitTool: ToolDef = {
     const nllGain = nullNll - finalNll;
 
     return answer(
-      `${converged ? "収束" : "未収束"}（${iters} 反復）：最終勾配 ‖∇L‖∞ = ${finalGradInf === 0 ? "0" : finalGradInf.toExponential(2)}、ヘッセ条件数 κ(H) = ${formatNumber(condH, 2)}。`,
+      `${iters}回の反復で${converged ? "収束しました" : "収束しませんでした"}。最後の勾配は ${finalGradInf === 0 ? "0" : finalGradInf.toExponential(1)}、ヘッセ行列の条件数は ${formatNumber(condH, 2)} です。`,
       [
         fact("収束反復数", iters, "i", converged ? "‖∇L‖∞ < 1e-10 到達" : "上限到達", converged ? "ok" : "bad", "回"),
-        fact("最終勾配 ‖∇L‖∞", finalGradInf, "e", "停止閾値 1.00e-10", finalGradInf < 1e-10 ? "ok" : "bad"),
-        fact("平均 NLL", finalNll, "f4", `一様基準 ln(${runners}) = ${formatNumber(nullNll, 4)}`),
+        fact("最終勾配 ‖∇L‖∞", finalGradInf, "e", "停止条件 1e-10 未満", finalGradInf < 1e-10 ? "ok" : "bad"),
+        fact("平均 NLL", finalNll, "f4", `一様な予測では ln(${runners}) = ${formatNumber(nullNll, 4)}`),
         fact("ヘッセ条件数 κ(H)", condH, "f2", maxLm > 0 ? `最大 LM λ = ${maxLm.toExponential(1)}` : "減衰不要（λ = 0）", condH > 50 ? "bad" : "ok"),
-        fact("Brier Score", brier, "f4", "1レースあたり二乗誤差和"),
-        fact("NLL 改善量", nllGain, "f4", "null NLL − final NLL"),
+        fact("Brier スコア", brier, "f4", "1レースあたりの二乗誤差の和"),
+        fact("NLL 改善量", nllGain, "f4", "一様な予測との差"),
       ],
       [
         table(
           [
             ["パラメータ", "s"],
-            ["真値 β_true", "f4"],
-            ["推定値 β̂", "f4"],
-            ["偏差 Δβ", "f4"],
-            ["漸近 SE", "f4"],
+            ["真の値", "f4"],
+            ["推定値", "f4"],
+            ["差 Δβ", "f4"],
+            ["標準誤差 SE", "f4"],
             ["z = Δβ/SE", "f2"],
           ],
           paramRows,
-          "パラメータ復元と漸近標準誤差（√(H⁻¹)_jj）",
-          "ρ を 0% と 95% で比較すると、β₀/β₁ の漸近 SE が大きく膨らむことを確認できます。",
+          "推定した係数と標準誤差",
+          "相関 ρ を0%と95%で比べると、β₀ と β₁ の標準誤差が大きくなります。",
         ),
         table(
           [
-            ["iter", "i"],
+            ["反復", "i"],
             ["平均 NLL", "f4"],
             ["‖∇L‖∞", "e"],
-            ["step α", "f3"],
+            ["ステップ幅 α", "f3"],
             ["LM λ", "e"],
           ],
           traceRows,
-          "Newton-LM 最適化トレース",
-          "二次収束領域に入ると、‖∇L‖∞ の桁数が1反復ごとに倍減します。",
+          "反復ごとの収束の様子",
+          "最適解の近くでは、勾配の指数（1e-3 の 3 の部分）が反復ごとに約2倍になります（二次収束）。",
         ),
       ],
       [
         lineChart(
-          "log₁₀(‖∇L‖∞) の収束推移",
+          "勾配の大きさ log₁₀(‖∇L‖∞)",
           iterLabels,
           [["log₁₀(‖∇L‖∞)", logGradSeries]],
           "反復回数",
           "f1",
           -10,
-          "停止閾値 1e-10",
+          "停止条件",
         ),
       ],
       [
         `合成データ: ${races}レース × ${runners}頭（${(races * runners).toLocaleString("ja-JP")}行）、x₁ = ρx₀ + √(1−ρ²)u₂、シード ${seed}。`,
-        "Fisher 情報行列 H は中心化共分散和であるため理論上半正定値ですが、極端な共線性時は LM 減衰で正定値性を保護します。",
+        "H は共分散行列の和なので半正定値です。相関が極端に強いときは、LM減衰を加えて解きます。",
       ],
     );
   },

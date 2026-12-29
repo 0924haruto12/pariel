@@ -15,41 +15,50 @@ export const FIRST_SEED = 24;
 export const STEPS = 40;
 export const SLICES = 28;
 
-export const FLOOR_Y = -0.58;
-export const RIB_STEPS: readonly number[] = [8, 16, 24, 32, 40];
+const X_END = 1.18;
+const Z_END = 0.92;
+const WALL_Z = -0.92;
+const FLOOR_Y = -0.62;
+const TOP_Y = 0.82;
+/** はじめのうちは同じ収支が多く、順位が大きく入れ替わるので、経路はここから描く */
+const PEAK_FROM = 6;
+const RIB_STEPS: readonly number[] = [5, 10, 15, 20, 25, 30, 35];
 
 export const DEFAULT_DESKTOP_CAMERA: Camera3D = {
-  yaw: -0.34,
-  pitch: 0.28,
+  yaw: -0.56,
+  pitch: 0.34,
   dist: 4.35,
-  focal: 820,
-  cx: 830,
-  cy: 350,
+  focal: 850,
+  cx: 862,
+  cy: 302,
 };
 
 export const DEFAULT_MOBILE_CAMERA: Camera3D = {
-  yaw: -0.32,
-  pitch: 0.26,
-  dist: 3.75,
-  focal: 500,
-  cx: 316,
-  cy: 225,
+  yaw: -0.5,
+  pitch: 0.34,
+  dist: 4.35,
+  focal: 660,
+  cx: 312,
+  cy: 184,
 };
 
 export interface ManifoldSlice {
+  /** 0 = その時点の最低、1 = その時点の最高 */
   rank: number;
-  z: number;
   points: Vec3[];
 }
 
 export interface ManifoldData {
   seed: number;
   ms: number;
+  /** 収支0（回収率100%）の高さ */
   yZero: number;
-  y80: number;
-  y120: number;
+  /** 400回後の回収率と、その高さ */
+  ticks: Array<{ y: number; text: string }>;
   peakRoiPct: number;
+  /** 各時点の400通りを成績順に並べた面。手前が最低、奥が最高 */
   slices: ManifoldSlice[];
+  /** 400回後に最高だった1通りが、面の上でたどった位置 */
   peak: Vec3[];
 }
 
@@ -58,279 +67,193 @@ export interface RenderedSlice {
   depth: number;
   curtainD: string;
   ridgeD: string;
+  /** 100%を超えている部分 */
+  hotD: string;
   opacity: number;
   strokeWidth: number;
 }
 
 export interface ManifoldFrame {
   cageLines: string[];
-  cornerTicks: Array<{ x: number; y: number }>;
+  breakEvenD: string;
   yAxisTicks: Array<{ x: number; y: number; text: string }>;
-  floorLines: string[];
-  zeroPlaneD: string;
-  zeroEdgeD: string;
-  zeroLabel: { x: number; y: number; text: string };
   axisLabels: Array<{ x: number; y: number; text: string }>;
   slices: RenderedSlice[];
   ribs: Array<{ d: string; opacity: number }>;
+  endWallD: string;
+  endEdgeD: string;
   peakPath: string;
-  peakCurtainD: string;
-  peakFloorD: string;
-  peakDropD: string;
   peakLeaderD: string;
   peakPoint: { x: number; y: number };
-  peakPlanePoint: { x: number; y: number };
-  peakLabelAnchor: { x: number; y: number; align: "start" | "end" };
+  peakLabelAnchor: { x: number; y: number };
   peakRoiPct: number;
 }
 
-/** Extract a 3D rank-stratified manifold of 28 slices + outlier peak from raw paths. */
-export function extractManifold(
-  paths: Float32Array,
-  seed: number,
-  ms: number,
-): ManifoldData {
+const zOfRank = (rank: number) => Z_END - rank * (Z_END - WALL_Z);
+
+/** 収支の経路を、「回数 × 順位 × 収支」の面と、最高だった1通りの経路にする。 */
+export function extractManifold(paths: Float32Array, seed: number, ms: number): ManifoldData {
   const width = BETS + 1;
-  const end = (rule: number) => paths[rule * width + BETS];
-  const ranked = Array.from({ length: RULES }, (_, i) => i).sort(
-    (a, b) => end(a) - end(b),
-  );
-  const peakRule = ranked[RULES - 1];
-
-  let peakMax = 0;
-  for (let t = 0; t <= BETS; t++) {
-    peakMax = Math.max(peakMax, paths[peakRule * width + t]);
-  }
-  const yLow = Math.min(-20, end(ranked[8]) * 1.04);
-  const yHigh = Math.max(20, peakMax * 1.1 + 10);
-  const span = Math.max(1, yHigh - yLow);
-  const normY = (v: number) => -0.62 + ((v - yLow) / span) * 1.4;
-  const normX = (step: number) => -1.18 + (step / STEPS) * 2.36;
   const stepSize = BETS / STEPS;
+  const at = (rule: number, st: number) => paths[rule * width + Math.round(st * stepSize)];
 
-  const slices: ManifoldSlice[] = [];
-  for (let si = 0; si < SLICES; si++) {
-    const rankIdx = Math.min(
-      RULES - 2,
-      Math.round((si / (SLICES - 1)) * (RULES - 2)),
-    );
-    const rule = ranked[rankIdx];
-    const z = -0.92 + (si / (SLICES - 1)) * 1.84;
-    const pts: Vec3[] = [];
-    for (let st = 0; st <= STEPS; st++) {
-      const t = Math.round(st * stepSize);
-      pts.push({
-        x: normX(st),
-        y: normY(paths[rule * width + t]),
-        z,
-      });
-    }
-    slices.push({ rank: si / (SLICES - 1), z, points: pts });
+  let peakRule = 0;
+  for (let rule = 1; rule < RULES; rule++) {
+    if (at(rule, STEPS) > at(peakRule, STEPS)) peakRule = rule;
   }
 
-  const peak: Vec3[] = [];
-  for (let st = 0; st <= STEPS; st++) {
-    const t = Math.round(st * stepSize);
-    peak.push({
-      x: normX(st),
-      y: normY(paths[peakRule * width + t]),
-      z: 1.0,
-    });
-  }
+  const sorted = Array.from({ length: STEPS + 1 }, (_, st) =>
+    Float64Array.from({ length: RULES }, (_, rule) => at(rule, st)).sort(),
+  );
+  const low = Math.min(...sorted.map((c) => c[0]));
+  const high = Math.max(...sorted.map((c) => c[RULES - 1]));
+  const span = Math.max(1, high - low);
+  const normY = (v: number) => FLOOR_Y + 0.1 + ((v - low) / span) * 1.16;
+  const normX = (st: number) => -X_END + (st / STEPS) * 2 * X_END;
 
-  const peakRoiPct = Math.round(100 * (1 + end(peakRule) / BETS));
+  const slices: ManifoldSlice[] = Array.from({ length: SLICES }, (_, si) => {
+    const rank = si / (SLICES - 1);
+    const idx = Math.round(rank * (RULES - 1));
+    return {
+      rank,
+      points: sorted.map((col, st) => ({ x: normX(st), y: normY(col[idx]), z: zOfRank(rank) })),
+    };
+  });
+
+  const peak: Vec3[] = sorted.map((col, st) => {
+    const v = at(peakRule, st);
+    // 同じ収支が並ぶときは、その真ん中の順位に置く
+    const first = col.findIndex((c) => c >= v);
+    let last = first;
+    while (last + 1 < RULES && col[last + 1] <= v) last++;
+    const rank = st === STEPS ? 1 : (first + last) / 2 / (RULES - 1);
+    return { x: normX(st), y: normY(v), z: zOfRank(rank) };
+  });
+
   return {
     seed,
     ms,
     yZero: normY(0),
-    y80: normY(-0.2 * BETS),
-    y120: normY(0.2 * BETS),
-    peakRoiPct,
+    ticks: [0.8, 1, 1.2].map((roi) => ({
+      y: normY((roi - 1) * BETS),
+      text: `${Math.round(roi * 100)}%`,
+    })),
+    peakRoiPct: Math.round(100 * (1 + at(peakRule, STEPS) / BETS)),
     slices,
     peak,
   };
 }
 
-function interpolateVec3(a: Vec3, b: Vec3, frac: number): Vec3 {
-  return {
-    x: a.x + (b.x - a.x) * frac,
-    y: a.y + (b.y - a.y) * frac,
-    z: a.z + (b.z - a.z) * frac,
-  };
+function lerp(a: Vec3, b: Vec3, f: number): Vec3 {
+  return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f };
 }
 
 function trimSeries(pts: Vec3[], sweep: number): Vec3[] {
-  const scaled = Math.max(0.02, Math.min(1, sweep)) * STEPS;
+  const scaled = sweep * STEPS;
   const whole = Math.min(STEPS, Math.floor(scaled));
-  const frac = scaled - whole;
   const out = pts.slice(0, whole + 1);
-  if (whole < STEPS && frac > 0) {
-    out.push(interpolateVec3(pts[whole], pts[whole + 1], frac));
-  }
+  if (whole < STEPS && scaled > whole) out.push(lerp(pts[whole], pts[whole + 1], scaled - whole));
   return out;
 }
 
-/** Project one animation frame of the 3D manifold into pure SVG path strings. */
-export function renderManifoldFrame(
-  data: ManifoldData,
-  cam: Camera3D,
-  sweep = 1,
-  flipX = 960,
-): ManifoldFrame {
+/** 高さ level より上にある部分だけを、線分に分けて返す。 */
+function partsAbove(pts: Vec3[], level: number): Vec3[][] {
+  const parts: Vec3[][] = [];
+  let current: Vec3[] = [];
+  pts.forEach((p, i) => {
+    const prev = pts[i - 1];
+    if (prev && prev.y > level !== p.y > level) {
+      current.push(lerp(prev, p, (level - prev.y) / (p.y - prev.y)));
+      if (p.y <= level) {
+        parts.push(current);
+        current = [];
+      }
+    }
+    if (p.y > level) current.push(p);
+  });
+  if (current.length > 1) parts.push(current);
+  return parts;
+}
+
+/** 面を1コマ分、SVGのパスに変換する。 */
+export function renderManifoldFrame(data: ManifoldData, cam: Camera3D, sweep = 1): ManifoldFrame {
   const s = Math.max(0.02, Math.min(1, sweep));
-  const yTop = 0.84;
+  const project = (p: Vec3) => projectPoint(p, cam);
+  const line = (...pts: Vec3[]) => polylinePath(pts.map(project));
+  const wallLine = (y: number) =>
+    line({ x: -X_END, y, z: WALL_Z }, { x: X_END, y, z: WALL_Z });
 
-  // Back bounding cage wall (pillars + top crossbar + ROI elevation guides)
-  const cageLines: string[] = [
-    polylinePath([
-      projectPoint({ x: -1.18, y: FLOOR_Y, z: -0.96 }, cam),
-      projectPoint({ x: -1.18, y: yTop, z: -0.96 }, cam),
-    ]),
-    polylinePath([
-      projectPoint({ x: 1.18, y: FLOOR_Y, z: -0.96 }, cam),
-      projectPoint({ x: 1.18, y: yTop, z: -0.96 }, cam),
-    ]),
-    polylinePath([
-      projectPoint({ x: -1.18, y: yTop, z: -0.96 }, cam),
-      projectPoint({ x: 1.18, y: yTop, z: -0.96 }, cam),
-    ]),
-    polylinePath([
-      projectPoint({ x: -1.18, y: data.y80, z: -0.96 }, cam),
-      projectPoint({ x: 1.18, y: data.y80, z: -0.96 }, cam),
-    ]),
-    polylinePath([
-      projectPoint({ x: -1.18, y: data.yZero, z: -0.96 }, cam),
-      projectPoint({ x: 1.18, y: data.yZero, z: -0.96 }, cam),
-    ]),
-    polylinePath([
-      projectPoint({ x: -1.18, y: data.y120, z: -0.96 }, cam),
-      projectPoint({ x: 1.18, y: data.y120, z: -0.96 }, cam),
-    ]),
-  ];
-
-  const cornerTicks: Array<{ x: number; y: number }> = [
-    projectPoint({ x: -1.18, y: FLOOR_Y, z: -0.96 }, cam),
-    projectPoint({ x: 1.18, y: FLOOR_Y, z: -0.96 }, cam),
-    projectPoint({ x: 1.18, y: FLOOR_Y, z: 1.02 }, cam),
-    projectPoint({ x: -1.18, y: FLOOR_Y, z: 1.02 }, cam),
-  ].map((p) => ({ x: p.x, y: p.y }));
-
-  const yAxisTicks = [
-    { ...projectPoint({ x: -1.27, y: data.y80, z: -0.96 }, cam), text: "80%" },
-    { ...projectPoint({ x: -1.27, y: data.yZero, z: -0.96 }, cam), text: "100%" },
-    { ...projectPoint({ x: -1.27, y: data.y120, z: -0.96 }, cam), text: "120%" },
-  ].map((p) => ({ x: p.x, y: p.y + 3, text: p.text }));
-
-  // Floor wireframe grid at y = FLOOR_Y
-  const floorLines: string[] = [];
-  for (let gx = -1.18; gx <= 1.19; gx += 0.59) {
-    floorLines.push(
-      polylinePath([
-        projectPoint({ x: gx, y: FLOOR_Y, z: -0.96 }, cam),
-        projectPoint({ x: gx, y: FLOOR_Y, z: 1.02 }, cam),
-      ]),
-    );
-  }
-  for (let gz = -0.92; gz <= 0.94; gz += 0.46) {
-    floorLines.push(
-      polylinePath([
-        projectPoint({ x: -1.18, y: FLOOR_Y, z: gz }, cam),
-        projectPoint({ x: 1.18, y: FLOOR_Y, z: gz }, cam),
-      ]),
-    );
-  }
-
-  // Translucent break-even plane (ROI = 100%)
-  const zCorners = [
-    projectPoint({ x: -1.18, y: data.yZero, z: -0.96 }, cam),
-    projectPoint({ x: 1.18, y: data.yZero, z: -0.96 }, cam),
-    projectPoint({ x: 1.18, y: data.yZero, z: 1.02 }, cam),
-    projectPoint({ x: -1.18, y: data.yZero, z: 1.02 }, cam),
-  ];
-  const zeroPlaneD = polylinePath(zCorners, true);
-  const zeroEdgeD = polylinePath([zCorners[2], zCorners[1]]);
-  const zeroLblPt = projectPoint({ x: 1.24, y: data.yZero, z: 0.98 }, cam);
-
-  const axisLabels = [
-    { ...projectPoint({ x: -1.18, y: FLOOR_Y - 0.08, z: 1.14 }, cam), text: "t = 0" },
-    { ...projectPoint({ x: 0, y: FLOOR_Y - 0.08, z: 1.14 }, cam), text: "200" },
-    { ...projectPoint({ x: 1.18, y: FLOOR_Y - 0.08, z: 1.14 }, cam), text: "400" },
-  ];
-
-  // Back-to-front depth-sorted occlusion slices
   const slices: RenderedSlice[] = data.slices.map((sl) => {
     const trimmed = trimSeries(sl.points, s);
-    const topPts = trimmed.map((p) => projectPoint(p, cam));
-    const basePts = trimmed.map((p) =>
-      projectPoint({ x: p.x, y: FLOOR_Y, z: p.z }, cam),
-    );
-    const midDepth =
-      topPts.reduce((acc, p) => acc + p.depth, 0) / Math.max(1, topPts.length);
+    const top = trimmed.map(project);
+    const base = trimmed.map((p) => project({ x: p.x, y: FLOOR_Y, z: p.z }));
     return {
       rank: sl.rank,
-      depth: midDepth,
-      curtainD: curtainPath(topPts, basePts),
-      ridgeD: polylinePath(topPts),
-      opacity: 0.24 + 0.64 * Math.pow(sl.rank, 1.5),
-      strokeWidth: 0.7 + 0.65 * sl.rank,
+      depth: top.reduce((sum, p) => sum + p.depth, 0) / top.length,
+      curtainD: curtainPath(top, base),
+      ridgeD: polylinePath(top),
+      hotD: partsAbove(trimmed, data.yZero)
+        .map((part) => polylinePath(part.map(project)))
+        .join(""),
+      opacity: 0.3 + 0.42 * sl.rank,
+      strokeWidth: 0.8 + 0.4 * sl.rank,
     };
   });
   slices.sort((a, b) => b.depth - a.depth);
 
-  // Cross-sectional z-ribs for topological depth
-  const visibleLimit = s * STEPS;
   const ribs = RIB_STEPS.map((st) => {
-    const active = visibleLimit >= st;
-    if (!active) return { d: "", opacity: 0 };
-    const pts: Point2D[] = data.slices.map((sl) =>
-      projectPoint(sl.points[st], cam),
-    );
-    const fade = Math.min(1, (visibleLimit - st) / 3 + 0.35);
-    return { d: polylinePath(pts), opacity: fade };
+    if (s * STEPS < st) return { d: "", opacity: 0 };
+    const pts: Point2D[] = data.slices.map((sl) => project(sl.points[st]));
+    return { d: polylinePath(pts), opacity: Math.min(1, (s * STEPS - st) / 3 + 0.35) };
   });
 
-  // Warm-amber peak outlier curve + curtain to 100% plane + floor shadow + leader callout
-  const peakTrimmed = trimSeries(data.peak, s);
-  const peakPts = peakTrimmed.map((p) => projectPoint(p, cam));
-  const peakPlanePts = peakTrimmed.map((p) =>
-    projectPoint({ x: p.x, y: data.yZero, z: p.z }, cam),
-  );
-  const peakFloorPts = peakTrimmed.map((p) =>
-    projectPoint({ x: p.x, y: FLOOR_Y, z: p.z }, cam),
-  );
-  const peakPoint = peakPts[peakPts.length - 1];
-  const peakPlanePoint = peakPlanePts[peakPlanePts.length - 1];
+  // 計算の先端にできる断面。カメラから見えるときだけ描く
+  const cut = data.slices.map((sl) => {
+    const trimmed = trimSeries(sl.points, s);
+    return trimmed[trimmed.length - 1];
+  });
+  const cameraX = -cam.dist * Math.cos(cam.pitch) * Math.sin(cam.yaw);
+  const cutVisible = cameraX > cut[0].x;
+  const cutTop = cut.map(project);
+  const cutBase = cut.map((p) => project({ x: p.x, y: FLOOR_Y, z: p.z }));
 
-  const flipLeft = peakPoint.x > flipX;
-  const dir = flipLeft ? -1 : 1;
-  const elbowX = peakPoint.x + dir * 20;
-  const elbowY = Math.max(48, peakPoint.y - 52);
-  const endX = elbowX + dir * 22;
-  const peakLeaderD = `M${peakPoint.x.toFixed(1)} ${peakPoint.y.toFixed(1)}L${elbowX.toFixed(1)} ${elbowY.toFixed(1)}L${endX.toFixed(1)} ${elbowY.toFixed(1)}`;
+  const peakPts = trimSeries(data.peak, s).map(project);
+  const peakTrack = peakPts.slice(PEAK_FROM);
+  const peakPoint = peakPts[peakPts.length - 1];
+  const labelX = peakPoint.x - 34;
+  const labelY = Math.max(56, peakPoint.y - 46);
 
   return {
-    cageLines,
-    cornerTicks,
-    yAxisTicks,
-    floorLines,
-    zeroPlaneD,
-    zeroEdgeD,
-    zeroLabel: { x: zeroLblPt.x, y: zeroLblPt.y, text: "100%" },
-    axisLabels,
+    cageLines: [
+      line({ x: -X_END, y: FLOOR_Y, z: WALL_Z }, { x: -X_END, y: TOP_Y, z: WALL_Z }),
+      line({ x: X_END, y: FLOOR_Y, z: WALL_Z }, { x: X_END, y: TOP_Y, z: WALL_Z }),
+      ...data.ticks.map((t) => wallLine(t.y)),
+      wallLine(FLOOR_Y),
+      line({ x: -X_END, y: FLOOR_Y, z: Z_END }, { x: X_END, y: FLOOR_Y, z: Z_END }),
+      line({ x: X_END, y: FLOOR_Y, z: Z_END }, { x: X_END, y: FLOOR_Y, z: WALL_Z }),
+      line({ x: -X_END, y: FLOOR_Y, z: Z_END }, { x: -X_END, y: FLOOR_Y, z: WALL_Z }),
+    ],
+    breakEvenD: wallLine(data.yZero),
+    yAxisTicks: data.ticks.map((t) => {
+      const p = project({ x: X_END + 0.06, y: t.y, z: WALL_Z });
+      return { x: p.x, y: p.y + 4, text: t.text };
+    }),
+    axisLabels: [
+      { x: -X_END, text: "0回" },
+      { x: 0, text: "200回" },
+      { x: X_END, text: "400回" },
+    ].map((t) => {
+      const p = project({ x: t.x, y: FLOOR_Y - 0.1, z: Z_END + 0.1 });
+      return { x: p.x, y: p.y + 6, text: t.text };
+    }),
     slices,
     ribs,
-    peakPath: polylinePath(peakPts),
-    peakCurtainD: curtainPath(peakPts, peakPlanePts),
-    peakFloorD: polylinePath(peakFloorPts),
-    peakDropD: polylinePath([peakPoint, peakPlanePoint]),
-    peakLeaderD,
+    endWallD: cutVisible ? curtainPath(cutTop, cutBase) : "",
+    endEdgeD: cutVisible ? polylinePath(cutTop) : "",
+    peakPath: peakTrack.length > 1 ? polylinePath(peakTrack) : "",
+    peakLeaderD: `M${peakPoint.x.toFixed(1)} ${peakPoint.y.toFixed(1)}L${(labelX + 14).toFixed(1)} ${(labelY + 14).toFixed(1)}`,
     peakPoint: { x: peakPoint.x, y: peakPoint.y },
-    peakPlanePoint: { x: peakPlanePoint.x, y: peakPlanePoint.y },
-    peakLabelAnchor: {
-      x: endX + dir * 6,
-      y: elbowY + 4,
-      align: flipLeft ? "end" : "start",
-    },
+    peakLabelAnchor: { x: labelX, y: labelY },
     peakRoiPct: data.peakRoiPct,
   };
 }

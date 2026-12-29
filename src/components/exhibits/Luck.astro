@@ -47,7 +47,7 @@ const calloutX = cx + 16;
 const calloutY = Math.max(24, yZero - 54);
 ---
 
-<p class="ex-figure"><strong>{crossing}<small>試行</small></strong><span>で E[max ROI] &gt; 100%</span></p>
+<p class="ex-figure"><strong>{crossing}<small>個</small></strong><span>試すと、最高値の平均が100%を超える</span></p>
 <svg
   class="ex-svg-3d"
   viewBox={`0 0 ${w} ${h}`}
@@ -115,11 +115,11 @@ const calloutY = Math.max(24, yZero - 54);
   <circle class="s3d-peak-ring" cx={cx.toFixed(1)} cy={yZero.toFixed(1)} r="8" />
   <circle class="s3d-peak-dot" cx={cx.toFixed(1)} cy={yZero.toFixed(1)} r="3.8" />
   <path class="s3d-leader" d={`M${cx.toFixed(1)} ${yZero.toFixed(1)}L${calloutX.toFixed(1)} ${calloutY.toFixed(1)}H${(calloutX + 14).toFixed(1)}`} />
-  <rect class="ex-badge-bg" x={(calloutX + 16).toFixed(1)} y={(calloutY - 12).toFixed(1)} width="128" height="22" rx="2" />
-  <text class="ex-luck-callout" x={(calloutX + 80).toFixed(1)} y={(calloutY + 3).toFixed(1)} text-anchor="middle">
-    {crossing} 試行で 100% 超過
+  <rect class="ex-badge-bg" x={(calloutX + 16).toFixed(1)} y={(calloutY - 12).toFixed(1)} width="56" height="22" rx="2" />
+  <text class="ex-luck-callout" x={(calloutX + 44).toFixed(1)} y={(calloutY + 3).toFixed(1)} text-anchor="middle">
+    {crossing}個
   </text>
 </svg>
 <p class="ex-caption">
-  E[ROI] = 80%、n = 300、平均オッズ 8.0、相関 ρ = 0.30 下の期待最大値（横軸：対数スケール試行回数）。
+  本当の回収率がすべて80%の条件を試したときの、最高値の期待値です。横軸は試した数（対数目盛）。1条件300点、平均オッズ8.0、条件どうしの相関0.3で計算しています。
 </p>

@@ -51,7 +51,7 @@ fn project_capped_simplex(xs: &[f64], uppers: &[f64], cap: f64) -> Vec<f64> {
         .collect()
 }
 
-/// Simultaneous multi-ticket CRRA/Kelly optimization with Baker-McHale uncertainty penalty.
+/// Simultaneous multi-ticket CRRA/Kelly optimization with a quadratic penalty on estimation error.
 /// Ticket kind codes: 0=win, 1=place, 2=quinella, 3=wide, 4=exacta, 5=trio, 6=trifecta.
 /// Returns `[cost, roi, hit_prob, profit_prob, torigami_prob, log_g, cvar95,
 /// ...(prob, share, stake) per ticket,

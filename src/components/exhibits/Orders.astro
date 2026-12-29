@@ -7,7 +7,7 @@ const together = orders
   .reduce((sum, order) => sum + order.chance, 0);
 
 const w = 540;
-const padL = 94;
+const padL = 118;
 const padR = 20;
 const padT = 26;
 const rowPitch = 38;
@@ -61,7 +61,7 @@ const beams = sharedTotals
 const lastY = padT + (names.length - 1) * rowPitch + barH;
 ---
 
-<p class="ex-figure"><strong>{(100 * together).toFixed(0)}<small>%</small></strong><span>複数点同時的中の確率</span></p>
+<p class="ex-figure"><strong>{(100 * together).toFixed(0)}<small>%</small></strong><span>2点以上が同時に当たる確率</span></p>
 <svg
   class="ex-svg-3d"
   viewBox={`0 0 ${w} ${h}`}
@@ -133,7 +133,7 @@ const lastY = padT + (names.length - 1) * rowPitch + barH;
   ))}
 </svg>
 <div class="ex-legend">
-  <span><i class="is-shared"></i>2点以上同時的中（{(100 * together).toFixed(1)}%）</span>
-  <span><i class="is-single"></i>単独的中</span>
-  <span>8頭 {orders.length} 順列を確率幅で整列</span>
+  <span><i class="is-shared"></i>2点以上が当たる着順（{(100 * together).toFixed(1)}%）</span>
+  <span><i class="is-single"></i>1点だけ当たる着順</span>
+  <span>横幅は着順の確率（8頭、{orders.length}通り）</span>
 </div>

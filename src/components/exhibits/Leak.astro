@@ -57,13 +57,13 @@ const refBadgeX = Math.max(padL, refX - 48);
 
 <p class="ex-figure">
   <strong class="is-coral">{(100 * rates.all).toFixed(1)}<small>%</small></strong>
-  <span>vs {(100 * rates.prior).toFixed(1)}%（リーク / 前日まで）</span>
+  <span>全期間で集計した場合の的中率。前日までなら {(100 * rates.prior).toFixed(1)}%</span>
 </p>
 <svg
   class="ex-svg-3d"
   viewBox={`0 0 ${w} ${h}`}
   role="img"
-  aria-label={`σ = 0 合成レースでの的中率比較。全期間集計（リーク）${(100 * rates.all).toFixed(1)}%、前日まで集計${(100 * rates.prior).toFixed(1)}%、無作為${(100 * chance).toFixed(1)}%`}
+  aria-label={`合成レースでの的中率。全期間の集計（リークあり）${(100 * rates.all).toFixed(1)}%、前日までの集計${(100 * rates.prior).toFixed(1)}%、無作為${(100 * chance).toFixed(1)}%`}
 >
   {/* Horizontal ruler & vertical hairlines */}
   <g>
@@ -84,8 +84,8 @@ const refBadgeX = Math.max(padL, refX - 48);
   <rect class="ex-track" x={padL} y={row2Y} width={plotW} height={barH} rx="1" />
 
   {/* Labels cleanly above each bar */}
-  <text class="ex-row-lbl" x={padL} y={row1Y - 12}>全期間集計（リーク）</text>
-  <text class="ex-row-lbl" x={padL} y={row2Y - 12}>前日まで集計（OOT）</text>
+  <text class="ex-row-lbl" x={padL} y={row1Y - 12}>全期間の集計（リークあり）</text>
+  <text class="ex-row-lbl" x={padL} y={row2Y - 12}>前日までの集計（リークなし）</text>
 
   {/* Bar shadows */}
   {leakLeft && <path class="ex-shadow" d={leakLeft.shadow} />}
@@ -143,5 +143,5 @@ const refBadgeX = Math.max(padL, refX - 48);
   </text>
 </svg>
 <p class="ex-caption">
-  σ = 0 合成レースでの的中率。無作為基準のガラス壁（{(100 * chance).toFixed(1)}%）を貫通する分がリークによる過大評価。
+  全員の実力が同じ合成レースで、勝率が最も高い騎手を選んだ結果です。無作為に選んだ場合（{(100 * chance).toFixed(1)}%）を超えた分が、リークによる見かけの成績です。
 </p>
