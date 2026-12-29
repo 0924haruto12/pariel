@@ -1,0 +1,55 @@
+---
+import stats from "../../../crates/pariel-core/src/stats.rs?raw";
+import Snippet from "../../components/Snippet.astro";
+import ToolWorkspace from "../../components/ToolWorkspace.astro";
+import NoteLayout from "../../layouts/NoteLayout.astro";
+import { excerpt } from "../../lib/excerpt";
+import { bestOfNTool } from "../../lib/tools/bestOfN";
+import dayBootstrap from "../../snippets/day_bootstrap.py?raw";
+
+const expected = excerpt(stats, "let expected = |k: u32|", "let top = null_roi");
+---
+
+<NoteLayout slug="luck-or-skill">
+  <section class="case-section">
+    <h2>何が問題か</h2>
+    <p>
+      回収率が100%を超えても、実力とは限りません。大きな払戻しが1本あっただけかもしれず、何百もの条件を試した中の一番良いものかもしれません。
+    </p>
+    <p>開発したシステムでは、次の3つを順に確かめます。</p>
+    <ol class="note-list">
+      <li><strong>誤差の幅</strong>同じ実力でも、どのくらい成績がぶれるか。</li>
+      <li><strong>試した数</strong>何個の条件から選んだ結果か。</li>
+      <li><strong>やめどき</strong>成績を見ながら、都合のよい所で判断していないか。</li>
+    </ol>
+  </section>
+
+  <section id="code" class="case-section">
+    <h2>誤差の幅：開催日をまとめて引き直す</h2>
+    <p>
+      同じ日のレースは、馬場や天候の影響を一緒に受けます。1点ずつ独立とみなすと、誤差を小さく見積もります。そこで開催日を単位にして4,000回引き直し、下から5%の値を見ます。
+    </p>
+    <Snippet code={dayBootstrap} lang="python" source="予測システム：開催日単位のブートストラップ" />
+  </section>
+
+  <section id="demo" class="case-section">
+    <h2>試した数：偶然でもどこまで良く見えるか</h2>
+    <p>
+      得な条件が1つもなくても、たくさん試せば、良く見える条件が見つかります。その最高値の平均を計算し、見つけた成績と比べます。
+    </p>
+    <Snippet code={expected} lang="rust" source="pariel-core：k個の中の最高値の期待値" />
+    <p>次のデモは、このRustのコードをWebAssemblyに変換して動かしています。</p>
+    <ToolWorkspace tool={bestOfNTool} path="/notes/luck-or-skill/" />
+  </section>
+
+  <section class="case-section">
+    <h2>やめどき：途中で見てもよい検定を使う</h2>
+    <p>
+      普通の検定を、点数が増えるたびに繰り返すと、偶然を実力と間違える確率が上がります。逐次検定は、毎回見ることを前提に「続ける線」と「やめる線」を決めます。線は始める前に決めて、途中で動かしません。
+    </p>
+    <div class="skill-links">
+      <a href="/tools/sprt/" class="skill-link">逐次検定を動かす</a>
+      <a href="/notes/python-to-rust/#code" class="skill-link">逐次検定のコードを見る</a>
+    </div>
+  </section>
+</NoteLayout>

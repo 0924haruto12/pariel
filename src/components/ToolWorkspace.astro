@@ -1,0 +1,195 @@
+---
+import { renderChartHtml } from "../client/chart";
+import { formatValue } from "../lib/format";
+import { getDefaultRawInputs, runTool } from "../lib/tools";
+import type { DemoDef } from "../lib/types";
+
+interface Props {
+  tool: DemoDef;
+  /** シェアするURLのパス */
+  path?: string;
+}
+
+const { tool, path = `/tools/${tool.slug}/` } = Astro.props;
+const defaultRaw = getDefaultRawInputs(tool);
+const defaultResult = runTool(tool, defaultRaw);
+const defaultShareIntent = new URL("https://twitter.com/intent/tweet");
+defaultShareIntent.searchParams.set("text", tool.shareText(defaultResult, defaultRaw));
+defaultShareIntent.searchParams.set(
+  "url",
+  new URL(path, Astro.site?.origin ?? "https://pariel.0924h.com").toString(),
+);
+---
+
+<div class="tool-workspace" data-tool={tool.slug}>
+  <aside class="tool-panel-input">
+    <form data-tool-form novalidate>
+      {tool.inputs.map((spec) => (
+        <div class="field">
+          <label for={`field-${spec.name}`}>
+            <span>{spec.label}</span>
+            {spec.unit && <span class="field-unit">{spec.unit}</span>}
+          </label>
+          {spec.type === "lines" || spec.type === "runners" ? (
+            <textarea
+              id={`field-${spec.name}`}
+              name={spec.name}
+              rows={spec.rows ?? (spec.type === "runners" ? 8 : 5)}
+              placeholder={spec.placeholder}
+            >{spec.default}</textarea>
+          ) : spec.type === "choice" ? (
+            <select id={`field-${spec.name}`} name={spec.name}>
+              {spec.options.map(([value, label]) => (
+                <option value={value} selected={value === spec.default}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          ) : spec.type === "text" ? (
+            <input
+              id={`field-${spec.name}`}
+              name={spec.name}
+              type="text"
+              value={spec.default}
+              placeholder={spec.placeholder}
+              autocomplete="off"
+            />
+          ) : (
+            <input
+              id={`field-${spec.name}`}
+              name={spec.name}
+              type="number"
+              value={spec.default}
+              min={spec.low}
+              max={spec.high}
+              step={spec.step ?? (spec.type === "integer" ? "1" : "any")}
+              inputmode="decimal"
+            />
+          )}
+          {spec.note && <p class="field-note">{spec.note}</p>}
+        </div>
+      ))}
+
+      <div class="form-actions">
+        <button type="submit" class="btn-primary">計算する</button>
+        <div class="action-row">
+          <button type="button" class="btn-ghost" data-action="copy-url">
+            URLをコピー
+          </button>
+          <a
+            href={defaultShareIntent.toString()}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn-ghost"
+            data-action="share-x"
+          >
+            Xでシェア
+          </a>
+          <button type="button" class="btn-ghost" data-action="reset">
+            初期値
+          </button>
+        </div>
+      </div>
+      <p class="tool-toast" data-tool-toast hidden role="status" aria-live="polite"></p>
+    </form>
+  </aside>
+
+  <div class="tool-panel-output">
+    <div class="tool-error" data-tool-error hidden role="alert"></div>
+    <div class="tool-output" data-tool-output>
+      <div class="summary-banner">
+        <div class="summary-head">
+          <span class="summary-tag">結果</span>
+          {tool.usesWasm && <span class="engine-badge">Rust / WASM</span>}
+        </div>
+        <p class="summary-text">{defaultResult.summary}</p>
+      </div>
+
+      {defaultResult.facts.length > 0 && (
+        <div class="kpi-grid">
+          {defaultResult.facts.map((f) => {
+            const val = formatValue(f.value, f.kind);
+            return (
+              <div class={`kpi-card${f.tone ? ` tone-${f.tone}` : ""}`}>
+                <span class="kpi-label">{f.label}</span>
+                <div class="kpi-value">
+                  {val}
+                  {f.unit && val !== "—" && <span class="kpi-unit">{f.unit}</span>}
+                </div>
+                {f.note && <p class="kpi-note">{f.note}</p>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {defaultResult.charts.map((chart) => (
+        <Fragment set:html={renderChartHtml(chart)} />
+      ))}
+
+      {defaultResult.tables.map((tbl, idx) => (
+        <section class="table-card">
+          <div class="table-card-head">
+            <h3 class="card-heading">{tbl.title || "計算結果の内訳"}</h3>
+            <button type="button" class="btn-ghost btn-csv" data-table-index={idx}>
+              CSV保存
+            </button>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  {tbl.head.map((h) => (
+                    <th class={h.kind === "s" ? "align-left" : "align-right"}>
+                      {h.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {tbl.rows.map((row) => (
+                  <tr>
+                    {row.map((cell, ci) => {
+                      const kind = tbl.head[ci]?.kind ?? "s";
+                      const val = formatValue(cell, kind);
+                      const isAlert = kind === "s" && val === "トリガミ";
+                      const isNeg = kind === "d" && typeof cell === "number" && cell < 0;
+                      const isPos = kind === "d" && typeof cell === "number" && cell > 0;
+                      const cls = [
+                        kind === "s" ? "align-left" : "align-right",
+                        isNeg ? "val-neg" : "",
+                        isPos ? "val-pos" : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ");
+                      return (
+                        <td class={cls}>
+                          {isAlert ? (
+                            <span class="status-badge is-bad">{val}</span>
+                          ) : (
+                            val
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {tbl.note && <p class="table-note">{tbl.note}</p>}
+        </section>
+      ))}
+
+      {defaultResult.notes.length > 0 && (
+        <ul class="result-notes">
+          {defaultResult.notes.map((n) => <li>{n}</li>)}
+        </ul>
+      )}
+    </div>
+  </div>
+</div>
+
+<script>
+  import "../client/toolRunner";
+</script>

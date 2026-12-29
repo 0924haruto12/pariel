@@ -1,0 +1,23 @@
+---
+import { Code } from "astro:components";
+
+interface Props {
+  code: string;
+  lang: "python" | "rust" | "typescript";
+  /** 見出しに出す出典 */
+  source: string;
+}
+
+const { code, lang, source } = Astro.props;
+const names = { python: "Python", rust: "Rust", typescript: "TypeScript" };
+---
+
+<figure class="snippet">
+  <figcaption><span>{names[lang]}</span>{source}</figcaption>
+  <Code
+    code={code.trimEnd()}
+    lang={lang}
+    themes={{ light: "github-light-default", dark: "github-dark-default" }}
+    defaultColor={false}
+  />
+</figure>

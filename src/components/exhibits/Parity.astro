@@ -1,0 +1,49 @@
+---
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { parityGaps } from "../../lib/exhibits";
+import { TOLERANCE } from "../../lib/goldenCheck";
+import { type QuantKernel, setQuantKernel, tsQuantKernel } from "../../lib/quantEngine";
+import * as wasm from "../../wasm/pariel_core.js";
+
+// ビルド時にも本物の WASM で照合する。
+wasm.initSync({ module: readFileSync(resolve(process.cwd(), "src/wasm/pariel_core_bg.wasm")) });
+const kernel: QuantKernel = {
+  engineName: "Rust / WASM",
+  devigCompare: wasm.devig_compare,
+  solvePortfolioCvar: wasm.solve_portfolio_cvar,
+  bootstrapRoiCi: wasm.bootstrap_roi_ci,
+  bestOfNEval: wasm.best_of_n_eval,
+  sprtEval: wasm.sprt_eval,
+};
+setQuantKernel(kernel);
+const gaps = parityGaps();
+setQuantKernel(tsQuantKernel);
+
+const passed = gaps.filter((gap) => gap <= TOLERANCE).length;
+const columns = 59;
+const level = (gap: number) => (gap > TOLERANCE ? "bad" : gap === 0 ? "exact" : "near");
+const exact = gaps.filter((gap) => gap === 0).length;
+---
+
+<p class="ex-figure"><strong>{passed}<small> / {gaps.length}</small></strong><span>Python版と一致した値</span></p>
+<svg
+  class="ex-cells"
+  viewBox={`0 0 ${columns * 10 - 2} ${Math.ceil(gaps.length / columns) * 10 - 2}`}
+  role="img"
+  aria-label={`${gaps.length}個の値のうち${passed}個が一致`}
+>
+  {gaps.map((gap, i) => (
+    <rect
+      class={`is-${level(gap)}`}
+      x={(i % columns) * 10}
+      y={Math.floor(i / columns) * 10}
+      width="8"
+      height="8"
+      rx="1.5"
+    />
+  ))}
+</svg>
+<p class="ex-caption">
+  1マスが1つの計算値です。はっきりした青の{exact}個は、最後の桁まで同じです。残りの差も、最大で{Math.max(...gaps).toExponential(1)}です。
+</p>

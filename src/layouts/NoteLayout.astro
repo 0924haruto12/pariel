@@ -1,0 +1,66 @@
+---
+import Exhibit from "../components/Exhibit.astro";
+import { NOTES, getNote } from "../lib/notes";
+import { PROFILE } from "../lib/profile";
+import { getToolBySlug } from "../lib/tools";
+import BaseLayout from "./BaseLayout.astro";
+
+interface Props {
+  slug: string;
+}
+
+const note = getNote(Astro.props.slug);
+const at = NOTES.indexOf(note);
+const previous = NOTES[at - 1];
+const next = NOTES[at + 1];
+const path = `/notes/${note.slug}/`;
+---
+
+<BaseLayout
+  title={`${note.title}｜PARIEL 技術ノート`}
+  description={note.summary}
+  canonicalPath={path}
+  jsonLd={{
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    headline: note.title,
+    description: note.summary,
+    inLanguage: "ja",
+    ...(PROFILE.name ? { author: { "@type": "Person", name: PROFILE.name } } : {}),
+  }}
+>
+  <article class="container case">
+    <nav class="breadcrumb" aria-label="パンくずリスト">
+      <a href="/">PARIEL</a>
+      <span aria-hidden="true">/</span>
+      <a href="/#notes">技術ノート</a>
+      <span aria-hidden="true">/</span>
+      <span>{note.no}</span>
+    </nav>
+
+    <header class="case-head">
+      <h1><span class="note-no">{note.no}</span>{note.title}</h1>
+      <p>{note.summary}</p>
+    </header>
+
+    <div class="note-exhibit"><Exhibit slug={note.slug} /></div>
+
+    <slot />
+
+    {note.tools.length > 0 && (
+      <section class="case-section">
+        <h2>関連するツール</h2>
+        <div class="skill-links">
+          {note.tools.map((slug) => (
+            <a href={`/tools/${slug}/`} class="skill-link">{getToolBySlug(slug)?.shortTitle}</a>
+          ))}
+        </div>
+      </section>
+    )}
+
+    <nav class="note-pager" aria-label="前後の技術ノート">
+      {previous && <a href={`/notes/${previous.slug}/`}><span>前のノート</span>{previous.no} {previous.title}</a>}
+      {next && <a href={`/notes/${next.slug}/`} class="is-next"><span>次のノート</span>{next.no} {next.title}</a>}
+    </nav>
+  </article>
+</BaseLayout>

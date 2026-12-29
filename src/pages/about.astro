@@ -1,0 +1,56 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="PARIELについて・プライバシーと免責事項｜PARIEL"
+  description="PARIEL（パリエル）のRust/WebAssembly計算基盤、プライバシーポリシー（入力データ非送信・Cookie不使用）、免責事項について。"
+  canonicalPath="/about/"
+>
+  <div class="container">
+    <nav class="breadcrumb" aria-label="パンくずリスト">
+      <a href="/">PARIEL</a>
+      <span aria-hidden="true">/</span>
+      <span>PARIELについて</span>
+    </nav>
+
+    <article class="prose-card">
+      <h1>PARIELについて</h1>
+      <p>
+        PARIEL（パリエル）は、競馬の予測・検証システムの開発で身につけた技術を、<a href="/#notes">技術ノート</a>として紹介する個人サイトです。そのシステムから移植した<a href="/tools/">計算ツール</a>も、無料で使えます。
+      </p>
+
+      <h2>Rust / WebAssembly 計算コア</h2>
+      <p>
+        高度数理・統計検証ツール群（控除率除去4手法・同時相関ポートフォリオ最適化＆CVaR・Poissonブートストラップ・多重探索診断・Wald逐次確率比検定）の数値計算コアは、<code>#![forbid(unsafe_code)]</code> の独立したRustクレート（<code>pariel-core</code>）をWebAssemblyへコンパイルして端末内で実行しています。
+      </p>
+      <ul>
+        <li>外部データのスクレイピングや過去データベースの配布は一切行いません。</li>
+        <li>勝馬投票券の購入・自動投票機能は一切実装していません。</li>
+        <li>固定シード擬似乱数（SplitMix64）とサーバーレス構成により、入力値の再現性とプライバシーを両立します。</li>
+      </ul>
+
+      <h2>プライバシーについて</h2>
+      <p>
+        本サイトは入力フォームの値をサーバーへ送信しません。利便性のための入力履歴と表示テーマ（ダーク／ライト）は、お使いのブラウザの
+        <code>localStorage</code> にのみ保存されます。各ツールの「初期値」ボタンからいつでも消去できます。
+      </p>
+      <p>
+        また「URLをコピー」「Xでシェア」機能を使った場合のみ、現在の入力値がURLのクエリパラメータに含まれます。第三者に知られたくない金額や条件を含む場合は共有前にご注意ください。
+      </p>
+
+      <h2>免責事項</h2>
+      <ul>
+        <li>
+          計算結果の正確性には十分配慮していますが、本サイトの利用によって生じたいかなる損害についても責任を負いません。
+        </li>
+        <li>
+          本サイトは情報・計算ツールを提供するものであり、特定の買い目や投資判断を推奨するものではありません。
+        </li>
+        <li>
+          勝馬投票券の購入は20歳になってから行ってください。
+        </li>
+      </ul>
+    </article>
+  </div>
+</BaseLayout>

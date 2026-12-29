@@ -1,0 +1,37 @@
+---
+import { leakageDemo, simulateLeakage } from "../../lib/demos/leakage";
+import { getDefaultRawInputs } from "../../lib/tools";
+
+const raw = getDefaultRawInputs(leakageDemo);
+const runners = Number(raw.runners);
+const rates = simulateLeakage({
+  jockeys: Number(raw.jockeys),
+  days: Number(raw.days),
+  races: Number(raw.races),
+  runners,
+  spread: Number(raw.spread),
+  seed: Number(raw.seed),
+});
+const chance = 1 / runners;
+/** 棒の長さ（%）。一番長い棒が枠に収まるようにする。 */
+const length = (rate: number) => (100 * rate) / (rates.all * 1.04);
+const rows = [
+  { label: "未来の結果が混ざった集計", value: rates.all, bad: true },
+  { label: "前日までの集計", value: rates.prior, bad: false },
+];
+---
+
+<div class="ex-leak">
+  {rows.map((row) => (
+    <div class:list={["ex-leak-row", { "is-bad": row.bad }]}>
+      <p><strong>{(100 * row.value).toFixed(1)}<small>%</small></strong><span>{row.label}</span></p>
+      <div class="ex-leak-bar">
+        <i style={`width:${length(row.value).toFixed(2)}%`}></i>
+        <b style={`left:${length(chance).toFixed(2)}%`}></b>
+      </div>
+    </div>
+  ))}
+</div>
+<p class="ex-caption">
+  全員の実力が同じ架空のレースでの的中率です。縦線は、無作為に選んだ場合の{(100 * chance).toFixed(1)}%です。
+</p>

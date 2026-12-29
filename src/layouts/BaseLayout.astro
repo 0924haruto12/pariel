@@ -1,0 +1,148 @@
+---
+import "@fontsource/ibm-plex-mono/latin-400.css";
+import "@fontsource/ibm-plex-mono/latin-500.css";
+import "@fontsource/ibm-plex-sans-jp/700.css";
+import { PROFILE } from "../lib/profile";
+import "../styles/global.css";
+
+interface Props {
+  title: string;
+  description: string;
+  canonicalPath: string;
+  noindex?: boolean;
+  jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>;
+}
+
+const { title, description, canonicalPath, noindex = false, jsonLd } = Astro.props;
+const siteOrigin = Astro.site?.origin ?? "https://pariel.0924h.com";
+const canonicalUrl = new URL(canonicalPath, siteOrigin).toString();
+const ogImageUrl = new URL("/og.png", siteOrigin).toString();
+const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+const currentPath = Astro.url.pathname;
+---
+
+<!doctype html>
+<html lang="ja" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {noindex ? (
+      <meta name="robots" content="noindex, nofollow" />
+    ) : (
+      <link rel="canonical" href={canonicalUrl} />
+    )}
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:site_name" content="PARIEL" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {!noindex && <meta property="og:url" content={canonicalUrl} />}
+    <meta property="og:locale" content="ja_JP" />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+    <meta name="theme-color" content="#05070b" />
+    <script is:inline>
+      try {
+        const saved = localStorage.getItem("pariel-theme");
+        if (saved === "light" || saved === "dark") {
+          document.documentElement.dataset.theme = saved;
+          const meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", saved === "light" ? "#f6f7f9" : "#05070b");
+        }
+      } catch {}
+    </script>
+    {jsonLdList.map((schema) => (
+      <script type="application/ld+json" set:html={JSON.stringify(schema).replaceAll("<", "\\u003c")} />
+    ))}
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="/" class="brand" aria-label="PARIEL ホーム">
+          <span class="brand-mark" aria-hidden="true">P</span>
+          <span>PARIEL</span>
+        </a>
+        <nav class="site-nav" aria-label="メインナビゲーション">
+          <a
+            href="/#notes"
+            class="nav-link"
+            aria-current={currentPath.startsWith("/notes/") ? "page" : undefined}
+          >
+            技術ノート
+          </a>
+          <a
+            href="/tools/"
+            class="nav-link"
+            aria-current={currentPath.startsWith("/tools/") ? "page" : undefined}
+          >
+            ツール
+          </a>
+          <a
+            href="/system/"
+            class="nav-link nav-link-last"
+            aria-current={currentPath === "/system/" ? "page" : undefined}
+          >
+            システム
+          </a>
+          <button
+            type="button"
+            class="theme-toggle"
+            data-theme-toggle
+            aria-label="表示テーマを切り替え"
+            title="ライト / ダーク切替"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-inner">
+          <span>© 2026 PARIEL</span>
+          <div class="footer-links">
+            <a href="/#notes">技術ノート</a>
+            <a href="/tools/">ツール一覧</a>
+            <a href="/system/">開発したシステム</a>
+            {PROFILE.links.map((l) => <a href={l.href} rel="me">{l.label}</a>)}
+            <a href="/about/">このサイト・プライバシー・免責</a>
+          </div>
+        </div>
+        <p class="footer-disclaimer">
+          本サイトは計算・シミュレーション専用です。的中や利益を保証するものではなく、外部データの自動取得や投票機能はありません。入力内容はすべてお使いのブラウザ内でのみ処理されます。勝馬投票券の購入は20歳になってから。無理のない範囲でお楽しみください。
+        </p>
+      </div>
+    </footer>
+
+    <script>
+      const btn = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
+      const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+      btn?.addEventListener("click", () => {
+        const next =
+          document.documentElement.dataset.theme === "light" ? "dark" : "light";
+        document.documentElement.dataset.theme = next;
+        if (themeMeta) {
+          themeMeta.content = next === "light" ? "#f6f7f9" : "#05070b";
+        }
+        try {
+          localStorage.setItem("pariel-theme", next);
+        } catch {}
+      });
+    </script>
+  </body>
+</html>

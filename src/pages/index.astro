@@ -1,0 +1,114 @@
+---
+import portfolio from "../../crates/pariel-core/src/portfolio.rs?raw";
+import stats from "../../crates/pariel-core/src/stats.rs?raw";
+import Exhibit from "../components/Exhibit.astro";
+import Snippet from "../components/Snippet.astro";
+import Stage from "../components/Stage.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { excerpt } from "../lib/excerpt";
+import { goldenValueCount } from "../lib/golden";
+import { NOTES } from "../lib/notes";
+import { PROFILE } from "../lib/profile";
+import { TOOLS } from "../lib/tools";
+import priorRates from "../snippets/prior_rates.py?raw";
+
+const samples: Record<string, { code: string; lang: "python" | "rust"; source: string }> = {
+  "no-future-leak": {
+    code: excerpt(priorRates, "groups = daily", "names.append"),
+    lang: "python",
+    source: "累計から、その日の分を引く",
+  },
+  "python-to-rust": {
+    code: excerpt(stats, "let p0 = bad_roi", "let bottom ="),
+    lang: "rust",
+    source: "逐次検定の移植",
+  },
+  "luck-or-skill": {
+    code: excerpt(stats, "let expected = |k: u32|", "};"),
+    lang: "rust",
+    source: "k個の中の最高値の期待値",
+  },
+  "odds-to-allocation": {
+    code: excerpt(portfolio, "let back: f64 = hit.iter()", "log_g += ch * w.ln();"),
+    lang: "rust",
+    source: "着順ごとの損益を集計する",
+  },
+};
+const numbers = [
+  { value: "118,523", label: "行のPython（テストを含む）" },
+  { value: "102,304", label: "行のRust（テストを含む）" },
+  { value: "402", label: "個の計算・分析ツール" },
+  { value: goldenValueCount().toLocaleString("ja-JP"), label: "個の値を移植元（Python）と照合" },
+];
+const siteOrigin = Astro.site?.origin ?? "https://pariel.0924h.com";
+const description =
+  "競馬の予測・検証システムを開発して得た技術を、実際のコードと動くデモで公開しています。情報の漏れを防ぐ学習、PythonからRustへの移植、偶然と実力の見分け方、資金配分の最適化。";
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "PARIEL",
+  url: `${siteOrigin}/`,
+  inLanguage: "ja",
+  description,
+  author: { "@type": "Person", name: PROFILE.name, sameAs: PROFILE.links.map((l) => l.href) },
+};
+---
+
+<BaseLayout title="PARIEL｜予測をつくる。偶然を疑う。" description={description} canonicalPath="/" jsonLd={jsonLd}>
+  <Stage />
+
+  <div class="container">
+    <div class="numbers-band">
+      <dl class="numbers">
+        {numbers.map((n) => (
+          <div><dt>{n.label}</dt><dd>{n.value}</dd></div>
+        ))}
+      </dl>
+      <p class="numbers-link">
+        <a href="/system/" class="skill-link">開発したシステムの構成と課題を見る</a>
+      </p>
+    </div>
+
+    <section id="notes" class="note-index" aria-labelledby="notes-title">
+      <h2 id="notes-title" class="big-title">技術ノート</h2>
+      {NOTES.map((note) => (
+        <article class="note-row">
+          <div class="note-text">
+            <p class="note-no" aria-hidden="true">{note.no}</p>
+            <h3><a href={`/notes/${note.slug}/`}>{note.title}</a></h3>
+            <p>{note.summary}</p>
+            <a href={`/notes/${note.slug}/`} class="skill-link" aria-label={`${note.title}を読む`}>解説とデモを見る</a>
+          </div>
+          <div class="note-panel">
+            <Exhibit slug={note.slug} />
+            <Snippet {...samples[note.slug]} />
+          </div>
+        </article>
+      ))}
+    </section>
+
+    <section class="tool-index" aria-labelledby="tools-title">
+      <div>
+        <h2 id="tools-title" class="big-title">動かせるツール</h2>
+        <p>予測システムから移植した{TOOLS.length}個です。計算はすべてブラウザの中で行います。</p>
+        <a href="/tools/" class="skill-link">ツール一覧</a>
+      </div>
+      <ul>
+        {TOOLS.map((tool) => (
+          <li>
+            <a href={`/tools/${tool.slug}/`}>
+              <span>{tool.shortTitle}</span>
+              <code>{tool.usesWasm ? "Rust" : "TypeScript"}</code>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="contact" aria-label="リンク">
+      {PROFILE.links.map((link) => (
+        <a href={link.href} rel="me">{link.label}<span aria-hidden="true">↗</span></a>
+      ))}
+    </section>
+  </div>
+</BaseLayout>

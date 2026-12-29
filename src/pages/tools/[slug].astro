@@ -1,0 +1,125 @@
+---
+import ToolCard from "../../components/ToolCard.astro";
+import ToolWorkspace from "../../components/ToolWorkspace.astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { goldenSource, goldenValueCount } from "../../lib/golden";
+import { NOTES } from "../../lib/notes";
+import { TOOLS } from "../../lib/tools";
+import type { ToolDef } from "../../lib/types";
+
+export function getStaticPaths() {
+  return TOOLS.map((tool) => ({
+    params: { slug: tool.slug },
+    props: { tool },
+  }));
+}
+
+interface Props {
+  tool: ToolDef;
+}
+
+const { tool } = Astro.props;
+const notes = NOTES.filter((n) => n.tools.includes(tool.slug));
+const others = TOOLS.filter((t) => t.slug !== tool.slug);
+const siteOrigin = Astro.site?.origin ?? "https://pariel.0924h.com";
+const pageUrl = new URL(`/tools/${tool.slug}/`, siteOrigin).toString();
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: tool.title,
+    url: pageUrl,
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    inLanguage: "ja",
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "JPY",
+    },
+    description: tool.seoDescription,
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: tool.guide.faq.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.a,
+      },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={tool.seoTitle}
+  description={tool.seoDescription}
+  canonicalPath={`/tools/${tool.slug}/`}
+  jsonLd={jsonLd}
+>
+  <div class="container">
+    <nav class="breadcrumb" aria-label="パンくずリスト">
+      <a href="/">PARIEL</a>
+      <span aria-hidden="true">/</span>
+      <a href="/tools/">ツール一覧</a>
+      <span aria-hidden="true">/</span>
+      <span>{tool.shortTitle}</span>
+    </nav>
+
+    <header class="tool-head">
+      <span class="pill-group">
+        <span class="pill">{tool.category}</span>
+        {tool.usesWasm && <span class="pill pill-wasm">Rust / WASM</span>}
+      </span>
+      <h1>{tool.title}</h1>
+      <p>{tool.about}</p>
+      <p class="tool-origin">
+        予測システムの道具 <code>{goldenSource(tool.slug)}</code> を移植し、Python版の計算値{goldenValueCount(tool.slug)}個と照合しています。
+        <a href="/notes/python-to-rust/#check">照合の結果</a>
+      </p>
+      <p class="tool-origin">
+        使っている技術：{notes.map((n) => <a href={`/notes/${n.slug}/`}>{n.no} {n.title}</a>)}
+      </p>
+    </header>
+
+    <ToolWorkspace tool={tool} />
+
+    <section class="guide">
+      <article class="guide-card">
+        <h2>解説と計算式</h2>
+        {tool.guide.overview.map((text) => <p>{text}</p>)}
+        <pre class="formula-box">{tool.guide.formula}</pre>
+        <p>{tool.guide.formulaNote}</p>
+        <h2>注意点</h2>
+        <ul>
+          {tool.guide.pitfalls.map((item) => <li>{item}</li>)}
+        </ul>
+      </article>
+
+      <article class="guide-card">
+        <h2>よくある質問</h2>
+        <div class="faq-list">
+          {tool.guide.faq.map((item, i) => (
+            <details class="faq-item" open={i === 0}>
+              <summary>{item.q}</summary>
+              <p>{item.a}</p>
+            </details>
+          ))}
+        </div>
+      </article>
+    </section>
+
+    <section class="section">
+      <div class="section-header">
+        <h2 class="section-title">他のツール</h2>
+      </div>
+      <div class="tool-grid">
+        {others.map((other) => <ToolCard tool={other} />)}
+      </div>
+    </section>
+  </div>
+</BaseLayout>

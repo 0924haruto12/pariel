@@ -1,0 +1,40 @@
+---
+import { PROFILE } from "../lib/profile";
+
+/** トップの計算デモ。描画は client/stage.ts。 */
+const githubHref =
+  PROFILE.links.find((link) => link.label === "GitHub")?.href ??
+  "https://github.com/0924haruto12";
+---
+
+<section class="stage" data-stage>
+  <div class="stage-plot" aria-hidden="true">
+    <canvas data-stage-crowd></canvas>
+    <canvas data-stage-lucky></canvas>
+    <p class="stage-label" data-stage-label hidden><strong></strong><span>運がよかった1本</span></p>
+  </div>
+  <div class="container stage-copy">
+    <h1>予測をつくる。<br />偶然を疑う。</h1>
+    <p>
+      競馬の予測・検証システムを開発して得た技術を、実際のコードと動くデモで公開しています。
+    </p>
+    <div class="hero-actions">
+      <a href="#notes" class="btn-primary">技術ノートを見る</a>
+      <a href={githubHref} class="btn-secondary" rel="me">GitHub</a>
+    </div>
+  </div>
+  <div class="container stage-foot">
+    <p>
+      図の線は、400通りの買い方を400回ずつ試した損益です。本当の回収率は、どれも80%です。
+      <span data-stage-result aria-live="polite"></span>
+    </p>
+    <div>
+      <button type="button" class="btn-ghost" data-stage-again hidden>もう一度計算する</button>
+      <a href="/notes/luck-or-skill/" class="skill-link">見分け方を読む</a>
+    </div>
+  </div>
+</section>
+
+<script>
+  import "../client/stage";
+</script>

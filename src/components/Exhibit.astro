@@ -1,0 +1,19 @@
+---
+import Leak from "./exhibits/Leak.astro";
+import Luck from "./exhibits/Luck.astro";
+import Orders from "./exhibits/Orders.astro";
+import Parity from "./exhibits/Parity.astro";
+
+interface Props {
+  slug: string;
+}
+
+const { slug } = Astro.props;
+---
+
+<div class="exhibit">
+  {slug === "no-future-leak" && <Leak />}
+  {slug === "python-to-rust" && <Parity />}
+  {slug === "luck-or-skill" && <Luck />}
+  {slug === "odds-to-allocation" && <Orders />}
+</div>

@@ -1,0 +1,44 @@
+---
+import { luckCurve } from "../../lib/exhibits";
+
+const { points, crossing } = luckCurve();
+const w = 720;
+const h = 220;
+const left = 46;
+const right = 14;
+const top = 14;
+const bottom = 30;
+const lastLog = Math.log10(points[points.length - 1].tried);
+const lo = 0.75;
+const hi = 1.3;
+const X = (tried: number) => left + (Math.log10(tried) / lastLog) * (w - left - right);
+const Y = (best: number) => top + ((hi - best) / (hi - lo)) * (h - top - bottom);
+const line = points.map((p, i) => `${i ? "L" : "M"}${X(p.tried).toFixed(1)} ${Y(p.best).toFixed(1)}`).join("");
+const ticks = [1, 10, 100, 1000, 10000];
+---
+
+<p class="ex-figure"><strong>{crossing}<small>個</small></strong><span>試すと、最高の回収率が100%を超えて見える</span></p>
+<svg class="ex-curve" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`条件を${crossing}個試すと、見かけの最高回収率の平均が100%を超える`}>
+  <defs>
+    <linearGradient id="luck-fill" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" class="fill-from"></stop>
+      <stop offset="1" class="fill-to"></stop>
+    </linearGradient>
+  </defs>
+  {[0.8, 1, 1.2].map((v) => (
+    <g>
+      <line class:list={["grid", { zero: v === 1 }]} x1={left} x2={w - right} y1={Y(v)} y2={Y(v)} />
+      <text x={left - 8} y={Y(v) + 4} text-anchor="end">{100 * v}%</text>
+    </g>
+  ))}
+  {ticks.map((t) => (
+    <text x={X(t)} y={h - 8} text-anchor={t === 1 ? "start" : t === 10000 ? "end" : "middle"}>{t.toLocaleString("ja-JP")}個</text>
+  ))}
+  <path d={`${line}L${X(points[points.length - 1].tried)} ${Y(lo)}L${left} ${Y(lo)}Z`} fill="url(#luck-fill)" />
+  <path class="curve" d={line} />
+  <circle class="halo" cx={X(crossing)} cy={Y(1)} r="11" />
+  <circle class="dot" cx={X(crossing)} cy={Y(1)} r="4.5" />
+</svg>
+<p class="ex-caption">
+  本当の回収率がどれも80%の条件を試し、一番良かった1つを見たときの平均です。1つの条件は300点、平均オッズは8倍です。
+</p>

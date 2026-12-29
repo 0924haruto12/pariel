@@ -1,0 +1,151 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { PROFILE } from "../lib/profile";
+import { TOOLS } from "../lib/tools";
+
+const description =
+  "競馬の予測・検証システムの構成と、開発で解いた課題をまとめています。";
+
+const hosts = [
+  {
+    name: "収集ホスト",
+    note: "Linux・常時稼働",
+    steps: [
+      { title: "定期収集", text: "間隔を空けて取得し、中断した箇所から再開" },
+      { title: "収集データベース", text: "結果とオッズをSQLiteに保存" },
+    ],
+  },
+  {
+    name: "分析用PC",
+    note: "Windows・GPU",
+    steps: [
+      { title: "特徴量の作成", text: "当日より前の情報だけを使って計算" },
+      { title: "学習と評価", text: "XGBoostで学習し、時系列で分けて検証" },
+      { title: "発走前の判断", text: "オッズの取得時刻を確かめ、固定したルールで判定" },
+      { title: "追記専用の台帳", text: "判断した時点の情報を保存", key: true },
+      { title: "結果の照合と検証", text: "正式な払戻しと照合し、開催日単位で誤差を計算" },
+      { title: "画面と通知", text: "予測、運用状況、成績をHTMLで表示" },
+    ],
+  },
+];
+
+const problems = [
+  {
+    problem: "予測した時点では知り得ない情報が、学習に混ざる",
+    answer: "特徴量はレース当日より前の情報だけで作ります。当日以降の結果が入らないことをテストで確認しています。",
+    href: "/notes/no-future-leak/",
+    link: "01 未来の情報を混ぜない学習",
+  },
+  {
+    problem: "結果を見てから、都合のよい条件に変えてしまう",
+    answer: "判断ルールと評価計画を先に固定します。変更するときは古い版を残し、新しい版として追加します。",
+  },
+  {
+    problem: "たくさん試した中の、偶然よかった条件を選んでしまう",
+    answer: "試した条件の数を記録し、偶然でもどこまで良く見えるかを計算して比べます。",
+    href: "/notes/luck-or-skill/#demo",
+    link: "03 偶然と実力の見分け方",
+  },
+  {
+    problem: "少ない的中や大きな払戻しに、成績が左右される",
+    answer: "データを引き直して回収率の幅を出します。大きな当たりを除いた値も並べます。",
+    href: "/notes/luck-or-skill/#code",
+    link: "03 偶然と実力の見分け方",
+  },
+  {
+    problem: "PythonからRustへ移すと、計算結果がずれる",
+    answer: "同じ入力で両方を動かし、結果を1つずつ比べます。判断ルールの数値は、1兆分の1の誤差まで許容します。",
+    href: "/notes/python-to-rust/",
+    link: "02 PythonからRustへの移植",
+  },
+  {
+    problem: "外部サービスからの取得が、途中で止まる",
+    answer: "取得間隔と再試行の上限を決め、中断した箇所から再開します。不完全なデータは学習に使いません。",
+  },
+];
+---
+
+<BaseLayout
+  title="開発したシステム｜PARIEL"
+  description={description}
+  canonicalPath="/system/"
+  jsonLd={{
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    headline: "開発した競馬の予測・検証システム",
+    description,
+    inLanguage: "ja",
+    ...(PROFILE.name ? { author: { "@type": "Person", name: PROFILE.name } } : {}),
+  }}
+>
+  <div class="container case">
+    <nav class="breadcrumb" aria-label="パンくずリスト">
+      <a href="/">PARIEL</a>
+      <span aria-hidden="true">/</span>
+      <span>開発したシステム</span>
+    </nav>
+
+    <header class="case-head">
+      <h1>競馬の予測・検証システム</h1>
+      <p>
+        中央競馬のデータを集めて勝率を予測し、その予測が正しかったかを後から検証するシステムです。個人の研究として開発・運用しています。
+      </p>
+      <p class="case-note">
+        馬券の購入や自動投票は行いません。ソースコードは非公開です。
+      </p>
+    </header>
+
+    <dl class="case-facts">
+      <div><dt>技術</dt><dd>Python、Rust、XGBoost、SQLite、Parquet、GitHub Actions</dd></div>
+      <div><dt>規模</dt><dd>Python 約11.8万行、Rust 約10.2万行（テストを含む）</dd></div>
+      <div><dt>移植</dt><dd>402個の計算・分析ツールから{TOOLS.length}個をこのサイトへ</dd></div>
+    </dl>
+
+    <section id="architecture" class="case-section">
+      <h2>構成</h2>
+      <p>発走前の判断を台帳に残し、結果が出た後に検証します。データの収集と分析は別のマシンで動かします。</p>
+      <div class="flow">
+        {hosts.map((host) => (
+          <section class="flow-host">
+            <h3>{host.name}<span>{host.note}</span></h3>
+            <ol>
+              {host.steps.map((step) => (
+                <li class:list={{ "is-key": step.key }}>
+                  <strong>{step.title}</strong>
+                  <span>{step.text}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))}
+      </div>
+    </section>
+
+    <section id="problems" class="case-section">
+      <h2>解いた課題</h2>
+      <p>予測システムは、作り方を誤ると成績が実際より良く見えます。それを防ぐ対策と、運用で必要になった対策です。</p>
+      <div class="problem-list">
+        {problems.map((item) => (
+          <article class="problem">
+            <h3>{item.problem}</h3>
+            <div>
+              <p>{item.answer}</p>
+              {item.href && <a href={item.href} class="skill-link">{item.link}</a>}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="case-section">
+      <h2>成績を載せていない理由</h2>
+      <p>
+        実際のレースデータで計算した成績は、データ提供元の利用条件に配慮して掲載していません。このサイトは技術を紹介するもので、予測で利益が出ると示すものではありません。
+      </p>
+    </section>
+
+    <div class="hero-actions case-cta">
+      <a href="/#notes" class="btn-primary">技術ノートを読む</a>
+    </div>
+  </div>
+</BaseLayout>

@@ -1,0 +1,100 @@
+---
+import stats from "../../../crates/pariel-core/src/stats.rs?raw";
+import Snippet from "../../components/Snippet.astro";
+import NoteLayout from "../../layouts/NoteLayout.astro";
+import { excerpt } from "../../lib/excerpt";
+import { goldenSource, goldenValueCount } from "../../lib/golden";
+import goldenCheck from "../../lib/goldenCheck.ts?raw";
+import { TOOLS } from "../../lib/tools";
+import sprtPython from "../../snippets/sprt.py?raw";
+
+const total = goldenValueCount().toLocaleString("ja-JP");
+const sprtRust = excerpt(stats, "pub fn sprt_eval(", "let asn =") + "\n    // …（境界の表を作る処理を省略）";
+const gap = excerpt(goldenCheck, "/** 相対誤差", "Math.abs(expected);") + "\n}";
+---
+
+<NoteLayout slug="python-to-rust">
+  <section class="case-section">
+    <h2>何が問題か</h2>
+    <p>
+      同じ計算をPythonとRustの両方で持つと、片方の結果だけがずれることがあります。画面を見ただけでは気づけず、小さなずれでも、判定の境目では結論が変わります。
+    </p>
+    <p>
+      そこで、Python版の計算結果を正解とし、Rust版が同じ値を出すかをテストで比べます。
+    </p>
+  </section>
+
+  <section id="code" class="case-section">
+    <h2>コード：移植前と移植後</h2>
+    <p>
+      成績を見ながら「続ける」か「やめる」かを決める逐次検定の例です。上がPython、下がRustです。
+    </p>
+    <Snippet code={sprtPython} lang="python" source="予測システム：移植前" />
+    <Snippet code={sprtRust} lang="rust" source="pariel-core：移植後" />
+  </section>
+
+  <section id="check" class="case-section">
+    <h2>照合結果：この端末で確かめる</h2>
+    <p>
+      Python版で計算した{total}個の値と、このブラウザで計算した値を比べます。Python版の値は、事前に計算して保存したものです。ずれを加えると、照合で見つかることも確かめられます。
+    </p>
+    <div class="check-panel" data-golden-check>
+      <div class="check-bar">
+        <label for="check-shift">計算結果に加えるずれ</label>
+        <select id="check-shift" data-check-shift>
+          <option value="0">なし</option>
+          <option value="1e-10">100億分の1（許容範囲）</option>
+          <option value="1e-8">1億分の1（許容範囲を超える）</option>
+        </select>
+        <p data-check-summary role="status" aria-live="polite">照合の準備中です。</p>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="align-left">ツール</th>
+              <th class="align-left">移植元</th>
+              <th class="align-left">移植後</th>
+              <th class="align-right">値の数</th>
+              <th class="align-right">最大の誤差</th>
+              <th class="align-left">結果</th>
+            </tr>
+          </thead>
+          <tbody>
+            {TOOLS.map((tool) => (
+              <tr data-check-tool={tool.slug}>
+                <td class="align-left"><a href={`/tools/${tool.slug}/`}>{tool.shortTitle}</a></td>
+                <td class="align-left"><code>{goldenSource(tool.slug)}</code></td>
+                <td class="align-left">{tool.usesWasm ? "Rust / WASM" : "TypeScript"}</td>
+                <td class="align-right">{goldenValueCount(tool.slug)}</td>
+                <td class="align-right" data-check-gap>—</td>
+                <td class="align-left" data-check-result>—</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p class="table-note">
+      誤差は相対誤差で、10億分の1まで許容します。0の値は、割合でずらしても0のままです。このサイトのテストでも、同じ関数で照合しています。
+    </p>
+    <Snippet code={gap} lang="typescript" source="PARIEL：誤差の計算" />
+  </section>
+
+  <section class="case-section">
+    <h2>予測システム本体での照合</h2>
+    <p>
+      予測システム本体のテストでは、許容する誤差を特徴量で0.00001、判断ルールの数値で1兆分の1にしています。買い目の表記と見送りの理由は、文字列の完全一致を求めます。
+    </p>
+    <p>計算式を写すだけではそろわず、次の点に対処しました。</p>
+    <ul class="note-list">
+      <li><strong>数値の表記</strong>見送りの理由にはオッズなどの数値が入ります。<code>3.0</code> や <code>1e-05</code> のようなPythonの表記を再現する関数を、Rustで書きました。</li>
+      <li><strong>丸め</strong>Pythonの <code>round</code> は、端数がちょうど半分のときに偶数へ丸めます。発走までの分数などを、この規則に合わせました。</li>
+      <li><strong>乱数</strong>このサイトの信頼区間は、Python版と乱数の作り方が違います。区間の値は照合の対象から外し、シードを固定して再現できるようにしました。</li>
+    </ul>
+  </section>
+</NoteLayout>
+
+<script>
+  import "../../client/goldenPanel";
+</script>

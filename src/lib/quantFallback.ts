@@ -1,0 +1,694 @@
+/**
+ * Exact pure-TypeScript mirror of `crates/pariel-core` used during Astro SSG
+ * pre-rendering and as a transparent fallback before WebAssembly initializes.
+ */
+
+function scaled(values: number[]): number[] {
+  const total = values.reduce((sum, v) => sum + v, 0);
+  if (total <= 0) return values.map(() => 0);
+  return values.map((v) => v / total);
+}
+
+function solve(
+  fn: (x: number) => number,
+  lowInit: number,
+  highInit: number,
+  steps: number,
+): number {
+  let low = lowInit;
+  let high = highInit;
+  const rising = fn(high) > fn(low);
+  for (let i = 0; i < steps; i++) {
+    const mid = 0.5 * (low + high);
+    if (mid === low || mid === high) break;
+    if (fn(mid) > 0 === rising) {
+      high = mid;
+    } else {
+      low = mid;
+    }
+  }
+  return 0.5 * (low + high);
+}
+
+export function devigCompareTs(odds: Float64Array): Float64Array {
+  const n = odds.length;
+  if (n === 0) return new Float64Array(0);
+  for (let i = 0; i < n; i++) {
+    if (!Number.isFinite(odds[i]) || odds[i] <= 0) return new Float64Array(0);
+  }
+
+  const raw: number[] = [];
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const r = 1 / odds[i];
+    raw.push(r);
+    total += r;
+  }
+  const plain = scaled(raw);
+
+  const k = solve(
+    (exp) => {
+      let s = 0;
+      for (let i = 0; i < n; i++) s += (1 / odds[i]) ** exp;
+      return s - 1;
+    },
+    0.01,
+    50.0,
+    200,
+  );
+  const power = scaled(raw.map((r) => r ** k));
+
+  let z = 0;
+  let shin = plain;
+  if (total > 1) {
+    const chances = (zv: number): number[] => {
+      const denom = 2 * (1 - zv);
+      return raw.map(
+        (r) => (Math.sqrt(zv * zv + (4 * (1 - zv) * r * r) / total) - zv) / denom,
+      );
+    };
+    z = solve(
+      (zv) => chances(zv).reduce((sum, v) => sum + v, 0) - 1,
+      0.0,
+      0.99,
+      200,
+    );
+    shin = scaled(chances(z));
+  }
+
+  const clamped = raw.map((r) => Math.min(r, 1 - 1e-9));
+  const c = solve(
+    (cv) => clamped.reduce((sum, r) => sum + r / (cv + r - cv * r), 0) - 1,
+    1e-6,
+    1e6,
+    300,
+  );
+  const ratio = scaled(clamped.map((r) => r / (c + r - c * r)));
+
+  const out = new Float64Array(3 + n * 4);
+  out[0] = k;
+  out[1] = z;
+  out[2] = c;
+  for (let i = 0; i < n; i++) {
+    const base = 3 + i * 4;
+    out[base] = plain[i];
+    out[base + 1] = power[i];
+    out[base + 2] = shin[i];
+    out[base + 3] = ratio[i];
+  }
+  return out;
+}
+
+function pairKey(a: number, b: number): string {
+  return a < b ? `${a},${b}` : `${b},${a}`;
+}
+
+function trioKey(a: number, b: number, c: number): string {
+  const arr = [a, b, c].sort((x, y) => x - y);
+  return `${arr[0]},${arr[1]},${arr[2]}`;
+}
+
+function projectCappedSimplex(
+  xs: number[],
+  uppers: number[],
+  cap: number,
+): number[] {
+  const clipped = xs.map((x, i) => Math.max(0, Math.min(uppers[i], x)));
+  const clippedSum = clipped.reduce((s, v) => s + v, 0);
+  if (cap <= 0 || clippedSum <= cap + 1e-13) return clipped;
+  const hi = Math.max(0, ...xs);
+  if (hi <= 0) return xs.map(() => 0);
+
+  let lo = 0;
+  let hiB = hi;
+  for (let iter = 0; iter < 52; iter++) {
+    const mid = 0.5 * (lo + hiB);
+    let s = 0;
+    for (let i = 0; i < xs.length; i++) {
+      s += Math.max(0, Math.min(uppers[i], xs[i] - mid));
+    }
+    if (s > cap) {
+      lo = mid;
+    } else {
+      hiB = mid;
+    }
+  }
+  return xs.map((x, i) => Math.max(0, Math.min(uppers[i], x - hiB)));
+}
+
+export function solvePortfolioCvarTs(
+  winProbs: Float64Array,
+  ticketKinds: Uint32Array,
+  h0: Uint32Array,
+  h1: Uint32Array,
+  h2: Uint32Array,
+  ticketOdds: Float64Array,
+  bank: number,
+  maxRace: number,
+  errScale: number,
+  riskAversion: number,
+  discountB: number,
+  discountC: number,
+): Float64Array {
+  const nRunners = winProbs.length;
+  const nTickets = ticketOdds.length;
+  if (
+    nRunners < 3 ||
+    nTickets === 0 ||
+    ticketKinds.length !== nTickets ||
+    h0.length !== nTickets ||
+    h1.length !== nTickets ||
+    h2.length !== nTickets
+  ) {
+    return new Float64Array(7 + nTickets * 3);
+  }
+  const placePaid = nRunners >= 8 ? 3 : nRunners >= 5 ? 2 : 0;
+  const widePaid = nRunners >= 4 ? 3 : 0;
+
+  const winMap = new Map<number, number[]>();
+  const placeMap = new Map<number, number[]>();
+  const quinellaMap = new Map<string, number[]>();
+  const wideMap = new Map<string, number[]>();
+  const exactaMap = new Map<string, number[]>();
+  const trioMap = new Map<string, number[]>();
+  const trifectaMap = new Map<string, number[]>();
+
+  const pushMap = <K>(map: Map<K, number[]>, key: K, idx: number) => {
+    const list = map.get(key);
+    if (list) list.push(idx);
+    else map.set(key, [idx]);
+  };
+
+  for (let idx = 0; idx < nTickets; idx++) {
+    const k = ticketKinds[idx];
+    const a = h0[idx];
+    const b = h1[idx];
+    const c = h2[idx];
+    if (a >= nRunners) continue;
+    if (k === 0) pushMap(winMap, a, idx);
+    else if (k === 1) pushMap(placeMap, a, idx);
+    else if (k === 2 && b < nRunners) pushMap(quinellaMap, pairKey(a, b), idx);
+    else if (k === 3 && b < nRunners) pushMap(wideMap, pairKey(a, b), idx);
+    else if (k === 4 && b < nRunners) pushMap(exactaMap, `${a},${b}`, idx);
+    else if (k === 5 && b < nRunners && c < nRunners)
+      pushMap(trioMap, trioKey(a, b, c), idx);
+    else if (k === 6 && b < nRunners && c < nRunners)
+      pushMap(trifectaMap, `${a},${b},${c}`, idx);
+  }
+
+  const bPow: number[] = [];
+  const cPow: number[] = [];
+  let totalB = 0;
+  let totalC = 0;
+  for (let i = 0; i < nRunners; i++) {
+    const bp = winProbs[i] > 0 ? winProbs[i] ** discountB : 0;
+    const cp = winProbs[i] > 0 ? winProbs[i] ** discountC : 0;
+    bPow.push(bp);
+    cPow.push(cp);
+    totalB += bp;
+    totalC += cp;
+  }
+
+  const casesMap = new Map<string, { chance: number; hit: number[] }>();
+  for (let i = 0; i < nRunners; i++) {
+    const restB = totalB - bPow[i];
+    if (restB <= 1e-15) continue;
+    const scaleI = winProbs[i] / restB;
+    const ci = cPow[i];
+    for (let j = 0; j < nRunners; j++) {
+      if (j === i) continue;
+      const pij = scaleI * bPow[j];
+      const restC = totalC - ci - cPow[j];
+      if (restC <= 1e-15) continue;
+      const scaleIj = pij / restC;
+      for (let k = 0; k < nRunners; k++) {
+        if (k === i || k === j) continue;
+        const chance = scaleIj * cPow[k];
+        if (chance <= 0) continue;
+        const hit: number[] = [];
+        const addAll = (ws: number[] | undefined) => {
+          if (ws) for (const idx of ws) hit.push(idx);
+        };
+        addAll(winMap.get(i));
+        if (placePaid >= 2 && placeMap.size > 0) {
+          addAll(placeMap.get(i));
+          addAll(placeMap.get(j));
+          if (placePaid === 3) addAll(placeMap.get(k));
+        }
+        if (exactaMap.size > 0) addAll(exactaMap.get(`${i},${j}`));
+        if (quinellaMap.size > 0) addAll(quinellaMap.get(pairKey(i, j)));
+        if (widePaid === 3 && wideMap.size > 0) {
+          addAll(wideMap.get(pairKey(i, j)));
+          addAll(wideMap.get(pairKey(i, k)));
+          addAll(wideMap.get(pairKey(j, k)));
+        }
+        if (trioMap.size > 0) addAll(trioMap.get(trioKey(i, j, k)));
+        if (trifectaMap.size > 0) addAll(trifectaMap.get(`${i},${j},${k}`));
+        hit.sort((x, y) => x - y);
+        const key = hit.join(",");
+        const existing = casesMap.get(key);
+        if (existing) existing.chance += chance;
+        else casesMap.set(key, { chance, hit });
+      }
+    }
+  }
+
+  const cases = [...casesMap.values()];
+  const probs = new Array<number>(nTickets).fill(0);
+  for (const { chance, hit } of cases) {
+    for (const idx of hit) probs[idx] += chance;
+  }
+
+  const maxTicket = maxRace * 0.6;
+  const uppers = probs.map((p, i) =>
+    maxRace > 0 && p * ticketOdds[i] >= 1 ? maxTicket : 0,
+  );
+  const shares = new Array<number>(nTickets).fill(0);
+
+  if (uppers.some((u) => u > 0)) {
+    const eta = Math.max(1, riskAversion);
+    const pen = probs.map((p, i) => {
+      const t = ticketOdds[i] * p * errScale;
+      return t * t + 1e-4;
+    });
+
+    const objAndGrad = (f: number[]): { val: number; grad: number[] } => {
+      const tot = f.reduce((s, v) => s + v, 0);
+      let val = 0;
+      const grad = new Array<number>(nTickets).fill(0);
+      for (let i = 0; i < nTickets; i++) {
+        val += 0.5 * pen[i] * f[i] * f[i];
+        grad[i] = pen[i] * f[i];
+      }
+      for (const { chance, hit } of cases) {
+        let gross = 0;
+        for (const i of hit) gross += f[i] * ticketOdds[i];
+        const w = 1 - tot + gross;
+        if (w <= 1e-9) {
+          return { val: 1e18, grad: new Array<number>(nTickets).fill(0) };
+        }
+        let du: number;
+        if (Math.abs(eta - 1) < 1e-9) {
+          val -= chance * Math.log(w);
+          du = chance / w;
+        } else {
+          val -= chance * ((w ** (1 - eta) - 1) / (1 - eta));
+          du = chance * w ** -eta;
+        }
+        for (let i = 0; i < nTickets; i++) grad[i] += du;
+        for (const i of hit) grad[i] -= du * ticketOdds[i];
+      }
+      return { val, grad };
+    };
+
+    let f = new Array<number>(nTickets).fill(0);
+    let { val, grad } = objAndGrad(f);
+    let alpha = 1.0;
+    const cap = Math.min(0.85, maxRace);
+
+    for (let iter = 0; iter < 100; iter++) {
+      const cand = projectCappedSimplex(
+        f.map((x, i) => x - alpha * grad[i]),
+        uppers,
+        cap,
+      );
+      const d = cand.map((c, i) => c - f[i]);
+      const slope = grad.reduce((s, g, i) => s + g * d[i], 0);
+      const maxD = Math.max(...d.map((v) => Math.abs(v)));
+      if (slope >= -1e-13 || maxD < 1e-9) break;
+
+      let step = 1.0;
+      let accepted: { fn: number[]; vn: number; gn: number[] } | null = null;
+      for (let ls = 0; ls < 22; ls++) {
+        const fn = f.map((x, i) => x + step * d[i]);
+        const next = objAndGrad(fn);
+        if (next.val <= val + 1e-4 * step * slope) {
+          accepted = { fn, vn: next.val, gn: next.grad };
+          break;
+        }
+        step *= 0.5;
+      }
+      if (!accepted) break;
+
+      let sy = 0;
+      let ss = 0;
+      for (let i = 0; i < nTickets; i++) {
+        const si = accepted.fn[i] - f[i];
+        const yi = accepted.gn[i] - grad[i];
+        sy += si * yi;
+        ss += si * si;
+      }
+      f = accepted.fn;
+      val = accepted.vn;
+      grad = accepted.gn;
+      alpha =
+        sy > 1e-16
+          ? Math.max(1e-4, Math.min(1e4, ss / sy))
+          : Math.min(alpha * 2, 1e3);
+    }
+
+    for (let i = 0; i < nTickets; i++) {
+      if (f[i] > 1e-6) shares[i] = f[i];
+    }
+    if (Math.abs(eta - 1) < 1e-9) {
+      for (let i = 0; i < nTickets; i++) shares[i] *= 0.5;
+    }
+  }
+
+  const stakes = shares.map((s) => Math.floor((bank * s) / 100) * 100);
+  const cost = stakes.reduce((s, v) => s + v, 0);
+
+  let hitProb = 0;
+  let profitProb = 0;
+  let expBack = 0;
+  let logG = 0;
+  let cvar95 = 0;
+
+  if (cost > 0 && bank > 0) {
+    const losses: Array<[number, number]> = [];
+    for (const { chance, hit } of cases) {
+      let back = 0;
+      for (const i of hit) back += stakes[i] * ticketOdds[i];
+      if (back > 0) hitProb += chance;
+      if (back > cost + 1e-9) profitProb += chance;
+      expBack += chance * back;
+      const w = Math.max(1e-9, (bank - cost + back) / bank);
+      logG += chance * Math.log(w);
+      losses.push([cost - back, chance]);
+    }
+    losses.sort((a, b) => b[0] - a[0]);
+    let accP = 0;
+    let accL = 0;
+    for (const [lossYen, chance] of losses) {
+      if (accP + chance >= 0.05) {
+        accL += (0.05 - accP) * lossYen;
+        accP = 0.05;
+        break;
+      }
+      accL += chance * lossYen;
+      accP += chance;
+    }
+    if (accP > 0) cvar95 = accL / accP;
+  }
+
+  const roi = cost > 0 ? expBack / cost : 0;
+  const torigamiProb = Math.max(0, hitProb - profitProb);
+
+  const out = new Float64Array(7 + nTickets * 3);
+  out[0] = cost;
+  out[1] = roi;
+  out[2] = hitProb;
+  out[3] = profitProb;
+  out[4] = torigamiProb;
+  out[5] = logG;
+  out[6] = cvar95;
+  for (let i = 0; i < nTickets; i++) {
+    const base = 7 + i * 3;
+    out[base] = probs[i];
+    out[base + 1] = shares[i];
+    out[base + 2] = stakes[i];
+  }
+  return out;
+}
+
+const MASK64 = 0xffffffffffffffffn;
+const TWO_53 = 9007199254740992;
+
+class SplitMix64 {
+  private state: bigint;
+  constructor(seed: bigint) {
+    this.state = seed & MASK64;
+  }
+  nextU64(): bigint {
+    this.state = (this.state + 0x9e3779b97f4a7c15n) & MASK64;
+    let z = this.state;
+    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK64;
+    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK64;
+    return (z ^ (z >> 31n)) & MASK64;
+  }
+  nextF64(): number {
+    return Number(this.nextU64() >> 11n) / TWO_53;
+  }
+  poissonOne(limit: number): number {
+    let k = 0;
+    let product = this.nextF64();
+    while (product > limit) {
+      k += 1;
+      product *= this.nextF64();
+    }
+    return k;
+  }
+}
+
+function quantile(ordered: Float64Array, q: number): number {
+  const place = q * (ordered.length - 1);
+  const low = Math.floor(place);
+  const high = Math.min(ordered.length - 1, low + 1);
+  return ordered[low] + (ordered[high] - ordered[low]) * (place - low);
+}
+
+export function bootstrapRoiCiTs(
+  n: number,
+  paid: Float64Array,
+  draws: number,
+  seed: bigint,
+): Float64Array {
+  const nF = Math.max(1, n);
+  let paidSum = 0;
+  for (let i = 0; i < paid.length; i++) paidSum += paid[i];
+  const denom = 100 * nF;
+  const roi = paidSum / denom;
+  const drawCount = Math.max(1, draws);
+  const rng = new SplitMix64(seed);
+  const limit = Math.exp(-1);
+
+  const found = new Float64Array(drawCount);
+  let over = 0;
+  for (let d = 0; d < drawCount; d++) {
+    let total = 0;
+    for (let i = 0; i < paid.length; i++) {
+      total += paid[i] * rng.poissonOne(limit);
+    }
+    const sample = total / denom;
+    if (sample > 1) over += 1;
+    found[d] = sample;
+  }
+  found.sort();
+
+  const low95 = quantile(found, 0.025);
+  const high95 = quantile(found, 0.975);
+  const probOver = over / drawCount;
+
+  let histMin = found[0];
+  let histMax = found[found.length - 1];
+  if (Math.abs(histMax - histMin) < 1e-12) {
+    histMin = Math.max(0, histMin - 0.05);
+    histMax += 0.05;
+  }
+  const width = histMax - histMin;
+  const BINS = 16;
+  const counts = new Array<number>(BINS).fill(0);
+  for (let i = 0; i < found.length; i++) {
+    const rawIdx = Math.floor(((found[i] - histMin) / width) * BINS);
+    const idx = Math.max(0, Math.min(BINS - 1, rawIdx));
+    counts[idx] += 1;
+  }
+
+  const out = new Float64Array(6 + BINS);
+  out[0] = roi;
+  out[1] = low95;
+  out[2] = high95;
+  out[3] = probOver;
+  out[4] = histMin;
+  out[5] = histMax;
+  for (let i = 0; i < BINS; i++) {
+    out[6 + i] = counts[i] / drawCount;
+  }
+  return out;
+}
+
+export function erfc(x: number): number {
+  if (x < 0) return 2 - erfc(-x);
+  if (x === 0) return 1;
+  const invSqrtPi = 1 / Math.sqrt(Math.PI);
+  if (x <= 1.2) {
+    const x2 = 2 * x * x;
+    let term = x;
+    let sum = x;
+    for (let n = 1; n < 200; n++) {
+      term *= x2 / (2 * n + 1);
+      sum += term;
+      if (Math.abs(term) <= Math.abs(sum) * 1e-16) break;
+    }
+    const erf = 2 * invSqrtPi * Math.exp(-x * x) * sum;
+    return Math.max(0, Math.min(1, 1 - erf));
+  }
+
+  const tiny = 1e-300;
+  let f = x;
+  let c = f;
+  let d = 0;
+  for (let k = 1; k < 500; k++) {
+    const a = 0.5 * k;
+    d = x + a * d;
+    if (Math.abs(d) < tiny) d = tiny;
+    c = x + a / c;
+    if (Math.abs(c) < tiny) c = tiny;
+    d = 1 / d;
+    const delta = c * d;
+    f *= delta;
+    if (Math.abs(delta - 1) < 1e-15) break;
+  }
+  return Math.max(0, Math.min(1, (Math.exp(-x * x) * invSqrtPi) / f));
+}
+
+export function normalCdf(z: number): number {
+  return 0.5 * erfc(-z / Math.SQRT2);
+}
+
+export function simulatePathsTs(
+  rules: number,
+  bets: number,
+  odds: number,
+  roi: number,
+  seed: bigint,
+): Float32Array {
+  if (
+    rules <= 0 ||
+    bets <= 0 ||
+    !Number.isFinite(odds) ||
+    odds <= 0 ||
+    !Number.isFinite(roi)
+  ) {
+    return new Float32Array(0);
+  }
+  const hit = roi / odds;
+  const rng = new SplitMix64(seed);
+  const width = bets + 1;
+  const out = new Float32Array(rules * width);
+  for (let r = 0; r < rules; r++) {
+    let profit = 0;
+    const base = r * width;
+    out[base] = 0;
+    for (let t = 1; t <= bets; t++) {
+      profit += rng.nextF64() < hit ? odds - 1 : -1;
+      out[base + t] = profit;
+    }
+  }
+  return out;
+}
+
+export function bestOfNEvalTs(
+  rules: number,
+  n: number,
+  odds: number,
+  nullRoi: number,
+  alike: number,
+  seen: number,
+): Float64Array {
+  if (
+    rules <= 0 ||
+    n <= 0 ||
+    !Number.isFinite(odds) ||
+    odds <= 1 ||
+    !Number.isFinite(nullRoi) ||
+    nullRoi <= 0 ||
+    nullRoi >= odds ||
+    !Number.isFinite(alike) ||
+    alike < 0 ||
+    alike >= 1 ||
+    !Number.isFinite(seen)
+  ) {
+    return new Float64Array(0);
+  }
+  const p = nullRoi / odds;
+  const sd = odds * Math.sqrt((p * (1 - p)) / n);
+  const step = 0.02;
+  const cdfPos: number[] = [];
+  const cdfNeg: number[] = [];
+  for (let i = 1; i <= 500; i++) {
+    cdfPos.push(normalCdf(i * step));
+    cdfNeg.push(normalCdf(-i * step));
+  }
+
+  const expected = (k: number): number => {
+    let total = 0.5 - 0.5 ** k;
+    for (let i = 0; i < cdfPos.length; i++) {
+      total += 1 - cdfPos[i] ** k - cdfNeg[i] ** k;
+    }
+    return total * step;
+  };
+
+  const own = Math.sqrt(1 - alike);
+  const shared = Math.sqrt(alike);
+  const top = nullRoi + sd * own * expected(rules);
+  const z = (seen - nullRoi) / sd;
+  const invSqrt2Pi = 1 / Math.sqrt(2 * Math.PI);
+
+  let chance = 0;
+  for (let i = -300; i <= 300; i++) {
+    const u = i / 50;
+    const below = normalCdf((z - shared * u) / own);
+    const maxBelow = below > 0 ? below ** rules : 0;
+    chance += ((1 - maxBelow) * Math.exp(-0.5 * u * u) * invSqrt2Pi) / 50;
+  }
+
+  const curveKs = [1, 10, 50, 100, 500, 1000, 5000];
+  const out = new Float64Array(3 + curveKs.length);
+  out[0] = top;
+  out[1] = Math.max(0, Math.min(1, chance));
+  out[2] = sd;
+  for (let i = 0; i < curveKs.length; i++) {
+    out[3 + i] = nullRoi + sd * own * expected(curveKs[i]);
+  }
+  return out;
+}
+
+export function sprtEvalTs(
+  n: number,
+  hits: number,
+  odds: number,
+  badRoi: number,
+  goodRoi: number,
+  alpha: number,
+  beta: number,
+): Float64Array {
+  if (
+    n <= 0 ||
+    hits < 0 ||
+    hits > n ||
+    odds <= 1 ||
+    !(0 < badRoi && badRoi < goodRoi && goodRoi < odds) ||
+    !(0 < alpha && alpha < 0.5 && 0 < beta && beta < 0.5)
+  ) {
+    return new Float64Array(0);
+  }
+  const p0 = badRoi / odds;
+  const p1 = goodRoi / odds;
+  const win = Math.log(p1 / p0);
+  const lose = Math.log((1 - p1) / (1 - p0));
+  const score = hits * win + (n - hits) * lose;
+  const top = Math.log((1 - beta) / alpha);
+  const bottom = Math.log(beta / (1 - alpha));
+  const drift = p1 * win + (1 - p1) * lose;
+  const asn = ((1 - beta) * top + beta * bottom) / drift;
+
+  const sizes = [...new Set([50, 100, 200, 500, 1000, 2000, 5000, n])].sort(
+    (a, b) => a - b,
+  );
+  const out = new Float64Array(4 + sizes.length * 3);
+  out[0] = score;
+  out[1] = top;
+  out[2] = bottom;
+  out[3] = asn;
+  for (let i = 0; i < sizes.length; i++) {
+    const sf = sizes[i];
+    const lowLine = (bottom - sf * lose) / (win - lose);
+    const highLine = (top - sf * lose) / (win - lose);
+    const base = 4 + i * 3;
+    out[base] = sf;
+    out[base + 1] = lowLine >= 0 ? Math.max(0, Math.floor(lowLine)) : -1;
+    out[base + 2] = highLine <= sf ? Math.ceil(highLine) : -1;
+  }
+  return out;
+}

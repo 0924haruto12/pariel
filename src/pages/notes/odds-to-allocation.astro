@@ -1,0 +1,51 @@
+---
+import devig from "../../../crates/pariel-core/src/devig.rs?raw";
+import portfolio from "../../../crates/pariel-core/src/portfolio.rs?raw";
+import Snippet from "../../components/Snippet.astro";
+import ToolWorkspace from "../../components/ToolWorkspace.astro";
+import NoteLayout from "../../layouts/NoteLayout.astro";
+import { excerpt } from "../../lib/excerpt";
+import { portfolioCvarTool } from "../../lib/tools/portfolioCvar";
+
+const shin = excerpt(devig, "let (z, shin) =", "(z_sol, scaled(") + "\n};";
+const objective = excerpt(portfolio, "let obj_and_grad =", "(val, grad)") + "\n};";
+---
+
+<NoteLayout slug="odds-to-allocation">
+  <section class="case-section">
+    <h2>何が問題か</h2>
+    <p>
+      オッズの逆数を足すと、控除率があるため1を超えます。確率として使うには、超えた分を除きます。同じ割合で割ると、人気のない馬の確率を高く見積もりやすくなります。
+    </p>
+    <p>
+      確率が決まっても、買い目ごとに賭け金を計算して足すと、賭けすぎになります。同じ馬を含む買い目は、まとめて外れるためです。
+    </p>
+  </section>
+
+  <section class="case-section">
+    <h2>コード：控除率を除く</h2>
+    <p>
+      比例、べき乗、Shin、オッズ比の4つの方法を実装し、結果を比べられるようにしました。次はShinの方法です。勝ち馬を知って買う人の割合 <code>z</code> を仮定し、確率の合計が1になる値を二分法で探します。
+    </p>
+    <Snippet code={shin} lang="rust" source="pariel-core：Shinの方法" />
+    <div class="skill-links">
+      <a href="/tools/devig/" class="skill-link">4つの方法を比べる</a>
+    </div>
+  </section>
+
+  <section id="code" class="case-section">
+    <h2>コード：買い目をまとめて最適化する</h2>
+    <p>
+      3着までの着順をすべて数え上げ、どの買い目が同時に当たるかを確率とともにまとめます。それぞれの場合の資金の増減から、期待効用を最大にする配分を探します。確率の推定には誤差があるので、<code>pen</code> で罰則をかけ、賭け金を抑えます。
+    </p>
+    <Snippet code={objective} lang="rust" source="pariel-core：目的関数と勾配" />
+  </section>
+
+  <section id="demo" class="case-section">
+    <h2>デモ：買い目の配分を計算する</h2>
+    <p>
+      入力例は説明用に作った数値です。「単独0.5ケリー」と「同時最適割合」の列を比べると、まとめて計算したときに賭け金がどれだけ減るかが分かります。差には、誤差の罰則と投資上限の影響も含まれます。
+    </p>
+    <ToolWorkspace tool={portfolioCvarTool} path="/notes/odds-to-allocation/" />
+  </section>
+</NoteLayout>

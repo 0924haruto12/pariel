@@ -1,0 +1,47 @@
+---
+import Snippet from "../../components/Snippet.astro";
+import ToolWorkspace from "../../components/ToolWorkspace.astro";
+import NoteLayout from "../../layouts/NoteLayout.astro";
+import { leakageDemo } from "../../lib/demos/leakage";
+import priorRates from "../../snippets/prior_rates.py?raw";
+import priorRatesTest from "../../snippets/test_prior_rates.py?raw";
+---
+
+<NoteLayout slug="no-future-leak">
+  <section class="case-section">
+    <h2>何が問題か</h2>
+    <p>
+      「騎手の勝率」を全期間で集計すると、その値には、これから当てるレースの結果も入ります。勝った騎手の勝率は、その1勝の分だけ高くなっています。
+    </p>
+    <p>
+      モデルはこの差を手がかりにします。検証では高い成績が出ますが、本番ではまだ結果が出ていないので、同じ成績にはなりません。
+    </p>
+  </section>
+
+  <section id="code" class="case-section">
+    <h2>コード：その日の分を引く</h2>
+    <p>
+      開催日ごとに出走数と勝ち数をまとめ、累計からその日の分を引きます。残るのは前日までの成績だけです。同じ日の別のレースも除くので、1日のどのレースでも同じ条件で計算できます。
+    </p>
+    <Snippet code={priorRates} lang="python" source="予測システム：騎手や調教師などの過去成績" />
+    <p>
+      出走の少ない騎手は、1勝しただけで勝率が大きく動きます。そこで <code>mean * weight</code> を足し、全体の平均へ寄せています。
+    </p>
+  </section>
+
+  <section class="case-section">
+    <h2>テスト：同じ日の結果が入らないことを確かめる</h2>
+    <p>
+      1月1日に2回、1月8日に1回出走した例です。過去の出走数は、1月1日の2回がどちらも0、1月8日が2になります。キーのない行は欠損のままにします。
+    </p>
+    <Snippet code={priorRatesTest} lang="python" source="予測システム：単体テスト" />
+  </section>
+
+  <section id="demo" class="case-section">
+    <h2>デモ：実力差がなくても当たって見える</h2>
+    <p>
+      全員の実力が同じ架空のレースを作り、勝率が最も高い騎手を選び続けます。どう選んでも、的中率は頭数分の1になるはずです。集計の方法を変えて比べます。
+    </p>
+    <ToolWorkspace tool={leakageDemo} path="/notes/no-future-leak/" />
+  </section>
+</NoteLayout>

@@ -1,0 +1,24 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="ページが見つかりません｜PARIEL"
+  description="指定されたページは見つかりませんでした。"
+  canonicalPath="/404.html"
+  noindex={true}
+>
+  <div class="container case">
+    <header class="case-head">
+      <p class="section-kicker">404</p>
+      <h1>ページが見つかりません</h1>
+      <p>
+        URLが変更されたか、削除された可能性があります。トップページまたはツール一覧からお探しください。
+      </p>
+    </header>
+    <div class="hero-actions case-cta">
+      <a href="/" class="btn-primary">トップへ戻る</a>
+      <a href="/tools/" class="btn-secondary">ツール一覧を見る</a>
+    </div>
+  </div>
+</BaseLayout>

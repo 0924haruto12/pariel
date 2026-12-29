@@ -1,0 +1,41 @@
+---
+import ToolCard from "../../components/ToolCard.astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { CORE_TOOLS, QUANT_TOOLS, TOOLS } from "../../lib/tools";
+
+const groups = [
+  { title: "統計検証・最適化（Rust / WASM）", tools: QUANT_TOOLS },
+  { title: "基本計算（TypeScript）", tools: CORE_TOOLS },
+];
+---
+
+<BaseLayout
+  title="ツール一覧｜PARIEL"
+  description={`競馬の予測・検証システムから移植した、確率計算、資金配分、成績の検定ツール${TOOLS.length}個の一覧です。すべてブラウザ内で動きます。`}
+  canonicalPath="/tools/"
+>
+  <div class="container case">
+    <nav class="breadcrumb" aria-label="パンくずリスト">
+      <a href="/">PARIEL</a>
+      <span aria-hidden="true">/</span>
+      <span>ツール一覧</span>
+    </nav>
+    <header class="case-head">
+      <h1>ツール一覧</h1>
+      <p>
+        競馬の予測・検証システムから移植した{TOOLS.length}個の計算ツールです。使っている技術は<a href="/#notes" class="skill-link-inline">技術ノート</a>で説明しています。
+      </p>
+    </header>
+    {groups.map((group) => (
+      <section class="section">
+        <div class="section-header">
+          <h2 class="section-title">{group.title}</h2>
+          <span class="section-kicker">{group.tools.length} tools</span>
+        </div>
+        <div class="tool-grid">
+          {group.tools.map((tool) => <ToolCard tool={tool} />)}
+        </div>
+      </section>
+    ))}
+  </div>
+</BaseLayout>
