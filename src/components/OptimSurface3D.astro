@@ -1,105 +1,52 @@
 ---
+import { buildLogitSurface } from "../lib/logitSurface";
 import { buildOptimSurface3D } from "../lib/svg3d";
 
-const cam = { yaw: -0.58, pitch: 0.48, dist: 3.9, focal: 520, cx: 280, cy: 170 };
-const frame = buildOptimSurface3D(cam, 1);
+const camera = { yaw: -0.62, pitch: 0.46, dist: 4.6, focal: 520, cx: 280, cy: 138 };
+const surface = buildLogitSurface();
+const frame = buildOptimSurface3D(surface, camera, 1);
+const px = (v: number) => v.toFixed(1);
 ---
 
-<div class="optim-3d-wrap" aria-hidden="true">
+<figure class="optim-3d-wrap">
   <svg
     class="optim-svg"
-    viewBox="0 0 560 320"
+    viewBox="0 0 560 330"
+    role="img"
+    aria-label={`条件付きロジットの損失の面と、ニュートン法が${surface.iterations}回の反復で最小点へ進んだ経路`}
     data-optim-3d
+    data-surface={JSON.stringify(surface)}
+    data-camera={JSON.stringify(camera)}
   >
-    <g data-optim-layer="base">
-      {frame.baseLines.map((d) => (
-        <path class="s3d-floor" d={d} />
-      ))}
-      {frame.contours.map((d) => (
-        <path class="optim-contour" d={d} />
-      ))}
-      {frame.cageLines.map((d) => (
-        <path class="s3d-cage" d={d} />
-      ))}
-      <path class="optim-shadow" d={frame.descentShadowPath} />
+    <g>
+      {frame.baseLines.map((d) => <path class="optim-floor" d={d} />)}
+      {frame.contours.map((d) => <path class="optim-contour" d={d} />)}
+      {frame.cageLines.map((d) => <path class="s3d-cage" d={d} />)}
+      <path class="optim-shadow" d={frame.shadowPath} />
     </g>
-    <g data-optim-layer="quads">
+    <g>
       {frame.quads.map((q) => (
-        <path
-          class="optim-quad"
-          d={q.d}
-          fill-opacity={(0.12 + q.shade * 0.48).toFixed(3)}
-        />
+        <path class="optim-quad" d={q.d} fill-opacity={(0.12 + q.shade * 0.48).toFixed(3)} />
       ))}
     </g>
-    <g data-optim-layer="descent">
-      {frame.stepDrops.map((sd) => (
-        <path
-          class="s3d-drop"
-          d={sd.d}
-          opacity={sd.visible ? "0.42" : "0"}
-        />
-      ))}
-      <path class="s3d-peak-halo" d={frame.descentGlow} />
+    <g>
+      <path class="s3d-peak-halo" d={frame.descentPath} />
       <path class="s3d-peak" d={frame.descentPath} />
       {frame.stepPoints.map((pt) => (
-        <circle
-          class="optim-step-dot"
-          cx={pt.x.toFixed(1)}
-          cy={pt.y.toFixed(1)}
-          r="2.4"
-          opacity={pt.visible ? "1" : "0"}
-        />
+        <circle class="optim-step-dot" cx={px(pt.x)} cy={px(pt.y)} r="2.8" />
       ))}
-      <circle
-        class="optim-min-ring is-outer"
-        cx={frame.minimumPoint.x.toFixed(1)}
-        cy={frame.minimumPoint.y.toFixed(1)}
-        r="11"
-      />
-      <circle
-        class="optim-min-ring"
-        cx={frame.minimumPoint.x.toFixed(1)}
-        cy={frame.minimumPoint.y.toFixed(1)}
-        r="6"
-      />
-      <circle
-        class="s3d-peak-dot"
-        cx={frame.headPoint.x.toFixed(1)}
-        cy={frame.headPoint.y.toFixed(1)}
-        r="3.8"
-      />
+      <circle class="s3d-peak-dot" cx={px(frame.headPoint.x)} cy={px(frame.headPoint.y)} r="4.4" />
     </g>
-    <g data-optim-layer="labels">
-      {frame.axisLabels.map((lbl, i) => (
-        <g>
-          {i === 2 && (
-            <rect
-              class="optim-lbl-bg"
-              x={(lbl.x - 30).toFixed(1)}
-              y={(lbl.y - 11).toFixed(1)}
-              width="60"
-              height="16"
-              rx="2"
-            />
-          )}
-          <text
-            class="s3d-axis-text"
-            x={lbl.x.toFixed(1)}
-            y={lbl.y.toFixed(1)}
-            text-anchor="middle"
-          >
-            {lbl.text}
-          </text>
-        </g>
+    <g>
+      {frame.axisLabels.map((lbl) => (
+        <text class="s3d-axis-text" x={px(lbl.x)} y={px(lbl.y)} text-anchor="middle">{lbl.text}</text>
       ))}
     </g>
   </svg>
-  <div class="optim-foot">
-    <span class="optim-caption">L(β) convex NLL · Newton-LM</span>
-    <span class="optim-hint">ドラッグで3D回転</span>
-  </div>
-</div>
+  <figcaption class="optim-caption">
+    条件付きロジットの損失を、ニュートン法が{surface.iterations}回の反復で下った経路。合成データで実際に計算しています。
+  </figcaption>
+</figure>
 
 <script>
   import "../client/optimSurface3d";

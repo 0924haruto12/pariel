@@ -16,7 +16,7 @@ const DEFAULT_RUNNERS =
   "1 2.5 38\n2 4.0 21\n3 6.5 13\n4 9.0 9\n5 14 6\n6 21 5\n7 33 4\n8 40 4";
 
 const DEFAULT_BETS =
-  "単勝 2 4.6\n複勝 2 1.8\n馬連 1-2 6.8\nワイド 2-3 5.5\n三連複 1-2-3 13";
+  "単勝 2 5.2\n複勝 2 1.6\n馬連 1-2 4.9\nワイド 2-3 4.5\n三連複 1-2-3 6.6";
 
 const KIND_CODE: Record<TicketKind, number> = {
   win: 0,
@@ -40,15 +40,15 @@ export const portfolioCvarTool: ToolDef = {
   usesWasm: true,
   category: "最適化・最尤推定",
   group: "optimization",
-  algorithm: "SPG + Capped Simplex / O(N³)",
-  title: "同時相関・誤差縮小ポートフォリオ最適化＆CVaR",
-  shortTitle: "同時相関 SPG & CVaR",
+  algorithm: "射影勾配法（SPG）/ CVaR",
+  title: "同時的中を考えた資金配分",
+  shortTitle: "資金配分の最適化",
   about:
-    "上位3着の全順列O(N³)から同時的中集合を厳密列挙し、Baker-McHale誤差縮小ペナルティ付きCRRA効用をキャップ付き単体上のSPG法（Barzilai-Borweinステップ）で最適化します。",
-  seoTitle: "同時相関ケリー最適化・CVaRリスク計算ツール（SPG / Rust WASM）｜PARIEL",
+    "3着までの着順をすべて数え上げ、どの買い目が同時に当たるかを確率とともにまとめます。推定誤差への罰則を付けた期待効用を、射影勾配法（SPG）で最大にする配分を求めます。",
+  seoTitle: "同時的中を考えた資金配分の最適化とCVaR（Rust / WASM）｜PARIEL",
   seoDescription:
-    "単勝・複勝・馬連・ワイド・馬単・三連複・三連単の同時的中確率を全順列列挙し、誤差縮小付きCRRA/ケリー凸最適化（SPG）で100円単位の最適配分とCVaRを算出します。",
-  keywords: ["同時相関ケリー", "ポートフォリオ最適化", "CVaR", "SPG法", "CRRA", "Baker-McHale"],
+    "単勝・複勝・馬連・ワイド・馬単・三連複・三連単が同時に当たる確率を着順の列挙で求め、推定誤差への罰則を付けたCRRA/ケリー最適化で100円単位の配分とCVaRを計算します。",
+  keywords: ["同時相関ケリー", "ポートフォリオ最適化", "CVaR", "SPG法", "CRRA", "ケリー基準"],
   inputs: [
     {
       name: "runners",
@@ -80,7 +80,7 @@ export const portfolioCvarTool: ToolDef = {
       name: "maxRace",
       label: "1レースの投資上限",
       type: "percent",
-      default: "5",
+      default: "20",
       low: 0.5,
       high: 50,
       step: "0.5",
@@ -96,17 +96,17 @@ export const portfolioCvarTool: ToolDef = {
       high: 50,
       step: "1",
       unit: "%",
-      note: "大きいほど、高オッズの穴馬券に対する配分を強く抑えます。",
+      note: "大きいほど、期待払戻しの大きい買い目への配分を抑えます。",
     },
     {
       name: "risk",
-      label: "リスク姿勢（CRRA η）",
+      label: "リスク回避度（CRRA η）",
       type: "choice",
       default: "1.0",
       options: [
-        ["1.0", "標準ケリー（η=1、0.5倍安全係数）"],
-        ["2.0", "安定寄り（CRRA η=2）"],
-        ["3.0", "落ち込み抑制（CRRA η=3）"],
+        ["1.0", "ケリー基準の半分（η=1、配分を0.5倍）"],
+        ["2.0", "安定寄り（η=2）"],
+        ["3.0", "さらに安定寄り（η=3）"],
       ],
     },
     {
@@ -115,39 +115,39 @@ export const portfolioCvarTool: ToolDef = {
       type: "choice",
       default: "standard",
       options: [
-        ["standard", "標準 Harville (1.0 / 1.0)"],
-        ["flat", "フラット補正プリセット (0.85 / 0.75)"],
+        ["standard", "Harville モデル"],
+        ["flat", "人気馬の2・3着を弱める補正（0.85 / 0.75）"],
       ],
     },
   ],
   guide: {
     overview: [
-      "同じレースで単勝・馬連・ワイド・三連複を同時に買うと、同じ馬が崩れたときにまとめて外れる強い相関（重複リスク）が生じます。単独のケリー公式で別々に計算すると、合計リスクが過大になります。",
-      "このツールは上位3着の全順列 O(N³) から各買い目の同時的中集合を厳密に列挙し、キャップ付き単体制約のもとで CRRA 効用（η=1 でケリー）＋Baker-McHale 誤差縮小ペナルティを Spectral Projected Gradient（SPG）法で最適化します。",
+      "同じレースで単勝・馬連・ワイド・三連複を同時に買うと、同じ馬が負けたときにまとめて外れます。買い目ごとにケリー基準で計算して足すと、賭けすぎになります。",
+      "このツールは3着までの着順をすべて数え上げ、着順ごとに当たる買い目の組を求めます。そのうえで、CRRA効用（η=1 で対数効用、つまりケリー基準）の期待値から推定誤差の罰則を引いた値を、射影勾配法（SPG）で最大にします。",
     ],
     formula:
-      "min_{f ∈ C}  ½ Σ (oᵢ pᵢ σ)² fᵢ²  −  Σ ω_s · U_η(1 − Σ fᵢ + Σ_{i ∈ H_s} oᵢ fᵢ)\nC = { 0 ≤ fᵢ ≤ 0.6·M,  Σ fᵢ ≤ M }",
+      "min_{f ∈ C}  ½ Σ [(oᵢ pᵢ σ)² + ε] fᵢ²  −  Σ ω_s · U_η(1 − Σ fᵢ + Σ_{i ∈ H_s} oᵢ fᵢ)\nC = { 0 ≤ fᵢ ≤ 0.6·M,  Σ fᵢ ≤ M }",
     formulaNote:
-      "H_s は着順パターン s で同時的中する買い目集合、ω_s は Harville モデルによる厳密な発生確率です。CVaR は最悪 5% テールにおける平均損失額を示します。",
+      "H_s は着順 s で当たる買い目の集合、ω_s は Harville モデルで計算した着順の確率、σ は勝率の相対誤差、M は投資上限です。ε = 1e-4 は解を安定させる小さな値です。CVaR は、損失が大きいほうから5%の場合の平均損失です。",
     pitfalls: [
-      "すべての買い目の期待値が 100% 未満の場合、最適配分は 0 円（見送り）になります。",
+      "すべての買い目の期待値が100%以下なら、配分は0円（見送り）になります。",
       "複勝は 5 頭以上（8 頭以上は 3着以内、5〜7 頭は 2着以内）、ワイドは 4 頭以上（常に 3着以内）のレースで計算できます。",
     ],
     specs: [
       {
-        label: "同時状態空間の圧縮",
+        label: "着順をまとめる",
         detail:
-          "上位3着の N(N−1)(N−2) 通りの順列を「同時的中する買い目インデックス集合」ごとに BTreeMap で集約し、最適化ループ内の状態評価回数を大幅に削減します。",
+          "N(N−1)(N−2) 通りの着順を、当たる買い目の組が同じものどうしで BTreeMap にまとめます。初期値の8頭では、336通りが11通りになります。",
       },
       {
-        label: "SPG（Spectral Projected Gradient）",
+        label: "射影勾配法（SPG）",
         detail:
-          "Barzilai-Borwein ステップ長 α = sᵀs / sᵀy を [1e-4, 1e4] に制限し、52回の二分探索によるキャップ付き単体射影と Armijo 直線探索で KKT 条件を満たします。",
+          "ステップ幅は Barzilai-Borwein 法（α = sᵀs / sᵀy を 1e-4〜1e4 に制限）で決めます。投資上限を満たす範囲への射影は二分探索、更新の採否は Armijo 条件で判定します。",
       },
       {
-        label: "95% CVaR（Expected Shortfall）",
+        label: "CVaR（期待ショートフォール）",
         detail:
-          "離散損失分布を降順ソートして上位5%テールを厳密積分し、最悪確率質量 acc_p で割った条件付き期待損失を算出します。",
+          "損失を大きい順に並べ、確率の合計が5%になるところまでの平均を計算します。",
       },
     ],
   },
@@ -259,8 +259,8 @@ export const portfolioCvarTool: ToolDef = {
     if (cost <= 0) {
       const bestEv = Math.max(...entries.map((e) => e.ev));
       return answer(
-        `期待値と誤差を織り込むと、この買い目は見送りが最善です（最高期待値 ${formatNumber(100 * bestEv, 0)}%）。`,
-        [fact("最高期待値", bestEv, "r", "", "bad")],
+        `この条件では、買わないのが最適です。期待値は最も高い買い目で ${formatNumber(100 * bestEv, 0)}% です。`,
+        [fact("最も高い期待値", bestEv, "r", "", "bad")],
         [
           table(
             [
@@ -279,7 +279,7 @@ export const portfolioCvarTool: ToolDef = {
     const compression = permCount > 0 ? 1 - stateCount / permCount : 0;
     const charts = [
       barChart(
-        "買い目ごとの配分比率",
+        "買い目ごとの配分",
         sorted
           .filter((r) => r.stake > 0)
           .map((r) => ({ label: r.name, value: r.ratio })),
@@ -288,10 +288,10 @@ export const portfolioCvarTool: ToolDef = {
       ...(traceLen > 1
         ? [
             lineChart(
-              "SPG 射影勾配残差 log₁₀(‖PG‖∞) の推移",
+              "射影勾配の大きさ log₁₀(‖PG‖∞)",
               traceIters,
               [["log₁₀(‖PG‖∞)", traceLogPg]],
-              "SPG 反復",
+              "反復回数",
               "f1",
             ),
           ]
@@ -299,17 +299,16 @@ export const portfolioCvarTool: ToolDef = {
     ];
 
     return answer(
-      `合計 ${formatNumber(cost, 0)}円（資金の ${formatNumber((100 * cost) / bank, 1)}%）、期待回収率 ${formatNumber(100 * roi, 0)}%、プラス確率 ${formatNumber(100 * profitProb, 1)}%、トリガミ確率 ${formatNumber(100 * torigamiProb, 1)}% です。`,
+      `合計 ${formatNumber(cost, 0)}円（資金の ${formatNumber((100 * cost) / bank, 1)}%）を配分します。利益が出る確率は ${formatNumber(100 * profitProb, 0)}%、期待回収率は ${formatNumber(100 * roi, 0)}% です。`,
       [
         fact("合計購入額", cost, "y"),
         fact("期待回収率", roi, "r", "", roi >= 1 ? "ok" : "bad"),
-        fact("プラスになる確率", profitProb, "p"),
-        fact("トリガミ確率", torigamiProb, "p"),
-        fact("最悪5%の平均損失（CVaR）", cvar95, "y"),
+        fact("利益が出る確率", profitProb, "p", "", "", "", "プラスになる確率"),
+        fact("トリガミの確率", torigamiProb, "p", "当たっても損をする確率", "", "", "トリガミ確率"),
+        fact("CVaR（最悪5%の平均損失）", cvar95, "y", "", "", "", "最悪5%の平均損失（CVaR）"),
         fact("期待対数成長率", 100 * logG, "f3", "", "", "%"),
-        fact("SPG 反復", spgIters, "i", `最終目的関数 ${formatNumber(finalObj, 4)}`, "", "回"),
-        fact("射影勾配残差 ‖PG‖∞", finalPgInf, "e", "キャップ付き単体上のKKT残差"),
-        fact("状態空間 |S| / 順列数", `${formatNumber(stateCount, 0)} / ${formatNumber(permCount, 0)}`, "s", `圧縮率 ${formatNumber(compression * 100, 1)}%`),
+        fact("反復回数", spgIters, "i", `目的関数 ${formatNumber(finalObj, 4)}`, "", "回"),
+        fact("射影勾配 ‖PG‖∞", finalPgInf, "e", "0に近いほど最適解に近い"),
       ],
       [
         table(
@@ -336,24 +335,24 @@ export const portfolioCvarTool: ToolDef = {
         ),
         table(
           [
-            ["ソルバ指標", "s"],
+            ["項目", "s"],
             ["値", "s"],
             ["補足", "s"],
           ],
           [
-            ["全順列数 N(N−1)(N−2)", formatNumber(permCount, 0), `${runners.length}頭の上位3着順列`],
-            ["集約状態数 |S|", formatNumber(stateCount, 0), `同一的中集合への圧縮率 ${formatNumber(compression * 100, 1)}%`],
-            ["SPG 受理反復数", `${formatNumber(spgIters, 0)} 回`, "上限 100 回（Barzilai-Borwein）"],
-            ["最終目的関数値", formatNumber(finalObj, 6), "誤差罰則 − 期待CRRA効用"],
-            ["最終射影勾配 ‖PG‖∞", finalPgInf === 0 ? "0" : finalPgInf.toExponential(2), "単位ステップ射影後の最大変化"],
+            ["着順の数 N(N−1)(N−2)", formatNumber(permCount, 0), `${runners.length}頭の3着まで`],
+            ["当たる買い目の組の数", formatNumber(stateCount, 0), `${formatNumber(compression * 100, 1)}% 減`],
+            ["反復回数", `${formatNumber(spgIters, 0)} 回`, "上限100回"],
+            ["目的関数の値", formatNumber(finalObj, 6), "誤差の罰則 − 期待効用"],
+            ["射影勾配 ‖PG‖∞", finalPgInf === 0 ? "0" : finalPgInf.toExponential(2), "勾配方向に1進めて射影したときの最大変化"],
           ],
-          "Harville 状態空間と SPG ソルバ診断",
+          "計算の内訳",
         ),
       ],
       charts,
       [
-        "同じ軸馬に依存する複数買い目は、同時外れリスクを避けるため単独計算より配分が抑えられます。",
-        "標準ケリー（η=1）時は安全のため0.5倍スケーリングを適用しています。",
+        "同じ馬を含む買い目はまとめて外れるので、単独で計算した場合より配分が小さくなります。0円になる買い目もあります。",
+        "η=1 では、ケリー基準の配分を0.5倍にしています。オッズと勝率は説明用に作った数値です。",
       ],
     );
   },

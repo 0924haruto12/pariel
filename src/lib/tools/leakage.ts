@@ -54,16 +54,16 @@ export const leakageTool: ToolDef = {
   slug: "leakage",
   id: "leakage",
   usesWasm: true,
-  category: "時系列リーク解析",
+  category: "統計検証・リーク解析",
   group: "verification",
-  algorithm: "Day-Exclusive Prior / SplitMix64",
-  title: "時系列ターゲットリーク定量シミュレータ",
-  shortTitle: "時系列リーク解析",
+  algorithm: "モンテカルロ法 / 経験ベイズ",
+  title: "時系列リークの影響を測る",
+  shortTitle: "時系列リーク",
   about:
-    "全期間集計・当日込み集計・前日まで排他的集計・オラクル上限の4条件を固定シードSplitMix64で反復シミュレーションし、未来情報混入と平滑化重みαのバイアス量を定量化します。",
-  seoTitle: "時系列ターゲットリーク定量シミュレータ（Rust / WASM）｜PARIEL",
+    "騎手の勝率を全期間・当日まで・前日までの3通りで集計し、合成レースでの的中率を比べます。未来の結果が混ざると、的中率がどれだけ高く見えるかを測ります。",
+  seoTitle: "時系列リークの影響を測るシミュレーション（Rust / WASM）｜PARIEL",
   seoDescription:
-    "対象エンティティの勝率集計に当日・将来の結果が混ざる際の過大評価バイアス（+pp）を、経験ベイズ平滑化重みと標本サイズを変えてRust/WASMで厳密検証します。",
+    "勝率の集計に当日や将来の結果が混ざると、的中率がどれだけ高く見えるかを、合成データのシミュレーションで測ります。平滑化の重みや標本の大きさも変えられます。",
   keywords: [
     "ターゲットリーク",
     "時系列検証",
@@ -86,24 +86,24 @@ export const leakageTool: ToolDef = {
     },
     {
       name: "priorWeight",
-      label: "平滑化重み（擬似出走数 α）",
+      label: "平滑化の重み（擬似出走数 α）",
       type: "number",
       default: "10",
       low: 0,
       high: 200,
       step: "1",
       unit: "回",
-      note: "(wins + α/N) ÷ (starts + α)。α が小さいほど少数出走でのリーク増幅が大きくなります。",
+      note: "(wins + α/N) ÷ (starts + α)。α が小さいほど、出走の少ない騎手でリークの影響が大きくなります。",
     },
     {
       name: "jockeys",
-      label: "エンティティ数（騎手）",
+      label: "騎手の人数",
       type: "integer",
       default: "120",
       low: 20,
       high: 400,
       unit: "人",
-      note: "人数を増やすと1人あたりの出走が減り、リークによる過大評価が拡大します。",
+      note: "人数を増やすと1人あたりの出走が減り、リークによる過大評価が大きくなります。",
     },
     {
       name: "days",
@@ -134,7 +134,7 @@ export const leakageTool: ToolDef = {
     },
     {
       name: "repeats",
-      label: "モンテカルロ反復数",
+      label: "シミュレーションの回数",
       type: "choice",
       default: "200",
       options: [
@@ -154,32 +154,32 @@ export const leakageTool: ToolDef = {
   ],
   guide: {
     overview: [
-      "グループ集計特徴量（ターゲットエンコーディング）を全期間や当日込みで計算すると、予測対象の1勝がそのまま説明変数へ流れ込みます。実力差 σ = 0 の完全ノイズ環境であっても、見かけの的中率は偶然水準を大幅に上回ります。",
-      "このエンジンは後半の開催日を評価期間（Out-of-Time）とし、同率首位は期待値 1/tied で処理して、全期間・当日込み・前日まで排他的（リークなし）・真の実力（オラクル）の4方式を同時比較します。",
+      "騎手の勝率のような集計値を、全期間や当日を含めて計算すると、これから当てる1勝が特徴量に入ってしまいます。全員の実力が同じ（σ = 0）でも、見かけの的中率は無作為に選んだ場合を上回ります。",
+      "このツールは後半の開催日を評価期間とし、全期間・当日まで・前日まで（リークなし）の集計と、真の実力で選んだ場合の4つを比べます。",
     ],
     formula:
       "r_d(j) = [W_{<d}(j) + α/N] ÷ [S_{<d}(j) + α]\nbias_all = Hit(all) − Hit(prior),   bias_day = Hit(sameDay) − Hit(prior)",
     formulaNote:
-      "S_{<d} と W_{<d} は開催日 d より前の累積出走数・勝利数です。同日内の別レースも除外することで、1日単位のバッチ推論と時系列順序を完全に一致させます。",
+      "S_{<d} と W_{<d} は開催日 d より前の累積出走数・勝利数です。同じ日の別のレースも除くので、前日のうちに予測を作る運用と条件がそろいます。",
     pitfalls: [
-      "平滑化重み α = 0 に近づけると、1戦1勝のエンティティが勝率100%として最上位に選出されるため、リーク有無を問わず評価の分散が極端に増えます。",
-      "全期間リークと当日リークの差は小さい場合でも、同じ開催日の後続レースを跨ぐ特徴量混入は実運用で再現不可能な精度を生みます。",
+      "α を0に近づけると、1戦1勝の騎手が勝率100%として選ばれるため、リークの有無にかかわらず結果が不安定になります。",
+      "当日までの集計は、未来の日の結果を含みません。それでも同じ日の結果が混ざるため、実際の運用では再現できない的中率になります。",
     ],
     specs: [
       {
-        label: "再現性と乱数設計",
+        label: "乱数と再現性",
         detail:
-          "Rust / TypeScript 共通の 64-bit SplitMix64 ＋ Box-Muller 正規乱数を使用し、同一シードでビットに近い完全再現と両言語パリティを保証します。",
+          "RustとTypeScriptで同じ乱数（SplitMix64 と Box-Muller 法）を使います。同じシードなら、両方の結果の差は 1e-9 以内です。",
       },
       {
-        label: "サンプリングとタイ処理",
+        label: "出走者の抽出と同率の扱い",
         detail:
-          "各レースの出走者は部分 Fisher-Yates シャッフルで重複なく抽出。同率1位のエンティティが複数ある場合は均等選択期待値 1/tied を加算します。",
+          "出走者は部分 Fisher-Yates シャッフルで重複なく選びます。勝率が同率1位の騎手が複数いるときは、的中を人数で割って数えます。",
       },
       {
         label: "計算量",
         detail:
-          "O(repeats × days × races × runners)。累積配列を日次 copyWithin で更新し、評価時の集計走査を O(1) 参照化しています。",
+          "O(回数 × 開催日 × レース数 × 頭数)。日ごとの累積値を配列に持ち、集計は1回の参照で済ませます。",
       },
     ],
   },
@@ -195,83 +195,83 @@ export const leakageTool: ToolDef = {
       seed: Number(parsed.seed),
     };
     if (setup.runners > setup.jockeys) {
-      throw new BadInputError("エンティティ数は、1レースの頭数以上にしてください。");
+      throw new BadInputError("騎手の人数は、1レースの頭数以上にしてください。");
     }
     const rates = simulateLeakage(setup);
     const chance = 1 / setup.runners;
     const biasAll = (rates.all - rates.prior) * 100;
     const biasDay = (rates.sameDay - rates.prior) * 100;
-    const pp = (v: number) => `${v >= 0 ? "+" : ""}${formatNumber(v, 2)} pp`;
+    const pp = (v: number) => `${v >= 0 ? "+" : ""}${formatNumber(v, 2)} pt`;
     const pct = (v: number) => `${formatNumber(100 * v, 1)}%`;
 
     return answer(
       setup.spread === 0
-        ? `実力差なし（σ=0）でも全期間集計は ${pp(biasAll)} 過大評価されます。前日まで排他的集計は ${pct(rates.prior)}（無作為基準 ${pct(chance)}）です。`
-        : `前日まで排他的集計は ${pct(rates.prior)}（オラクル上限 ${pct(rates.oracle)}）。全期間集計は ${pp(biasAll)} のリークバイアスを含みます。`,
+        ? `全員が同じ実力でも、全期間で集計すると的中率が ${pct(rates.all)} に見えます。前日までの集計では ${pct(rates.prior)} で、無作為に選んだ場合（${pct(chance)}）とほぼ同じです。`
+        : `前日までの集計では的中率 ${pct(rates.prior)}、真の実力で選ぶと ${pct(rates.oracle)} です。全期間の集計は、前日までより ${formatNumber(biasAll, 1)} ポイント高く見えます。`,
       [
-        fact("全期間リークバイアス", pp(biasAll), "s", `的中率 ${pct(rates.all)}`, "bad"),
-        fact("当日リークバイアス", pp(biasDay), "s", `的中率 ${pct(rates.sameDay)}`, "bad"),
-        fact("前日まで集計", rates.prior, "p", "リークなし（OOT）", "ok"),
-        fact("オラクル上限", rates.oracle, "p", `無作為基準 ${pct(chance)}`),
+        fact("全期間集計の過大評価", pp(biasAll), "s", `的中率 ${pct(rates.all)}`, "bad"),
+        fact("当日までの集計の過大評価", pp(biasDay), "s", `的中率 ${pct(rates.sameDay)}`, "bad"),
+        fact("前日までの集計", rates.prior, "p", "リークなしの的中率", "ok"),
+        fact("真の実力で選択", rates.oracle, "p", `無作為に選ぶと ${pct(chance)}`),
       ],
       [
         table(
           [
             ["集計方式", "s"],
-            ["参照ウィンドウ", "s"],
+            ["使う期間", "s"],
             ["的中率", "p"],
-            ["対前日バイアス", "s"],
-            ["対オラクル差", "s"],
+            ["前日までとの差", "s"],
+            ["真の実力との差", "s"],
           ],
           [
             [
               "全期間で集計",
-              "[0, D)（未来込み）",
+              "全日程（未来を含む）",
               rates.all,
               pp(biasAll),
               pp((rates.all - rates.oracle) * 100),
             ],
             [
               "当日まで集計",
-              "[0, d]（当日込み）",
+              "当日の結果を含む",
               rates.sameDay,
               pp(biasDay),
               pp((rates.sameDay - rates.oracle) * 100),
             ],
             [
               "前日まで集計",
-              "[0, d)（排他的）",
+              "前日の結果まで",
               rates.prior,
-              "0.00 pp",
+              "0.00 pt",
               pp((rates.prior - rates.oracle) * 100),
             ],
             [
-              "オラクル（真値）",
-              "真の潜在強さ",
+              "真の実力で選択",
+              "設定した実力の値",
               rates.oracle,
               pp((rates.oracle - rates.prior) * 100),
-              "0.00 pp",
+              "0.00 pt",
             ],
             [
-              "無作為基準",
-              "1 / N",
+              "無作為に選択",
+              "なし（1 ÷ 頭数）",
               chance,
               pp((chance - rates.prior) * 100),
               pp((chance - rates.oracle) * 100),
             ],
           ],
-          "集計ウィンドウ別の的中率とリークバイアス比較",
+          "集計に使う期間と的中率",
         ),
       ],
       [
         barChart(
-          "最上位選出時の的中率比較",
+          "勝率が最も高い騎手を選んだときの的中率",
           [
-            { label: "全期間（漏れ）", value: rates.all },
-            { label: "当日込（漏れ）", value: rates.sameDay },
-            { label: "前日まで（正常）", value: rates.prior },
-            { label: "オラクル上限", value: rates.oracle },
-            { label: "無作為 (1/N)", value: chance },
+            { label: "全期間（リーク）", value: rates.all, tone: "bad" },
+            { label: "当日まで（リーク）", value: rates.sameDay, tone: "bad" },
+            { label: "前日まで", value: rates.prior, tone: "std" },
+            { label: "真の実力で選択", value: rates.oracle, tone: "std" },
+            { label: "無作為に選択", value: chance, tone: "std" },
           ],
           "p",
           chance,
@@ -279,8 +279,8 @@ export const leakageTool: ToolDef = {
         ),
       ],
       [
-        `反復 ${setup.repeats} 回 × 後半 ${setup.days - Math.floor(setup.days / 2)} 日 × ${setup.races} R（α = ${setup.priorWeight}、シード ${setup.seed}）。`,
-        "実データは一切使用せず、すべてブラウザ内 Rust / WASM で合成・評価しています。",
+        `${setup.repeats}回のシミュレーション × 後半 ${setup.days - Math.floor(setup.days / 2)} 日 × ${setup.races} R（α = ${setup.priorWeight}、シード ${setup.seed}）。`,
+        "データはすべて合成です。実際のレース結果は使っていません。",
       ],
     );
   },

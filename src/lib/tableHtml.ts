@@ -10,15 +10,8 @@ function esc(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
-const HEATBAR_KINDS: ReadonlySet<ValueKind> = new Set([
-  "p",
-  "y",
-  "i",
-  "f2",
-  "f3",
-  "f4",
-  "d",
-]);
+/** 棒で長さを比べて意味がある、割合と金額の列だけに付ける */
+const HEATBAR_KINDS: ReadonlySet<ValueKind> = new Set(["p", "y"]);
 
 /** Shared SSR + CSR renderer for quantitative data tables with inline micro-bars. */
 export function renderTableHtml(tbl: Table, idx: number): string {
@@ -57,15 +50,8 @@ export function renderTableHtml(tbl: Table, idx: number): string {
           let styleAttr = "";
           if (stat?.enabled && typeof cell === "number" && Number.isFinite(cell) && cell !== 0) {
             const pct = Math.max(2, (Math.abs(cell) / stat.maxAbs) * 100);
-            const isPeak = kind !== "d" && Math.abs(cell - stat.maxVal) <= 1e-12 && cell > 0;
-            barCls = [
-              "has-bar",
-              isPeak ? "is-bar-peak" : "",
-              kind === "d" && cell > 0 ? "is-bar-pos" : "",
-              kind === "d" && cell < 0 ? "is-bar-neg" : "",
-            ]
-              .filter(Boolean)
-              .join(" ");
+            const isPeak = Math.abs(cell - stat.maxVal) <= 1e-12 && cell > 0;
+            barCls = isPeak ? "has-bar is-bar-peak" : "has-bar";
             styleAttr = ` style="--bar:${pct.toFixed(1)}%"`;
           }
           const cls = [
@@ -88,5 +74,5 @@ export function renderTableHtml(tbl: Table, idx: number): string {
     .join("");
 
   const noteHtml = tbl.note ? `<p class="table-note">${esc(tbl.note)}</p>` : "";
-  return `<section class="table-card"><div class="table-card-head"><div class="table-head-title"><span class="card-kicker">DATA</span><h3 class="card-heading">${esc(title)}</h3></div><div class="table-head-actions"><span class="table-meta">${tbl.rows.length} rows</span><button type="button" class="btn-ghost btn-csv" data-table-index="${idx}">CSV保存</button></div></div><div class="table-scroll"><table class="data-table"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>${noteHtml}</section>`;
+  return `<section class="table-card"><div class="table-card-head"><h3 class="card-heading">${esc(title)}</h3><div class="table-head-actions"><button type="button" class="btn-ghost btn-csv" data-table-index="${idx}">CSV保存</button></div></div><div class="table-scroll"><table class="data-table"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>${noteHtml}</section>`;
 }

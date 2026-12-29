@@ -9,21 +9,21 @@ const verification = TOOLS.filter((t) => t.group === "verification");
 ---
 
 <BaseLayout
-  title="エンジン一覧｜PARIEL"
-  description={`Rust / WebAssembly でブラウザ内完結する最適化・最尤推定および統計検証・リーク解析エンジン ${TOOLS.length} 個の一覧です。ライブベンチマークと JSON / CSV 出力に対応。`}
+  title="ツール一覧｜PARIEL"
+  description={`ブラウザの中で動く、最適化・最尤推定・統計検証のツール${TOOLS.length}個の一覧です。計算はRust / WebAssemblyで行います。`}
   canonicalPath="/tools/"
 >
   <div class="container case">
     <nav class="breadcrumb" aria-label="パンくずリスト">
       <a href="/">PARIEL</a>
       <span aria-hidden="true">/</span>
-      <span>エンジン一覧</span>
+      <span>ツール一覧</span>
     </nav>
     <header class="case-head tools-hero">
       <div>
-        <h1>エンジン一覧</h1>
+        <h1>ツール一覧</h1>
         <p>
-          すべて <code>#![forbid(unsafe_code)]</code> の Rust クレート（<code>pariel-core</code>）から WebAssembly へコンパイルした {TOOLS.length} 個の数理・ML検証エンジン。各画面で <strong>WASM vs JS 計測</strong> と実装抜粋を確認できます。設計背景は<a href="/#notes" class="skill-link-inline">技術ノート</a>を参照。
+          Rustのクレート <code>pariel-core</code> をWebAssemblyにした{TOOLS.length}個のツールです。どの画面にも、計算式、実装の抜粋、注意点を載せています。考え方は<a href="/#notes" class="skill-link-inline">技術ノート</a>で説明しています。
         </p>
       </div>
       <OptimSurface3D />
@@ -31,8 +31,7 @@ const verification = TOOLS.filter((t) => t.group === "verification");
 
     <section class="section">
       <div class="section-header">
-        <h2 class="section-title">最適化・最尤推定（Optimization &amp; MLE）</h2>
-        <span class="section-kicker">{optimization.length} engines</span>
+        <h2 class="section-title">最適化・最尤推定</h2>
       </div>
       <div class="tool-grid">
         {optimization.map((tool) => <ToolCard tool={tool} />)}
@@ -41,10 +40,9 @@ const verification = TOOLS.filter((t) => t.group === "verification");
 
     <section class="section">
       <div class="section-header">
-        <h2 class="section-title">統計検証・リーク解析（Statistical Verification &amp; ML Rigor）</h2>
-        <span class="section-kicker">{verification.length} engines</span>
+        <h2 class="section-title">統計検証・リーク解析</h2>
       </div>
-      <div class="tool-grid">
+      <div class="tool-grid is-four">
         {verification.map((tool) => <ToolCard tool={tool} />)}
       </div>
     </section>

@@ -6,7 +6,6 @@ import Snippet from "../components/Snippet.astro";
 import Stage from "../components/Stage.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { excerpt } from "../lib/excerpt";
-import { goldenValueCount } from "../lib/golden";
 import { NOTES } from "../lib/notes";
 import { PROFILE, REPO_URL } from "../lib/profile";
 import { TOOLS } from "../lib/tools";
@@ -44,18 +43,12 @@ const samples: Record<
   },
 };
 
-const parityCount = goldenValueCount();
+// もとになった非公開システムの規模（2026-12-30 に集計。行数はテストを含む）
 const numbers = [
-  { value: "118,523", label: "Python（テスト含む行数）" },
-  { value: "102,304", label: "Rust（テスト含む行数）" },
-  { value: "402", label: "分析・検証モジュール" },
-  { value: parityCount.toLocaleString("ja-JP"), label: "Python ↔ Rust 照合値" },
+  { value: "118,523", unit: "行", label: "Python" },
+  { value: "102,304", unit: "行", label: "Rust" },
+  { value: "402", unit: "個", label: "計算・調査ツール" },
 ];
-
-const featuredTiming: Record<string, string> = {
-  "conditional-logit": "1.0 ms",
-  "portfolio-cvar": "2.0 ms",
-};
 
 const siteOrigin = Astro.site?.origin ?? "https://pariel.0924h.com";
 const description =
@@ -75,25 +68,25 @@ const jsonLd = {
   <Stage />
 
   <div class="container">
-    <div class="numbers-band">
+    <section class="numbers-band" aria-labelledby="numbers-title">
+      <h2 id="numbers-title" class="numbers-title">もとになった予測・検証システムの規模（非公開）</h2>
       <dl class="numbers">
         {numbers.map((n) => (
           <div class="metric-cell">
-            <dd>{n.value}</dd>
+            <dd>{n.value}<small>{n.unit}</small></dd>
             <dt>{n.label}</dt>
           </div>
         ))}
       </dl>
       <div class="numbers-link">
-        <a href="/system/" class="skill-link">システム構成と設計課題 →</a>
-        <a href={`${REPO_URL}/tree/main/crates/pariel-core`} class="skill-link" target="_blank" rel="noopener noreferrer">crates/pariel-core ↗</a>
+        <a href="/system/" class="skill-link">システムの構成と、解いた課題 →</a>
+        <a href={`${REPO_URL}/tree/main/crates/pariel-core`} class="skill-link" target="_blank" rel="noopener noreferrer">公開しているRustのコード ↗</a>
       </div>
-    </div>
+    </section>
 
     <section id="notes" class="note-index" aria-labelledby="notes-title">
       <div class="section-band-head">
         <h2 id="notes-title" class="big-title">技術ノート</h2>
-        <span class="band-meta">04</span>
       </div>
       {NOTES.map((note) => (
         <article class="note-row">
@@ -101,7 +94,7 @@ const jsonLd = {
             <p class="note-no" aria-hidden="true">{note.no}</p>
             <h3><a href={`/notes/${note.slug}/`}>{note.title}</a></h3>
             <p>{note.summary}</p>
-            <a href={`/notes/${note.slug}/`} class="skill-link" aria-label={`${note.title}を読む`}>詳細を見る →</a>
+            <a href={`/notes/${note.slug}/`} class="skill-link" aria-label={`${note.title}を読む`}>ノートを読む →</a>
           </div>
           <div class="note-panel">
             <Exhibit slug={note.slug} />
@@ -114,16 +107,15 @@ const jsonLd = {
     <section class="tool-index" aria-labelledby="tools-title">
       <div class="section-band-head">
         <div>
-          <h2 id="tools-title" class="big-title">エンジン</h2>
+          <h2 id="tools-title" class="big-title">ツール</h2>
           <p class="tool-index-lead">
-            <code>#![forbid(unsafe_code)]</code> の Rust クレートを WebAssembly 化した {TOOLS.length} モジュール。各画面で WASM / TypeScript の実測比較と相対誤差 <code>Δ</code> を検証可能。
+            Rustで書いた{TOOLS.length}個の計算をWebAssemblyにして、ブラウザの中で動かします。入力を変えて試せるほか、TypeScriptで書いた同じ計算と速度や結果を比べられます。
           </p>
         </div>
         <a href="/tools/" class="skill-link">一覧 →</a>
       </div>
       <div class="engine-bento">
         {TOOLS.map((tool, idx) => {
-          const timing = featuredTiming[tool.slug];
           const isWide = idx < 2 || idx >= 5;
           return (
             <a
@@ -133,7 +125,6 @@ const jsonLd = {
               <div class="engine-card-top">
                 <span class="engine-idx">{String(idx + 1).padStart(2, "0")}</span>
                 <span class="engine-meta-right">
-                  {timing && <span class="engine-time">{timing}</span>}
                   <span class="engine-lang">WASM</span>
                 </span>
               </div>
@@ -141,7 +132,7 @@ const jsonLd = {
               <code class="tool-card-algo">{tool.algorithm}</code>
               <p>{tool.about}</p>
               <span class="engine-card-foot">
-                <span>実行</span>
+                <span>動かす</span>
                 <span class="tool-card-arrow" aria-hidden="true">→</span>
               </span>
             </a>

@@ -18,10 +18,6 @@ const MOBILE_BREAKPOINT = 900;
 const FRICTION = 0.92;
 const STOP_VEL = 0.00025;
 
-function fiducialPath(x: number, y: number): string {
-  return `M${(x - 4).toFixed(1)} ${y.toFixed(1)}H${(x + 4).toFixed(1)}M${x.toFixed(1)} ${(y - 4).toFixed(1)}V${(y + 4).toFixed(1)}`;
-}
-
 function computeManifold(seed: number, usingWasm: boolean): ManifoldData {
   const started = performance.now();
   const paths = usingWasm
@@ -38,35 +34,31 @@ function mountStage3D(stage: HTMLElement, usingWasm: boolean): void {
   const hudSeed = stage.querySelector<HTMLElement>("[data-hud-seed]");
   const hudMs = stage.querySelector<HTMLElement>("[data-hud-ms]");
   const hudPeak = stage.querySelector<HTMLElement>("[data-hud-peak]");
-  const hudAngle = stage.querySelector<HTMLElement>("[data-hud-angle]");
   const resetBtn = stage.querySelector<HTMLButtonElement>("[data-stage-reset]");
   const againBtn = stage.querySelector<HTMLButtonElement>("[data-stage-again]");
   if (!svg || !plot) return;
 
-  const cagePaths = Array.from(svg.querySelectorAll<SVGPathElement>("[data-layer='cage'] path.s3d-cage"));
-  const yAxisTexts = Array.from(svg.querySelectorAll<SVGTextElement>("[data-layer='cage'] text.s3d-y-text"));
-  const fiducialPaths = Array.from(svg.querySelectorAll<SVGPathElement>("[data-layer='cage'] path.s3d-fiducial"));
-  const floorPaths = Array.from(svg.querySelectorAll<SVGPathElement>("[data-layer='floor'] path.s3d-floor"));
-  const peakFloorPath = svg.querySelector<SVGPathElement>("[data-layer='floor'] path.s3d-peak-floor");
-  const axisTexts = Array.from(svg.querySelectorAll<SVGTextElement>("[data-layer='floor'] text.s3d-axis-text"));
-  const zeroFill = svg.querySelector<SVGPathElement>("[data-layer='zero'] path.s3d-zero-fill");
-  const zeroEdge = svg.querySelector<SVGPathElement>("[data-layer='zero'] path.s3d-zero-edge");
-  const zeroText = svg.querySelector<SVGTextElement>("[data-layer='zero'] text.s3d-zero-text");
-  const sliceGroups = Array.from(svg.querySelectorAll<SVGGElement>("[data-layer='slices'] > g"));
-  const sliceCurtains = sliceGroups.map((g) => g.querySelector<SVGPathElement>("path.s3d-curtain"));
-  const sliceRidges = sliceGroups.map((g) => g.querySelector<SVGPathElement>("path.s3d-ridge"));
-  const ribPaths = Array.from(svg.querySelectorAll<SVGPathElement>("[data-layer='ribs'] path.s3d-rib"));
-  const peakCurtain = svg.querySelector<SVGPathElement>("[data-layer='peak'] path.s3d-peak-curtain");
-  const dropPath = svg.querySelector<SVGPathElement>("[data-layer='peak'] path.s3d-drop");
-  const dropDot = svg.querySelector<SVGCircleElement>("[data-layer='peak'] circle.s3d-drop-dot");
-  const peakHalo = svg.querySelector<SVGPathElement>("[data-layer='peak'] path.s3d-peak-halo");
-  const peakLine = svg.querySelector<SVGPathElement>("[data-layer='peak'] path.s3d-peak");
-  const peakRing = svg.querySelector<SVGCircleElement>("[data-layer='peak'] circle.s3d-peak-ring");
-  const peakDot = svg.querySelector<SVGCircleElement>("[data-layer='peak'] circle.s3d-peak-dot");
-  const peakLeader = svg.querySelector<SVGPathElement>("[data-layer='peak'] path.s3d-leader");
-  const peakBg = svg.querySelector<SVGRectElement>("[data-layer='peak'] rect.s3d-callout-bg");
-  const peakValText = svg.querySelector<SVGTextElement>("[data-layer='peak'] text.s3d-peak-value");
-  const peakSubText = svg.querySelector<SVGTextElement>("[data-layer='peak'] text.s3d-peak-sub");
+  const all = <T extends SVGElement>(selector: string) => Array.from(svg.querySelectorAll<T>(selector));
+  const cagePaths = all<SVGPathElement>("path.s3d-cage");
+  const breakEven = svg.querySelector<SVGPathElement>("path.s3d-break-even");
+  const yAxisTexts = all<SVGTextElement>("text.s3d-y-text");
+  const axisTexts = all<SVGTextElement>("text.s3d-axis-text");
+  const curtains = all<SVGPathElement>("path.s3d-curtain");
+  const ridges = all<SVGPathElement>("path.s3d-ridge");
+  const hots = all<SVGPathElement>("path.s3d-hot");
+  const ribPaths = all<SVGPathElement>("path.s3d-rib");
+  const endWall = svg.querySelector<SVGPathElement>("path.s3d-end-wall");
+  const endEdge = svg.querySelector<SVGPathElement>("path.s3d-end-edge");
+  const peakLines = all<SVGPathElement>("path.s3d-peak, path.s3d-peak-halo");
+  const peakDots = all<SVGCircleElement>("circle.s3d-peak-ring, circle.s3d-peak-dot");
+  const peakLeader = svg.querySelector<SVGPathElement>("path.s3d-leader");
+  const peakValue = svg.querySelector<SVGTextElement>("text.s3d-peak-value");
+  const peakSub = svg.querySelector<SVGTextElement>("text.s3d-peak-sub");
+
+  const place = (el: SVGTextElement | null | undefined, x: number, y: number) => {
+    el?.setAttribute("x", x.toFixed(1));
+    el?.setAttribute("y", y.toFixed(1));
+  };
 
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const canHover = window.matchMedia("(hover: hover)").matches;
@@ -99,7 +91,7 @@ function mountStage3D(stage: HTMLElement, usingWasm: boolean): void {
   const hasMomentum = () => !dragging && Math.hypot(velYaw, velPitch) > STOP_VEL;
 
   const updateHud = () => {
-    if (hudEngine) hudEngine.textContent = usingWasm ? "WASM" : "TS";
+    if (hudEngine) hudEngine.textContent = usingWasm ? "Rust / WASM" : "TypeScript";
     if (hudSeed) hudSeed.textContent = String(data.seed);
     if (hudMs) hudMs.textContent = data.ms < 0.1 ? "<0.1 ms" : `${data.ms.toFixed(1)} ms`;
     if (hudPeak) hudPeak.textContent = `${data.peakRoiPct}%`;
@@ -108,11 +100,10 @@ function mountStage3D(stage: HTMLElement, usingWasm: boolean): void {
   const render = (now: number) => {
     const mobile = isMobile();
     svg.setAttribute("viewBox", mobile ? "0 0 640 420" : "0 0 1200 720");
-    svg.setAttribute("preserveAspectRatio", mobile ? "xMidYMid meet" : "xMidYMid slice");
     const camCfg = baseCam();
 
-    const orbitYaw = reduced || userDragged ? 0 : Math.sin(now * 0.00042) * 0.12;
-    const orbitPitch = reduced || userDragged ? 0 : Math.cos(now * 0.00031) * 0.045;
+    const orbitYaw = reduced || userDragged ? 0 : Math.sin(now * 0.00042) * 0.1;
+    const orbitPitch = reduced || userDragged ? 0 : Math.cos(now * 0.00031) * 0.035;
 
     parallaxX += (targetParallaxX - parallaxX) * 0.08;
     parallaxY += (targetParallaxY - parallaxY) * 0.08;
@@ -123,103 +114,36 @@ function mountStage3D(stage: HTMLElement, usingWasm: boolean): void {
       Math.min(1.15, pitch + orbitPitch + (userDragged ? 0 : parallaxY * 0.08)),
     );
 
-    const frame = renderManifoldFrame(
-      data,
-      {
-        yaw: effYaw,
-        pitch: effPitch,
-        dist: camCfg.dist,
-        focal: camCfg.focal,
-        cx: camCfg.cx,
-        cy: camCfg.cy,
-      },
-      sweep,
-      mobile ? 480 : 960,
-    );
+    const frame = renderManifoldFrame(data, { ...camCfg, yaw: effYaw, pitch: effPitch }, sweep);
 
     frame.cageLines.forEach((d, i) => cagePaths[i]?.setAttribute("d", d));
-    frame.yAxisTicks.forEach((lbl, i) => {
-      const el = yAxisTexts[i];
-      if (!el) return;
-      el.setAttribute("x", lbl.x.toFixed(1));
-      el.setAttribute("y", lbl.y.toFixed(1));
-      el.textContent = lbl.text;
-    });
-    frame.cornerTicks.forEach((pt, i) => {
-      fiducialPaths[i]?.setAttribute("d", fiducialPath(pt.x, pt.y));
-    });
-
-    frame.floorLines.forEach((d, i) => floorPaths[i]?.setAttribute("d", d));
-    peakFloorPath?.setAttribute("d", frame.peakFloorD);
-    frame.axisLabels.forEach((lbl, i) => {
-      const el = axisTexts[i];
-      if (!el) return;
-      el.setAttribute("x", lbl.x.toFixed(1));
-      el.setAttribute("y", lbl.y.toFixed(1));
-      el.textContent = lbl.text;
-    });
-
-    zeroFill?.setAttribute("d", frame.zeroPlaneD);
-    zeroEdge?.setAttribute("d", frame.zeroEdgeD);
-    if (zeroText) {
-      zeroText.setAttribute("x", frame.zeroLabel.x.toFixed(1));
-      zeroText.setAttribute("y", frame.zeroLabel.y.toFixed(1));
-    }
+    breakEven?.setAttribute("d", frame.breakEvenD);
+    frame.yAxisTicks.forEach((t, i) => place(yAxisTexts[i], t.x, t.y));
+    frame.axisLabels.forEach((t, i) => place(axisTexts[i], t.x, t.y));
 
     frame.slices.forEach((sl, i) => {
-      sliceCurtains[i]?.setAttribute("d", sl.curtainD);
-      const ridge = sliceRidges[i];
-      if (ridge) {
-        ridge.setAttribute("d", sl.ridgeD);
-        ridge.setAttribute("stroke-opacity", sl.opacity.toFixed(3));
-        ridge.setAttribute("stroke-width", sl.strokeWidth.toFixed(2));
-      }
+      curtains[i]?.setAttribute("d", sl.curtainD);
+      hots[i]?.setAttribute("d", sl.hotD);
+      ridges[i]?.setAttribute("d", sl.ridgeD);
+      ridges[i]?.setAttribute("stroke-opacity", sl.opacity.toFixed(3));
+      ridges[i]?.setAttribute("stroke-width", sl.strokeWidth.toFixed(2));
     });
-
     frame.ribs.forEach((rib, i) => {
-      const el = ribPaths[i];
-      if (!el) return;
-      el.setAttribute("d", rib.d);
-      el.setAttribute("stroke-opacity", rib.opacity.toFixed(3));
+      ribPaths[i]?.setAttribute("d", rib.d);
+      ribPaths[i]?.setAttribute("stroke-opacity", rib.opacity.toFixed(3));
     });
+    endWall?.setAttribute("d", frame.endWallD);
+    endEdge?.setAttribute("d", frame.endEdgeD);
 
-    peakCurtain?.setAttribute("d", frame.peakCurtainD);
-    dropPath?.setAttribute("d", frame.peakDropD);
-    dropDot?.setAttribute("cx", frame.peakPlanePoint.x.toFixed(1));
-    dropDot?.setAttribute("cy", frame.peakPlanePoint.y.toFixed(1));
-    peakHalo?.setAttribute("d", frame.peakPath);
-    peakLine?.setAttribute("d", frame.peakPath);
-    peakRing?.setAttribute("cx", frame.peakPoint.x.toFixed(1));
-    peakRing?.setAttribute("cy", frame.peakPoint.y.toFixed(1));
-    peakDot?.setAttribute("cx", frame.peakPoint.x.toFixed(1));
-    peakDot?.setAttribute("cy", frame.peakPoint.y.toFixed(1));
+    peakLines.forEach((el) => el.setAttribute("d", frame.peakPath));
+    peakDots.forEach((el) => {
+      el.setAttribute("cx", frame.peakPoint.x.toFixed(1));
+      el.setAttribute("cy", frame.peakPoint.y.toFixed(1));
+    });
     peakLeader?.setAttribute("d", frame.peakLeaderD);
-
-    if (peakBg) {
-      const bx =
-        frame.peakLabelAnchor.align === "end"
-          ? frame.peakLabelAnchor.x - 146
-          : frame.peakLabelAnchor.x - 8;
-      peakBg.setAttribute("x", bx.toFixed(1));
-      peakBg.setAttribute("y", (frame.peakLabelAnchor.y - 31).toFixed(1));
-    }
-    if (peakValText) {
-      peakValText.setAttribute("x", frame.peakLabelAnchor.x.toFixed(1));
-      peakValText.setAttribute("y", (frame.peakLabelAnchor.y - 4).toFixed(1));
-      peakValText.setAttribute("text-anchor", frame.peakLabelAnchor.align);
-      peakValText.textContent = `${frame.peakRoiPct}%`;
-    }
-    if (peakSubText) {
-      peakSubText.setAttribute("x", frame.peakLabelAnchor.x.toFixed(1));
-      peakSubText.setAttribute("y", (frame.peakLabelAnchor.y + 13).toFixed(1));
-      peakSubText.setAttribute("text-anchor", frame.peakLabelAnchor.align);
-    }
-
-    if (hudAngle) {
-      const degY = Math.round((effYaw * 180) / Math.PI);
-      const degP = Math.round((effPitch * 180) / Math.PI);
-      hudAngle.textContent = `3D ${degY}° / ${degP}°`;
-    }
+    place(peakValue, frame.peakLabelAnchor.x, frame.peakLabelAnchor.y);
+    place(peakSub, frame.peakLabelAnchor.x, frame.peakLabelAnchor.y + 18);
+    if (peakValue) peakValue.textContent = `${frame.peakRoiPct}%`;
   };
 
   const loop = (now: number) => {

@@ -11,14 +11,14 @@ export const roiCiTool: ToolDef = {
   usesWasm: true,
   category: "統計検証・リーク解析",
   group: "verification",
-  algorithm: "SplitMix64 / Tail Skew",
-  title: "回収率ブートストラップ 95% CI ＆尾部分布診断",
-  shortTitle: "Poisson Bootstrap CI",
+  algorithm: "Poissonブートストラップ",
+  title: "回収率の信頼区間（ブートストラップ）",
+  shortTitle: "回収率の信頼区間",
   about:
-    "固定シードSplitMix64によるPoisson(1)ブートストラップを最大20,000回実行し、正規近似区間との乖離・歪度γ₁・超過尖度γ₂・払戻しHHI集中度・上位的中依存を同時診断します。",
-  seoTitle: "回収率ブートストラップ 95%信頼区間・歪度尖度・尾部分布診断｜PARIEL",
+    "的中した払戻しを最大20,000回引き直し、回収率の95%信頼区間を求めます。正規近似との差、分布の歪み、少数の大きな払戻しへの依存度もあわせて表示します。",
+  seoTitle: "回収率の95%信頼区間（ブートストラップ）｜PARIEL",
   seoDescription:
-    "購入点数と的中払戻し一覧からRust/WASMで最大20,000回のPoissonブートストラップを実行。95%信頼区間・正規近似との差・歪度/超過尖度・HHI集中度を可視化します。",
+    "買った点数と的中した払戻しから、Rust/WASMで最大20,000回のPoissonブートストラップを行い、回収率の95%信頼区間、正規近似との差、大きな払戻しへの依存度を表示します。",
   keywords: ["回収率", "ブートストラップ", "信頼区間", "歪度", "超過尖度", "Poisson bootstrap"],
   inputs: [
     {
@@ -40,7 +40,7 @@ export const roiCiTool: ToolDef = {
     },
     {
       name: "draws",
-      label: "リサンプリング回数",
+      label: "引き直す回数",
       type: "choice",
       default: "10000",
       options: [
@@ -52,32 +52,32 @@ export const roiCiTool: ToolDef = {
   ],
   guide: {
     overview: [
-      "回収率は数本の高配当に強く引っ張られる右に歪んだ分布を持つため、正規近似の標準誤差では信頼区間を正しく測れません。",
-      "このツールは各的中結果に Poisson(1) の重みを掛けるブートストラップを最大 20,000 回（固定シード SplitMix64 / Rust WASM）実行し、95% 信頼区間と分布の歪みを可視化します。",
+      "回収率は少数の高い払戻しに左右され、分布が右に歪みます。そのため、正規分布を仮定した信頼区間は実際とずれます。",
+      "このツールは、的中した払戻しのそれぞれに Poisson(1) の重みを掛けて回収率を計算し直します。これを最大20,000回くり返し、95%信頼区間と分布の歪みを表示します。",
     ],
     formula:
       "ROI* = [Σ wᵢ · paidᵢ] ÷ (100 · n),   wᵢ ~ Poisson(1)\n95% 信頼区間 = [Q₀.₀₂₅(ROI*),  Q₀.₉₇₅(ROI*)]",
     formulaNote:
-      "大点数 n に対して的中本数 m が小さい場合、通常の復元抽出は Poisson(1) 重み付けで極めて高速かつ高精度に近似できます。",
+      "点数 n に比べて的中数 m が少ないとき、通常の復元抽出は Poisson(1) の重みでよく近似できます。はずれを引き直す必要がないので、計算も速くなります。",
     pitfalls: [
       "的中数が 20 本より少ないときは、観測されなかった高配当の影響が分布に反映されず、信頼区間が実際より狭く出ます。",
-      "大きい方から 1〜2 本を除くだけで回収率が 100% を大きく割る場合、その実績は再現性の低い運に支えられている可能性が高いです。",
+      "大きいほうから1〜2本を除くだけで回収率が100%を大きく下回るなら、その成績は少数の大きな当たりに支えられています。",
     ],
     specs: [
       {
-        label: "Poisson(1) ブートストラップ近似",
+        label: "Poisson(1) の重みによる近似",
         detail:
-          "n ≫ m（大点数・低的中率）において通常の復元抽出を各的中の重み w_i ~ Poisson(1)（Knuth法）へ置換し、O(draws × m) で高速サンプリングします。",
+          "復元抽出の代わりに、的中ごとの重み wᵢ ~ Poisson(1) を Knuth の方法で作ります。計算量は O(引き直す回数 × 的中数) です。",
       },
       {
-        label: "非正規性の定量診断",
+        label: "分布の歪み",
         detail:
-          "再抽出分布の3次・4次中心積率から歪度 γ₁ と超過尖度 γ₂ を計算し、正規近似区間（μ ± 1.96σ）とパーセンタイル区間の非対称誤差を比較します。",
+          "引き直した回収率の分布から歪度 γ₁ と超過尖度 γ₂ を計算し、正規近似の区間（μ ± 1.96σ）とのずれを上下別に表示します。",
       },
       {
-        label: "再現可能な PRNG と集中度",
+        label: "乱数と集中度",
         detail:
-          "Rust / TS 共通の固定シード SplitMix64（seed=1）を使用。払戻し構成比の二乗和 HHI = Σs_i² で少数大当たりへの集中度を定量化します。",
+          "乱数は固定シードの SplitMix64 なので、同じ入力なら同じ結果になります。払戻しの構成比の二乗和（HHI）で、少数の当たりへの集中度を表します。",
       },
     ],
   },
@@ -141,22 +141,22 @@ export const roiCiTool: ToolDef = {
 
     const asymLowPp = (low95 - normLow95) * 100;
     const asymHighPp = (high95 - normHigh95) * 100;
-    const pp = (v: number) => `${v >= 0 ? "+" : ""}${formatNumber(v, 1)} pp`;
+    const pp = (v: number) => `${v >= 0 ? "+" : ""}${formatNumber(v, 1)} pt`;
 
     return answer(
-      `回収率は ${formatNumber(100 * roi, 0)}%。95% の範囲は ${formatNumber(100 * low95, 0)}〜${formatNumber(100 * high95, 0)}%（歪度 γ₁ = ${formatNumber(skewness, 2)}）です。`,
+      `回収率は ${formatNumber(100 * roi, 0)}%、95%信頼区間は ${formatNumber(100 * low95, 0)}〜${formatNumber(100 * high95, 0)}% です。`,
       [
         fact("回収率", roi, "r", "", roi >= 1 ? "ok" : "bad"),
         fact(
           "95%信頼区間",
           `${formatNumber(100 * low95, 0)}〜${formatNumber(100 * high95, 0)}%`,
           "s",
-          "Poisson(1) パーセンタイル法",
+          "パーセンタイル法",
         ),
-        fact("引き直しで100%超え", over, "p"),
-        fact("歪度 γ₁", skewness, "f3", "正値で右裾が長い非対称分布"),
-        fact("超過尖度 γ₂", excessKurtosis, "f3", "正規分布は 0（正値で厚い裾）"),
-        fact("払戻し HHI", hhi, "f3", `実効的中本数 1/HHI = ${hhi > 0 ? formatNumber(1 / hhi, 1) : "—"}`),
+        fact("100%を超えた割合", over, "p", "引き直した回収率のうち"),
+        fact("歪度 γ₁", skewness, "f3", "正なら右側の裾が長い"),
+        fact("超過尖度 γ₂", excessKurtosis, "f3", "正規分布は0、正なら裾が厚い"),
+        fact("払戻しの集中度 HHI", hhi, "f3", `実質の的中数 1/HHI = ${hhi > 0 ? formatNumber(1 / hhi, 1) : "—"}`),
       ],
       [
         table(
@@ -170,36 +170,36 @@ export const roiCiTool: ToolDef = {
         ),
         table(
           [
-            ["区間推定手法", "s"],
+            ["方法", "s"],
             ["下限 (2.5%)", "r"],
             ["上限 (97.5%)", "r"],
             ["区間幅", "s"],
-            ["対正規近似差（下/上）", "s"],
+            ["正規近似との差（下限 / 上限）", "s"],
           ],
           [
             [
-              "Poisson(1) Bootstrap",
+              "ブートストラップ",
               low95,
               high95,
-              `${formatNumber((high95 - low95) * 100, 1)} pp`,
+              `${formatNumber((high95 - low95) * 100, 1)} pt`,
               `${pp(asymLowPp)} / ${pp(asymHighPp)}`,
             ],
             [
               "正規近似 (μ ± 1.96σ)",
               normLow95,
               normHigh95,
-              `${formatNumber((normHigh95 - normLow95) * 100, 1)} pp`,
-              `σ = ${formatNumber(bootSd * 100, 1)} pp`,
+              `${formatNumber((normHigh95 - normLow95) * 100, 1)} pt`,
+              `σ = ${formatNumber(bootSd * 100, 1)} pt`,
             ],
           ],
-          "正規近似 CI と Poisson Bootstrap CI の非対称性比較",
+          "正規近似との比較",
         ),
       ],
-      [barChart("ブートストラップ回収率の分布（16区分）", histRows, "p")],
+      [barChart("引き直した回収率の分布", histRows, "p")],
       [
-        `リサンプリング回数 ${formatNumber(draws, 0)} 回（SplitMix64 固定シード = 1）。`,
-        "当たりが20本より少ないときは、範囲がまだ狭く出すぎます。",
-        "1〜2本を除くだけで100%を割るなら、その回収率は当たりの運に支えられています。",
+        `引き直した回数は ${formatNumber(draws, 0)}回です。`,
+        "的中が20本より少ないときは、信頼区間が実際より狭くなります。",
+        "「除いた場合」の表は、大きな当たりがなかったときの回収率です。",
       ],
     );
   },

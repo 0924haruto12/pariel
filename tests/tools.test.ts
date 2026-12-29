@@ -117,7 +117,7 @@ describe("tools", () => {
       risk: "1.0",
       harville: "standard",
     });
-    expect(noEdgePcvar.summary).toContain("見送りが最善");
+    expect(noEdgePcvar.summary).toContain("買わないのが最適");
 
     const roiCi = getToolBySlug("roi-ci")!;
     expect(() =>

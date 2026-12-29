@@ -65,5 +65,9 @@ export default defineConfig({
   },
   vite: {
     plugins: [trimJpDisplayFont()],
+    build: {
+      // CSP の font-src 'self' は data: を許可しないので、小さなフォントも CSS に埋め込まない
+      assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined),
+    },
   },
 });

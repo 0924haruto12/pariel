@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="./public/og.png" alt="PARIEL — 数理最適化・統計検証の Rust / WebAssembly 実装" width="100%" />
+  <img src="./public/og.png" alt="PARIEL：競馬の予測・検証システムを開発して身につけた技術" width="100%" />
 </p>
 
 <h1 align="center">PARIEL</h1>
 
 <p align="center">
-  Technical notes and client-side Rust / WebAssembly engines for conditional logit MLE, portfolio optimization, temporal leakage analysis, cross-language parity testing, and statistical verification.
+  Technical notes and in-browser Rust / WebAssembly tools: conditional logit, bet sizing with simultaneous outcomes, temporal leakage, Python-to-Rust numerical checks, and multiple / sequential testing.
 </p>
 
 <p align="center">
@@ -20,12 +20,12 @@
 
 ---
 
-PARIEL は、予測・検証システムの設計と実装から抽出した **4本の技術ノート** と、**ブラウザ完結の最適化・最尤推定・統計検証・リーク解析エンジン（Rust / WebAssembly + TypeScript）** をまとめたエンジニアリング・ポートフォリオです。
+競馬の予測・検証システムを開発して身につけた技術を、**4本の技術ノート**と、ブラウザで動く**7個のツール**で紹介するサイトのソースコードです。予測システム本体は非公開です。
 
-- **外部データ・サーバー・自動投票ゼロ** — すべての数値計算がブラウザ内で完結し、入力値は外部へ送信されません。
-- **検証可能性そのものを設計に組み込む** — 記事および各ツールページのコード片はビルド時に実ソースから自動抽出し、計算結果は **288 個の Python 参照値**（相対誤差 `1e-9` 以内）と **Rust / WASM ⇔ TypeScript パリティ**（全8関数）で常時照合しています。
-- **ライブ WASM vs JS ベンチマーク** — 各ツール画面から同一入力で `Rust / WASM` と `TypeScript` ミラーの実測速度比および最大相対誤差 `Δ` を計測し、JSON / CSV 出力できます。
-- **再現性重視の乱数設計** — 固定シード `SplitMix64`（＋Box-Muller 正規乱数）による決定的シミュレーションで、URL 共有時も完全に同じ結果を再現できます。
+- **ブラウザ内で計算:** 計算のためにサーバーと通信することはなく、外部のデータも取得しません。入力した値はページのURLにも入ります。馬券の購入や自動投票の機能はありません。
+- **結果の照合:** 予測システムのPython版で計算した288個の値と、Rust版の結果を相対誤差 `1e-9` 以内で比べます。Rust版（WASM）とTypeScript版の結果は、差が `1e-9` 以内であることを確かめます。
+- **コードの抜粋:** サイトに載せるRustとTypeScriptのコードは、ビルドのたびにこのリポジトリのソースから抜き出します。該当する範囲が見つからなければ、ビルドが止まります。
+- **再現性:** 乱数は固定シードの `SplitMix64` です。同じ入力なら同じ結果になります。
 
 ## Architecture
 
@@ -36,18 +36,18 @@ PARIEL は、予測・検証システムの設計と実装から抽出した **4
          │
          └── wasm-bindgen ──► src/wasm/pariel_core_bg.wasm (203 KB)
                                         │
-                                        ▼  exact numerical parity (1e-9)
+                                        ▼  same results within 1e-9
                               src/lib/quantFallback.ts (TypeScript SSG mirror)
                                         │
                                         ▼
                               Astro static site (16 pages, client-side only)
                                         ▲
-                              52 Vitest tests (8 suites, 288/288 Python parity)
+                              62 Vitest tests (8 suites, 288/288 Python values)
 ```
 
 - **Build-time excerpt checks:** `src/lib/excerpt.ts` extracts snippets directly from `crates/pariel-core/` and `src/lib/` during build and fails if an anchor drifts.
-- **Zero-flicker hydration:** WASM pages pre-render with the exact TypeScript mirror during SSG, then transparently switch to `Rust / WASM` once initialized.
-- **Build-time font trimming:** A Vite plugin in `astro.config.mjs` filters `@fontsource/ibm-plex-sans-jp` `unicode-range` blocks against `src/`, cutting CSS size to ~`84 KB` (`23.3 KB` gzipped).
+- **Zero-flicker hydration:** WASM pages pre-render with the TypeScript mirror during SSG, then transparently switch to `Rust / WASM` once initialized.
+- **Build-time font trimming:** A Vite plugin in `astro.config.mjs` filters `@fontsource/ibm-plex-sans-jp` `unicode-range` blocks against `src/`, cutting CSS size to ~`73 KB` (`18 KB` gzipped).
 
 ## What's Inside
 
@@ -55,29 +55,29 @@ PARIEL は、予測・検証システムの設計と実装から抽出した **4
 
 | # | Note | Path | Focus |
 |---|---|---|---|
-| 01 | 時系列リークの分離 | `/notes/no-future-leak/` | 開催日単位の累積除外・経験ベイズ平滑化・合成レース対照デモ |
-| 02 | Python / Rust 数値パリティ | `/notes/python-to-rust/` | クロス言語パリティ検証・288個のライブ照合（誤差注入デモ付き） |
-| 03 | 多重検定と逐次停止 | `/notes/luck-or-skill/` | Poisson ブートストラップ・多重比較補正 E[max]・Wald SPRT |
-| 04 | 暗示確率と凸最適化 | `/notes/odds-to-allocation/` | 控除率除去 4手法・Harville 全順列同時相関・SPG CVaR 最適化 |
+| 01 | 時系列リークの防止 | `/notes/no-future-leak/` | 前日までの集計・平滑化・リークの影響を測るデモ |
+| 02 | Python と Rust の数値照合 | `/notes/python-to-rust/` | 288個の値の照合（ずれを加えて試せるデモ付き） |
+| 03 | 多重検定と逐次検定 | `/notes/luck-or-skill/` | ブートストラップ・最高値の期待値・SPRT |
+| 04 | 控除率の除去と資金配分 | `/notes/odds-to-allocation/` | 控除率を除く4つの方法・同時的中の列挙・最適化 |
 
-### Rust / WebAssembly Engines (`crates/pariel-core`)
+### Tools (`crates/pariel-core`)
 
-#### Optimization & MLE
+#### 最適化・最尤推定
 
-| Engine | Path | Algorithm | Source |
+| Tool | Path | Algorithm | Source |
 |---|---|---|---|
-| Conditional Logit MLE | `/tools/conditional-logit/` | Analytic gradient & 3×3 Hessian, LM-damped Newton, Armijo + ULP fallback | [`optim.rs`](./crates/pariel-core/src/optim.rs) |
-| 同時相関 SPG & CVaR | `/tools/portfolio-cvar/` | Harville $O(N^3)$ joint hit enumeration + SPG CRRA + 95% CVaR & KKT trace | [`portfolio.rs`](./crates/pariel-core/src/portfolio.rs) |
-| De-vigging 4手法比較 | `/tools/devig/` | Proportional / Power / Shin (1993) / Odds Ratio bisection + KL / TV metrics | [`devig.rs`](./crates/pariel-core/src/devig.rs) |
+| 条件付きロジットの最尤推定 | `/tools/conditional-logit/` | Analytic gradient & 3×3 Hessian, LM-damped Newton, Armijo + ULP fallback | [`optim.rs`](./crates/pariel-core/src/optim.rs) |
+| 同時的中を考えた資金配分 | `/tools/portfolio-cvar/` | Harville $O(N^3)$ joint hit enumeration + SPG on CRRA utility with an estimation-error penalty, 95% CVaR | [`portfolio.rs`](./crates/pariel-core/src/portfolio.rs) |
+| オッズから控除率を除く4つの方法 | `/tools/devig/` | Proportional / Power / Shin (1993) / Odds Ratio bisection + KL / TV metrics | [`devig.rs`](./crates/pariel-core/src/devig.rs) |
 
-#### Statistical Verification & ML Rigor
+#### 統計検証・リーク解析
 
-| Engine | Path | Algorithm | Source |
+| Tool | Path | Algorithm | Source |
 |---|---|---|---|
-| 時系列リーク解析 | `/tools/leakage/` | Day-exclusive Empirical Bayes prior, partial Fisher-Yates, `SplitMix64` | [`leakage.rs`](./crates/pariel-core/src/leakage.rs) |
-| Poisson Bootstrap CI | `/tools/roi-ci/` | `SplitMix64` Poisson(1) bootstrap, skewness/kurtosis, normal CI gap & HHI | [`bootstrap.rs`](./crates/pariel-core/src/bootstrap.rs) |
-| 多重探索 E[max] 積分 | `/tools/best-of-n/` | Correlated factor-model `erfc` quadrature, FWER vs Bonferroni bound | [`stats.rs`](./crates/pariel-core/src/stats.rs) |
-| Wald SPRT 逐次検定 | `/tools/sprt/` | Wald Sequential Probability Ratio Test boundaries, KL drift, ASN vs $N_{\text{fixed}}$ | [`stats.rs`](./crates/pariel-core/src/stats.rs) |
+| 時系列リークの影響を測る | `/tools/leakage/` | Day-exclusive Empirical Bayes prior, partial Fisher-Yates, `SplitMix64` | [`leakage.rs`](./crates/pariel-core/src/leakage.rs) |
+| 回収率の信頼区間 | `/tools/roi-ci/` | `SplitMix64` Poisson(1) bootstrap, skewness/kurtosis, normal CI gap & HHI | [`bootstrap.rs`](./crates/pariel-core/src/bootstrap.rs) |
+| 多数の条件を試したときの見かけの最高値 | `/tools/best-of-n/` | Correlated factor-model `erfc` quadrature, FWER vs Bonferroni bound | [`stats.rs`](./crates/pariel-core/src/stats.rs) |
+| 逐次確率比検定（SPRT） | `/tools/sprt/` | Wald Sequential Probability Ratio Test boundaries, KL drift, ASN vs $N_{\text{fixed}}$ | [`stats.rs`](./crates/pariel-core/src/stats.rs) |
 
 Hero simulation: [`paths.rs`](./crates/pariel-core/src/paths.rs) generates 400 × 400 Monte Carlo return paths in WebAssembly (with a deterministic TypeScript fallback in `src/lib/quantFallback.ts`).
 
@@ -100,7 +100,7 @@ cargo test --manifest-path crates/pariel-core/Cargo.toml
 cargo clippy --manifest-path crates/pariel-core/Cargo.toml --all-targets -- -D warnings
 npm run build:wasm
 
-# Web typecheck, tests (incl. WASM <-> TS & 288/288 golden parity), and build
+# Web typecheck, tests (incl. WASM vs. TypeScript and the 288 Python values), and build
 npm ci
 npm run typecheck
 npm test
@@ -119,12 +119,12 @@ Static output is emitted to `dist/` with security headers in [`public/_headers`]
 ├── public/                    # _headers (CSP / WASM / caching), favicon, OG card
 ├── scripts/                   # WASM build script & golden-value exporter
 ├── src/
-│   ├── client/                # 3D perspective SVG hero stage, 3D optimization surface, SVG charts, hydration, live benchmark
-│   ├── components/            # Exhibits (built from live engines), snippets, workspace
+│   ├── client/                # 3D perspective SVG hero stage, 3D optimization surface, SVG charts, hydration, WASM/TypeScript comparison
+│   ├── components/            # Exhibits (computed at build time), snippets, workspace
 │   ├── data/                  # Synthetic golden reference values (288 entries)
 │   ├── lib/                   # Parsers, parity checker, TS fallback, 7 WASM tools
 │   ├── pages/                 # Home, 4 notes, 7 tools, /system/, /about/, 404, SEO
 │   ├── snippets/              # Annotated Python excerpts referenced in notes
 │   └── wasm/                  # Pre-built wasm-bindgen output (203 KB .wasm)
-└── tests/                     # 8 Vitest suites (52 tests: parse, format, leakage, exhibits, parity, svg3d)
+└── tests/                     # 8 Vitest suites (62 tests: parse, format, leakage, exhibits, parity, svg3d)
 ```

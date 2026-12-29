@@ -6,7 +6,7 @@ import { REPO_URL } from "../lib/profile";
 
 <BaseLayout
   title="PARIELについて・プライバシーと免責事項｜PARIEL"
-  description="PARIEL（パリエル）の設計思想、Rust/WebAssembly 計算基盤、ソースコード公開状況、プライバシーポリシー、免責事項について。"
+  description="PARIEL（パリエル）の作り方、ソースコード、プライバシー、免責事項について。"
   canonicalPath="/about/"
 >
   <div class="container">
@@ -19,25 +19,25 @@ import { REPO_URL } from "../lib/profile";
     <article class="prose-card">
       <h1>PARIELについて</h1>
       <p>
-        PARIEL（パリエル）は、競馬の予測・検証システムの開発で培った数理・検証技術を、<a href="/#notes">技術ノート</a>とブラウザ完結の<a href="/tools/">実行デモ</a>で示すエンジニアリング・ポートフォリオです。ソースコードと CI は <a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub（0924haruto12/pariel） ↗</a> で公開しています。
+        PARIEL（パリエル）は、競馬の予測・検証システムを開発して身につけた技術を、<a href="/#notes">技術ノート</a>とブラウザで動く<a href="/tools/">ツール</a>で紹介するサイトです。ソースコードは <a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub（0924haruto12/pariel） ↗</a> で公開しています。
       </p>
 
-      <h2>設計と検証基盤</h2>
+      <h2>作り方</h2>
       <p>
-        最適化・最尤推定・統計検証・リーク解析の7エンジン（Conditional Logit MLE・同時相関ポートフォリオ最適化＆CVaR・控除率除去4手法・時系列リーク定量シミュレータ・Poissonブートストラップ・多重探索診断・Wald逐次確率比検定）は、<code>#![forbid(unsafe_code)]</code> の独立した Rust クレート（<code>pariel-core</code>）を WebAssembly へコンパイルして端末内で実行しています。
+        ツールの計算はRustで書き、WebAssemblyにしてブラウザの中で動かします。計算のためにサーバーと通信することはなく、外部のデータも取得しません。
       </p>
       <ul>
-        <li><strong>クロス言語パリティ:</strong> Rust / WASM 版と静的描画用 TypeScript ミラー、および移植元 Python 版の参照値 {goldenValueCount().toLocaleString("ja-JP")} 個を自動テストで照合しています（相対誤差 <code>1e-9</code> 以内）。各ツール画面からライブの WASM vs JS 計測も実行できます。</li>
-        <li><strong>陳腐化しない記事コード:</strong> サイトに掲載する Rust / TypeScript コードはビルド時に実ソースから自動抽出し、参照範囲がずれるとビルドが失敗する仕組みにしています。</li>
-        <li><strong>再現性とゼロ外部依存:</strong> 固定シード擬似乱数（<code>SplitMix64</code>）と完全静的構成により、外部データ取得・サーバー通信・自動投票機能を一切持たずに結果を再現できます。</li>
+        <li><strong>結果の照合:</strong> 予測システムのPython版で計算した{goldenValueCount().toLocaleString("ja-JP")}個の値と、Rust版の結果を自動テストで比べています（相対誤差 <code>1e-9</code> 以内）。最初に表示する結果はTypeScript版で計算しているので、Rust版との差が <code>1e-9</code> 以内であることも確かめています。</li>
+        <li><strong>コードの抜粋:</strong> RustとTypeScriptのコードは、サイトを作るたびに公開中のソースから抜き出します。該当する範囲が見つからなければ、サイトの作成を止めます。</li>
+        <li><strong>乱数:</strong> シードを固定しているので、同じ入力なら同じ結果になります。</li>
       </ul>
 
       <h2>プライバシーについて</h2>
       <p>
-        入力フォームの値はサーバーへ送信されません。入力履歴と表示テーマ（ダーク／ライト）は、お使いのブラウザの <code>localStorage</code> にのみ保存され、各ツールの「初期値」ボタンから消去できます。
+        計算はブラウザの中だけで行います。最後に入力した値と表示テーマ（ダーク／ライト）は、お使いのブラウザの <code>localStorage</code> に保存します。入力した値は、各ツールの「初期値」ボタンで消せます。
       </p>
       <p>
-        「URLコピー」機能を使った場合のみ、現在の入力値が URL のクエリパラメータに含まれます。共有前に内容をご確認ください。
+        初期値から変えた値は、ページのURLにも入ります。そのURLを再読み込みしたり、ほかの人が開いたりすると、値はURLの一部としてサーバーに届きます。知られたくない値は入力しないでください。
       </p>
 
       <h2>免責事項</h2>

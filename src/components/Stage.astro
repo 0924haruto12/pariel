@@ -1,6 +1,4 @@
 ---
-import BrandMark from "./BrandMark.astro";
-import Wordmark from "./Wordmark.astro";
 import { REPO_URL } from "../lib/profile";
 import { simulatePathsTs } from "../lib/quantFallback";
 import {
@@ -13,82 +11,37 @@ import {
   ROI,
   RULES,
 } from "../lib/stage3dGeometry";
+import BrandMark from "./BrandMark.astro";
+import Wordmark from "./Wordmark.astro";
 
 const ssrPaths = simulatePathsTs(RULES, BETS, ODDS, ROI, BigInt(FIRST_SEED));
-const ssrData = extractManifold(ssrPaths, FIRST_SEED, 0);
-const frame = renderManifoldFrame(ssrData, DEFAULT_DESKTOP_CAMERA, 1);
-const fiducial = (x: number, y: number) =>
-  `M${(x - 4).toFixed(1)} ${y.toFixed(1)}H${(x + 4).toFixed(1)}M${x.toFixed(1)} ${(y - 4).toFixed(1)}V${(y + 4).toFixed(1)}`;
+const frame = renderManifoldFrame(extractManifold(ssrPaths, FIRST_SEED, 0), DEFAULT_DESKTOP_CAMERA);
+const px = (v: number) => v.toFixed(1);
 ---
 
 <section class="stage" data-stage>
   <div class="stage-plot" data-stage-plot aria-hidden="true">
-    <svg
-      class="stage-svg"
-      viewBox="0 0 1200 720"
-      preserveAspectRatio="xMidYMid slice"
-      data-stage-svg
-    >
+    <svg class="stage-svg" viewBox="0 0 1200 720" preserveAspectRatio="xMidYMid meet" data-stage-svg>
       <defs>
         <linearGradient id="s3d-curtain-grad" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" class="s3d-curtain-stop-top" />
-          <stop offset="42%" class="s3d-curtain-stop-mid" />
           <stop offset="100%" class="s3d-curtain-stop-bot" />
         </linearGradient>
-        <linearGradient id="s3d-peak-grad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" class="s3d-peak-stop-top" />
-          <stop offset="100%" class="s3d-peak-stop-bot" />
+        <linearGradient id="s3d-wall-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" class="s3d-wall-stop-top" />
+          <stop offset="100%" class="s3d-wall-stop-bot" />
         </linearGradient>
       </defs>
 
       <g data-layer="cage">
-        {frame.cageLines.map((d) => (
-          <path class="s3d-cage" d={d} />
+        {frame.cageLines.map((d) => <path class="s3d-cage" d={d} />)}
+        <path class="s3d-break-even" d={frame.breakEvenD} />
+        {frame.yAxisTicks.map((t) => (
+          <text class="s3d-y-text" x={px(t.x)} y={px(t.y)}>{t.text}</text>
         ))}
-        {frame.yAxisTicks.map((lbl, i) => (
-          <text
-            class="s3d-y-text"
-            data-y-idx={i}
-            x={lbl.x.toFixed(1)}
-            y={lbl.y.toFixed(1)}
-            text-anchor="end"
-          >
-            {lbl.text}
-          </text>
+        {frame.axisLabels.map((t) => (
+          <text class="s3d-axis-text" x={px(t.x)} y={px(t.y)} text-anchor="middle">{t.text}</text>
         ))}
-        {frame.cornerTicks.map((pt) => (
-          <path class="s3d-fiducial" d={fiducial(pt.x, pt.y)} />
-        ))}
-      </g>
-
-      <g data-layer="floor">
-        {frame.floorLines.map((d) => (
-          <path class="s3d-floor" d={d} />
-        ))}
-        <path class="s3d-peak-floor" d={frame.peakFloorD} />
-        {frame.axisLabels.map((lbl, i) => (
-          <text
-            class="s3d-axis-text"
-            data-axis-idx={i}
-            x={lbl.x.toFixed(1)}
-            y={lbl.y.toFixed(1)}
-            text-anchor="middle"
-          >
-            {lbl.text}
-          </text>
-        ))}
-      </g>
-
-      <g data-layer="zero">
-        <path class="s3d-zero-fill" d={frame.zeroPlaneD} />
-        <path class="s3d-zero-edge" d={frame.zeroEdgeD} />
-        <text
-          class="s3d-zero-text"
-          x={frame.zeroLabel.x.toFixed(1)}
-          y={frame.zeroLabel.y.toFixed(1)}
-        >
-          {frame.zeroLabel.text}
-        </text>
       </g>
 
       <g data-layer="slices">
@@ -101,6 +54,7 @@ const fiducial = (x: number, y: number) =>
               stroke-opacity={sl.opacity.toFixed(3)}
               stroke-width={sl.strokeWidth.toFixed(2)}
             />
+            <path class="s3d-hot" d={sl.hotD} />
           </g>
         ))}
       </g>
@@ -111,57 +65,27 @@ const fiducial = (x: number, y: number) =>
         ))}
       </g>
 
+      <g data-layer="cut">
+        <path class="s3d-end-wall" d={frame.endWallD} fill="url(#s3d-wall-grad)" />
+        <path class="s3d-end-edge" d={frame.endEdgeD} />
+      </g>
+
       <g data-layer="peak">
-        <path class="s3d-peak-curtain" d={frame.peakCurtainD} fill="url(#s3d-peak-grad)" />
-        <path class="s3d-drop" d={frame.peakDropD} />
-        <circle
-          class="s3d-drop-dot"
-          cx={frame.peakPlanePoint.x.toFixed(1)}
-          cy={frame.peakPlanePoint.y.toFixed(1)}
-          r="2.4"
-        />
         <path class="s3d-peak-halo" d={frame.peakPath} />
         <path class="s3d-peak" d={frame.peakPath} />
-        <circle
-          class="s3d-peak-ring"
-          cx={frame.peakPoint.x.toFixed(1)}
-          cy={frame.peakPoint.y.toFixed(1)}
-          r="8.5"
-        />
-        <circle
-          class="s3d-peak-dot"
-          cx={frame.peakPoint.x.toFixed(1)}
-          cy={frame.peakPoint.y.toFixed(1)}
-          r="3.8"
-        />
         <path class="s3d-leader" d={frame.peakLeaderD} />
-        <rect
-          class="s3d-callout-bg"
-          x={(frame.peakLabelAnchor.align === "end"
-            ? frame.peakLabelAnchor.x - 146
-            : frame.peakLabelAnchor.x - 8
-          ).toFixed(1)}
-          y={(frame.peakLabelAnchor.y - 31).toFixed(1)}
-          width="154"
-          height="50"
-          rx="2"
-        />
+        <circle class="s3d-peak-ring" cx={px(frame.peakPoint.x)} cy={px(frame.peakPoint.y)} r="8.5" />
+        <circle class="s3d-peak-dot" cx={px(frame.peakPoint.x)} cy={px(frame.peakPoint.y)} r="3.8" />
         <text
           class="s3d-peak-value"
-          x={frame.peakLabelAnchor.x.toFixed(1)}
-          y={(frame.peakLabelAnchor.y - 4).toFixed(1)}
-          text-anchor={frame.peakLabelAnchor.align}
-        >
-          {frame.peakRoiPct}%
-        </text>
+          x={px(frame.peakLabelAnchor.x)}
+          y={px(frame.peakLabelAnchor.y)}
+          text-anchor="end">{frame.peakRoiPct}%</text>
         <text
           class="s3d-peak-sub"
-          x={frame.peakLabelAnchor.x.toFixed(1)}
-          y={(frame.peakLabelAnchor.y + 13).toFixed(1)}
-          text-anchor={frame.peakLabelAnchor.align}
-        >
-          max(400) · E[ROI] 80%
-        </text>
+          x={px(frame.peakLabelAnchor.x)}
+          y={px(frame.peakLabelAnchor.y + 18)}
+          text-anchor="end">{RULES}通りの中の最高</text>
       </g>
     </svg>
   </div>
@@ -173,33 +97,33 @@ const fiducial = (x: number, y: number) =>
       <span class="sr-only">PARIEL</span>
     </h1>
     <p>
-      数理最適化・最尤推定・統計検証の Rust / WebAssembly 実装。
+      競馬の予測・検証システムを開発して身につけた技術を、コードと動くデモで紹介します。
     </p>
     <div class="hero-actions">
-      <a href="/tools/" class="btn-primary">ツールを動かす</a>
+      <a href="/#notes" class="btn-primary">技術ノートを読む</a>
+      <a href="/tools/" class="btn-secondary">ツールを動かす</a>
       <a href={REPO_URL} class="btn-secondary" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
     </div>
   </div>
 
   <div class="container stage-foot">
     <div class="stage-hud-main">
-      <p class="stage-meta">
-        <span data-hud-engine>WASM</span>
-        <span>400 × 400</span>
-        <span>E[ROI] 80%</span>
-        <span>seed <strong data-hud-seed>{FIRST_SEED}</strong></span>
-        <span data-hud-ms>—</span>
-        <span class="is-peak">max <strong data-hud-peak>{frame.peakRoiPct}%</strong></span>
-        <span data-hud-angle>3D -19° / 16°</span>
+      <p class="stage-result-line">
+        どの買い方も、本当の回収率は80%。それでも{RULES}通りを{BETS}回ずつ試すと、偶然だけで<strong data-hud-peak>{frame.peakRoiPct}%</strong>の買い方が見つかる。
       </p>
-      <p class="stage-result-line" data-stage-result>ドラッグで3D回転</p>
+      <p class="stage-meta">
+        <span data-hud-engine>Rust / WASM</span>
+        <span data-hud-ms>—</span>
+        <span>seed <span data-hud-seed>{FIRST_SEED}</span></span>
+        <span>ドラッグで回転</span>
+      </p>
     </div>
     <div class="stage-hud-actions">
-      <button type="button" class="btn-ghost" data-stage-reset hidden>視点リセット</button>
+      <button type="button" class="btn-ghost" data-stage-reset hidden>向きを戻す</button>
       <button type="button" class="btn-ghost btn-rerun" data-stage-again>
-        再実行 <kbd>R</kbd>
+        もう一度計算 <kbd>R</kbd>
       </button>
-      <a href="/notes/luck-or-skill/" class="skill-link">ノート 03 →</a>
+      <a href="/notes/luck-or-skill/" class="skill-link">解説を読む →</a>
     </div>
   </div>
 </section>
