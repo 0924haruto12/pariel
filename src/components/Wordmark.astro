@@ -1,0 +1,33 @@
+---
+interface Props {
+  class?: string;
+  decorative?: boolean;
+}
+
+const { class: className, decorative = true } = Astro.props;
+---
+
+<svg
+  viewBox="0 0 338 64"
+  fill="currentColor"
+  class:list={["wordmark-svg", className]}
+  aria-hidden={decorative ? "true" : undefined}
+  role={decorative ? undefined : "img"}
+  shape-rendering="geometricPrecision"
+>
+  <path
+    fill-rule="evenodd"
+    d="M0 0 H39 L48 9 V29 L39 38 H10 V64 H0 Z M10 10 H35 L38 13 V25 L35 28 H10 Z"
+  />
+  <path
+    fill-rule="evenodd"
+    d="M79 0 H91 L114 64 H103.5 L98.5 50 H71.5 L66.5 64 H56 Z M85 12.5 L95.2 41 H74.8 Z"
+  />
+  <path
+    fill-rule="evenodd"
+    d="M130 0 H169 L178 9 V29 L169 38 H165 L178.5 64 H167.5 L154 38 H140 V64 H130 Z M140 10 H165 L168 13 V25 L165 28 H140 Z"
+  />
+  <path d="M198 0 H208 V64 H198 Z" />
+  <path d="M228 0 H274 V9.5 H238 V27.25 H268 V36.75 H238 V54.5 H274 V64 H228 Z" />
+  <path d="M293 0 H303 V54.5 H338 V64 H293 Z" />
+</svg>

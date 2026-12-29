@@ -3,6 +3,8 @@ import "@fontsource/ibm-plex-mono/latin-400.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
 import "@fontsource/ibm-plex-mono/latin-600.css";
 import "@fontsource/ibm-plex-sans-jp/700.css";
+import BrandMark from "../components/BrandMark.astro";
+import Wordmark from "../components/Wordmark.astro";
 import { PROFILE, REPO_URL } from "../lib/profile";
 import "../styles/global.css";
 
@@ -67,8 +69,8 @@ const currentPath = Astro.url.pathname;
     <header class="site-header">
       <div class="container header-inner">
         <a href="/" class="brand" aria-label="PARIEL ホーム">
-          <span class="brand-mark" aria-hidden="true">P</span>
-          <span>PARIEL</span>
+          <BrandMark size={26} class="brand-svg" />
+          <Wordmark class="brand-wordmark" />
         </a>
         <nav class="site-nav" aria-label="メインナビゲーション">
           <a
@@ -111,9 +113,12 @@ const currentPath = Astro.url.pathname;
             aria-label="表示テーマを切り替え"
             title="ライト / ダーク切替"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="4"></circle>
               <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
             </svg>
           </button>
         </nav>
@@ -127,7 +132,11 @@ const currentPath = Astro.url.pathname;
     <footer class="site-footer">
       <div class="container">
         <div class="footer-inner">
-          <span>© 2026 PARIEL</span>
+          <a href="/" class="footer-brand" aria-label="PARIEL ホーム">
+            <BrandMark size={18} class="footer-brand-mark" />
+            <Wordmark class="footer-wordmark" />
+            <span class="footer-year">© 2026</span>
+          </a>
           <div class="footer-links">
             <a href="/#notes">技術ノート</a>
             <a href="/tools/">ツール一覧</a>

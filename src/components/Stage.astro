@@ -1,4 +1,6 @@
 ---
+import BrandMark from "./BrandMark.astro";
+import Wordmark from "./Wordmark.astro";
 import { REPO_URL } from "../lib/profile";
 import { simulatePathsTs } from "../lib/quantFallback";
 import {
@@ -109,7 +111,11 @@ const frame = renderManifoldFrame(ssrData, DEFAULT_DESKTOP_CAMERA, 1);
   </div>
 
   <div class="container stage-copy">
-    <h1>PARIEL</h1>
+    <h1 class="stage-title">
+      <BrandMark size={68} class="stage-brand-mark" />
+      <Wordmark class="stage-wordmark" />
+      <span class="sr-only">PARIEL</span>
+    </h1>
     <p>
       数理最適化・最尤推定・統計検証の Rust / WebAssembly 実装。
     </p>

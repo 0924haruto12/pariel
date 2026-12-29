@@ -12,10 +12,10 @@
   <a href="https://github.com/0924haruto12/pariel/actions/workflows/ci.yml">
     <img src="https://github.com/0924haruto12/pariel/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
-  <img src="https://img.shields.io/badge/Rust-%23!%5Bforbid(unsafe__code)%5D-orange?logo=rust" alt="Rust #![forbid(unsafe_code)]" />
-  <img src="https://img.shields.io/badge/WebAssembly-203KB-654ff0?logo=webassembly" alt="WebAssembly 203KB" />
-  <img src="https://img.shields.io/badge/Astro-TypeScript-0ea5e9?logo=astro" alt="Astro + TypeScript" />
-  <img src="https://img.shields.io/badge/Golden_Parity-288%2F288-10b981" alt="Golden Parity 288/288" />
+  <img src="https://img.shields.io/badge/Rust-%23!%5Bforbid(unsafe__code)%5D-27272a?style=flat-square&labelColor=08080a&logo=rust&logoColor=f5f5f7" alt="Rust #![forbid(unsafe_code)]" />
+  <img src="https://img.shields.io/badge/WebAssembly-203KB-27272a?style=flat-square&labelColor=08080a&logo=webassembly&logoColor=f5f5f7" alt="WebAssembly 203KB" />
+  <img src="https://img.shields.io/badge/Astro-TypeScript-27272a?style=flat-square&labelColor=08080a&logo=astro&logoColor=f5f5f7" alt="Astro + TypeScript" />
+  <img src="https://img.shields.io/badge/Golden_Parity-288%2F288-f0b44c?style=flat-square&labelColor=08080a" alt="Golden Parity 288/288" />
 </p>
 
 ---
@@ -42,12 +42,12 @@ PARIEL は、予測・検証システムの設計と実装から抽出した **4
                                         ▼
                               Astro static site (16 pages, client-side only)
                                         ▲
-                              49 Vitest tests (7 suites, 288/288 Python parity)
+                              52 Vitest tests (8 suites, 288/288 Python parity)
 ```
 
 - **Build-time excerpt checks:** `src/lib/excerpt.ts` extracts snippets directly from `crates/pariel-core/` and `src/lib/` during build and fails if an anchor drifts.
 - **Zero-flicker hydration:** WASM pages pre-render with the exact TypeScript mirror during SSG, then transparently switch to `Rust / WASM` once initialized.
-- **Build-time font trimming:** A Vite plugin in `astro.config.mjs` filters `@fontsource/ibm-plex-sans-jp` `unicode-range` blocks against `src/`, cutting CSS size to ~`66 KB` (`21.0 KB` gzipped).
+- **Build-time font trimming:** A Vite plugin in `astro.config.mjs` filters `@fontsource/ibm-plex-sans-jp` `unicode-range` blocks against `src/`, cutting CSS size to ~`74 KB` (`21.8 KB` gzipped).
 
 ## What's Inside
 
@@ -119,12 +119,12 @@ Static output is emitted to `dist/` with security headers in [`public/_headers`]
 ├── public/                    # _headers (CSP / WASM / caching), favicon, OG card
 ├── scripts/                   # WASM build script & golden-value exporter
 ├── src/
-│   ├── client/                # Canvas hero stage, SVG charts, hydration, live benchmark
+│   ├── client/                # 3D perspective SVG hero stage, 3D optimization surface, SVG charts, hydration, live benchmark
 │   ├── components/            # Exhibits (built from live engines), snippets, workspace
 │   ├── data/                  # Synthetic golden reference values (288 entries)
 │   ├── lib/                   # Parsers, parity checker, TS fallback, 7 WASM tools
 │   ├── pages/                 # Home, 4 notes, 7 tools, /system/, /about/, 404, SEO
 │   ├── snippets/              # Annotated Python excerpts referenced in notes
 │   └── wasm/                  # Pre-built wasm-bindgen output (203 KB .wasm)
-└── tests/                     # 7 Vitest suites (49 tests: parse, format, leakage, exhibits, parity)
+└── tests/                     # 8 Vitest suites (52 tests: parse, format, leakage, exhibits, parity, svg3d)
 ```

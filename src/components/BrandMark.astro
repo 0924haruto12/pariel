@@ -1,0 +1,50 @@
+---
+interface Props {
+  size?: number;
+  class?: string;
+  decorative?: boolean;
+}
+
+const { size = 28, class: className, decorative = true } = Astro.props;
+---
+
+<svg
+  viewBox="0 0 32 32"
+  width={size}
+  height={size}
+  fill="none"
+  class:list={["brand-mark-svg", className]}
+  aria-hidden={decorative ? "true" : undefined}
+  role={decorative ? undefined : "img"}
+  shape-rendering="geometricPrecision"
+>
+  <path
+    class="bm-side"
+    d="M9.75 29.5 L9.75 12 L6.25 10.25 L6.25 27.75 Z"
+    fill="currentColor"
+    fill-opacity="0.36"
+  />
+  <path
+    class="bm-inner-wall"
+    d="M21.25 14.75 L21.25 9.25 L17.75 11 L17.75 13 Z"
+    fill="currentColor"
+    fill-opacity="0.24"
+  />
+  <path
+    class="bm-inner-floor"
+    d="M14.25 18.25 L21.25 14.75 L17.75 13 L14.25 14.75 Z"
+    fill="currentColor"
+    fill-opacity="0.45"
+  />
+  <path
+    class="bm-front"
+    d="M9.75 29.5 L14.25 27.25 L14.25 21.25 L23.25 16.75 L25.75 13 L25.75 4 L9.75 12 Z M14.25 18.25 L21.25 14.75 L21.25 9.25 L14.25 12.75 Z"
+    fill="currentColor"
+    fill-rule="evenodd"
+  />
+  <path
+    class="bm-roof"
+    d="M9.75 12 L25.75 4 L22.25 2.25 L6.25 10.25 Z"
+    fill="var(--accent-gold, #f0b44c)"
+  />
+</svg>
