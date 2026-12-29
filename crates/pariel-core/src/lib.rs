@@ -1,3 +1,8 @@
+//! Client-side quantitative verification, simulation, and portfolio optimization core
+//! compiled to WebAssembly for PARIEL.
+//!
+//! All modules are deterministic, pure Rust, and free of `unsafe` code.
+
 #![forbid(unsafe_code)]
 
 pub mod bootstrap;

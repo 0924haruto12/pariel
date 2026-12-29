@@ -1,10 +1,11 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { REPO_URL } from "../lib/profile";
 ---
 
 <BaseLayout
   title="PARIELについて・プライバシーと免責事項｜PARIEL"
-  description="PARIEL（パリエル）のRust/WebAssembly計算基盤、プライバシーポリシー（入力データ非送信・Cookie不使用）、免責事項について。"
+  description="PARIEL（パリエル）の設計思想、Rust/WebAssembly 計算基盤、ソースコード公開状況、プライバシーポリシー、免責事項について。"
   canonicalPath="/about/"
 >
   <div class="container">
@@ -17,39 +18,32 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <article class="prose-card">
       <h1>PARIELについて</h1>
       <p>
-        PARIEL（パリエル）は、競馬の予測・検証システムの開発で身につけた技術を、<a href="/#notes">技術ノート</a>として紹介する個人サイトです。そのシステムから移植した<a href="/tools/">計算ツール</a>も、無料で使えます。
+        PARIEL（パリエル）は、競馬の予測・検証システムの開発で培った数理・検証技術を、<a href="/#notes">技術ノート</a>とブラウザ完結の<a href="/tools/">実行デモ</a>で示すエンジニアリング・ポートフォリオです。ソースコードと CI は <a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub（0924haruto12/pariel） ↗</a> で公開しています。
       </p>
 
-      <h2>Rust / WebAssembly 計算コア</h2>
+      <h2>設計と検証基盤</h2>
       <p>
-        高度数理・統計検証ツール群（控除率除去4手法・同時相関ポートフォリオ最適化＆CVaR・Poissonブートストラップ・多重探索診断・Wald逐次確率比検定）の数値計算コアは、<code>#![forbid(unsafe_code)]</code> の独立したRustクレート（<code>pariel-core</code>）をWebAssemblyへコンパイルして端末内で実行しています。
+        高度数理・統計検証のコア（控除率除去4手法・同時相関ポートフォリオ最適化＆CVaR・Poissonブートストラップ・多重探索診断・Wald逐次確率比検定）は、<code>#![forbid(unsafe_code)]</code> の独立した Rust クレート（<code>pariel-core</code>）を WebAssembly へコンパイルして端末内で実行しています。
       </p>
       <ul>
-        <li>外部データのスクレイピングや過去データベースの配布は一切行いません。</li>
-        <li>勝馬投票券の購入・自動投票機能は一切実装していません。</li>
-        <li>固定シード擬似乱数（SplitMix64）とサーバーレス構成により、入力値の再現性とプライバシーを両立します。</li>
+        <li><strong>クロス言語パリティ:</strong> Rust / WASM 版と静的描画用 TypeScript ミラー、および移植元 Python 版の参照値 531 個を自動テストで照合しています（相対誤差 <code>1e-9</code> 以内）。</li>
+        <li><strong>陳腐化しない記事コード:</strong> サイトに掲載する Rust / TypeScript コードはビルド時に実ソースから自動抽出し、参照範囲がずれるとビルドが失敗する仕組みにしています。</li>
+        <li><strong>再現性とゼロ外部依存:</strong> 固定シード擬似乱数（<code>SplitMix64</code>）と完全静的構成により、外部データ取得・サーバー通信・自動投票機能を一切持たずに結果を再現できます。</li>
       </ul>
 
       <h2>プライバシーについて</h2>
       <p>
-        本サイトは入力フォームの値をサーバーへ送信しません。利便性のための入力履歴と表示テーマ（ダーク／ライト）は、お使いのブラウザの
-        <code>localStorage</code> にのみ保存されます。各ツールの「初期値」ボタンからいつでも消去できます。
+        入力フォームの値はサーバーへ送信されません。入力履歴と表示テーマ（ダーク／ライト）は、お使いのブラウザの <code>localStorage</code> にのみ保存され、各ツールの「初期値」ボタンから消去できます。
       </p>
       <p>
-        また「URLをコピー」「Xでシェア」機能を使った場合のみ、現在の入力値がURLのクエリパラメータに含まれます。第三者に知られたくない金額や条件を含む場合は共有前にご注意ください。
+        「URLをコピー」「Xでシェア」機能を使った場合のみ、現在の入力値が URL のクエリパラメータに含まれます。共有前に内容をご確認ください。
       </p>
 
       <h2>免責事項</h2>
       <ul>
-        <li>
-          計算結果の正確性には十分配慮していますが、本サイトの利用によって生じたいかなる損害についても責任を負いません。
-        </li>
-        <li>
-          本サイトは情報・計算ツールを提供するものであり、特定の買い目や投資判断を推奨するものではありません。
-        </li>
-        <li>
-          勝馬投票券の購入は20歳になってから行ってください。
-        </li>
+        <li>計算結果の正確性には十分配慮していますが、本サイトの利用によって生じたいかなる損害についても責任を負いません。</li>
+        <li>本サイトは技術解説・シミュレーションを目的とするものであり、特定の買い目や投資判断を推奨するものではありません。</li>
+        <li>勝馬投票券の購入は20歳になってから行ってください。</li>
       </ul>
     </article>
   </div>

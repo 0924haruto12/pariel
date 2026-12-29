@@ -5,6 +5,7 @@ import NoteLayout from "../../layouts/NoteLayout.astro";
 import { excerpt } from "../../lib/excerpt";
 import { goldenSource, goldenValueCount } from "../../lib/golden";
 import goldenCheck from "../../lib/goldenCheck.ts?raw";
+import { REPO_URL } from "../../lib/profile";
 import { TOOLS } from "../../lib/tools";
 import sprtPython from "../../snippets/sprt.py?raw";
 
@@ -30,7 +31,13 @@ const gap = excerpt(goldenCheck, "/** 相対誤差", "Math.abs(expected);") + "\
       成績を見ながら「続ける」か「やめる」かを決める逐次検定の例です。上がPython、下がRustです。
     </p>
     <Snippet code={sprtPython} lang="python" source="予測システム：移植前" />
-    <Snippet code={sprtRust} lang="rust" source="pariel-core：移植後" />
+    <Snippet
+      code={sprtRust}
+      lang="rust"
+      source="pariel-core：移植後"
+      href={`${REPO_URL}/blob/main/crates/pariel-core/src/stats.rs`}
+      file="crates/pariel-core/src/stats.rs"
+    />
   </section>
 
   <section id="check" class="case-section">
@@ -78,7 +85,13 @@ const gap = excerpt(goldenCheck, "/** 相対誤差", "Math.abs(expected);") + "\
     <p class="table-note">
       誤差は相対誤差で、10億分の1まで許容します。0の値は、割合でずらしても0のままです。このサイトのテストでも、同じ関数で照合しています。
     </p>
-    <Snippet code={gap} lang="typescript" source="PARIEL：誤差の計算" />
+    <Snippet
+      code={gap}
+      lang="typescript"
+      source="PARIEL：誤差の計算"
+      href={`${REPO_URL}/blob/main/src/lib/goldenCheck.ts`}
+      file="src/lib/goldenCheck.ts"
+    />
   </section>
 
   <section class="case-section">

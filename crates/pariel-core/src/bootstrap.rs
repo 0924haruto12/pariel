@@ -1,3 +1,5 @@
+//! Deterministic SplitMix64 PRNG and Poisson(1) bootstrap ROI confidence intervals.
+
 pub(crate) struct SplitMix64(pub(crate) u64);
 
 impl SplitMix64 {

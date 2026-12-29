@@ -6,14 +6,25 @@ interface Props {
   lang: "python" | "rust" | "typescript";
   /** 見出しに出す出典 */
   source: string;
+  /** GitHub 等のソースへのリンク */
+  href?: string;
+  /** リンク表示に使うファイルパス */
+  file?: string;
 }
 
-const { code, lang, source } = Astro.props;
+const { code, lang, source, href, file } = Astro.props;
 const names = { python: "Python", rust: "Rust", typescript: "TypeScript" };
 ---
 
 <figure class="snippet">
-  <figcaption><span>{names[lang]}</span>{source}</figcaption>
+  <figcaption>
+    <span class="snippet-meta"><span class="snippet-lang">{names[lang]}</span>{source}</span>
+    {href && (
+      <a href={href} class="snippet-link" target="_blank" rel="noopener noreferrer">
+        {file ?? "GitHub"} ↗
+      </a>
+    )}
+  </figcaption>
   <Code
     code={code.trimEnd()}
     lang={lang}

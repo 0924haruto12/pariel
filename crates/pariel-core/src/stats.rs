@@ -1,3 +1,5 @@
+//! Complementary error function, correlated multiple-testing maximum ROI, and Wald SPRT.
+
 use std::f64::consts::{PI, SQRT_2};
 
 /// High-precision complementary error function without magic coefficient tables.

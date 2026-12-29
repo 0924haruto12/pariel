@@ -4,6 +4,7 @@ import Snippet from "../../components/Snippet.astro";
 import ToolWorkspace from "../../components/ToolWorkspace.astro";
 import NoteLayout from "../../layouts/NoteLayout.astro";
 import { excerpt } from "../../lib/excerpt";
+import { REPO_URL } from "../../lib/profile";
 import { bestOfNTool } from "../../lib/tools/bestOfN";
 import dayBootstrap from "../../snippets/day_bootstrap.py?raw";
 
@@ -37,7 +38,13 @@ const expected = excerpt(stats, "let expected = |k: u32|", "let top = null_roi")
     <p>
       得な条件が1つもなくても、たくさん試せば、良く見える条件が見つかります。その最高値の平均を計算し、見つけた成績と比べます。
     </p>
-    <Snippet code={expected} lang="rust" source="pariel-core：k個の中の最高値の期待値" />
+    <Snippet
+      code={expected}
+      lang="rust"
+      source="pariel-core：k個の中の最高値の期待値"
+      href={`${REPO_URL}/blob/main/crates/pariel-core/src/stats.rs`}
+      file="crates/pariel-core/src/stats.rs"
+    />
     <p>次のデモは、このRustのコードをWebAssemblyに変換して動かしています。</p>
     <ToolWorkspace tool={bestOfNTool} path="/notes/luck-or-skill/" />
   </section>

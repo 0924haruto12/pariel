@@ -4,7 +4,8 @@ import ToolWorkspace from "../../components/ToolWorkspace.astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { goldenSource, goldenValueCount } from "../../lib/golden";
 import { NOTES } from "../../lib/notes";
-import { TOOLS } from "../../lib/tools";
+import { REPO_URL } from "../../lib/profile";
+import { TOOL_RUST_SOURCE, TOOLS } from "../../lib/tools";
 import type { ToolDef } from "../../lib/types";
 
 export function getStaticPaths() {
@@ -20,6 +21,7 @@ interface Props {
 
 const { tool } = Astro.props;
 const notes = NOTES.filter((n) => n.tools.includes(tool.slug));
+const rustFile = TOOL_RUST_SOURCE[tool.slug];
 const others = TOOLS.filter((t) => t.slug !== tool.slug);
 const siteOrigin = Astro.site?.origin ?? "https://pariel.0924h.com";
 const pageUrl = new URL(`/tools/${tool.slug}/`, siteOrigin).toString();
@@ -84,6 +86,11 @@ const jsonLd = [
       <p class="tool-origin">
         使っている技術：{notes.map((n) => <a href={`/notes/${n.slug}/`}>{n.no} {n.title}</a>)}
       </p>
+      {rustFile && (
+        <p class="tool-origin">
+          実装：<a href={`${REPO_URL}/blob/main/${rustFile}`} target="_blank" rel="noopener noreferrer"><code>{rustFile}</code> ↗</a>
+        </p>
+      )}
     </header>
 
     <ToolWorkspace tool={tool} />

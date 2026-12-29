@@ -13,19 +13,28 @@ import { torigamiTool } from "./torigami";
 import { win5OptimizeTool } from "./win5Optimize";
 
 export const TOOLS: ToolDef[] = [
-  // Core general calculators (5)
-  dutchTool,
-  torigamiTool,
-  kellyTool,
-  win5OptimizeTool,
-  luckTool,
   // Quant & verification tools powered by Rust / WebAssembly (5)
   devigTool,
   portfolioCvarTool,
   roiCiTool,
   bestOfNTool,
   sprtTool,
+  // Core general calculators (5)
+  dutchTool,
+  torigamiTool,
+  kellyTool,
+  win5OptimizeTool,
+  luckTool,
 ];
+
+/** Rust / WASM ツールの実装ファイル（リポジトリルートからの相対パス）。 */
+export const TOOL_RUST_SOURCE: Partial<Record<string, string>> = {
+  devig: "crates/pariel-core/src/devig.rs",
+  "portfolio-cvar": "crates/pariel-core/src/portfolio.rs",
+  "roi-ci": "crates/pariel-core/src/bootstrap.rs",
+  "best-of-n": "crates/pariel-core/src/stats.rs",
+  sprt: "crates/pariel-core/src/stats.rs",
+};
 
 export const CORE_TOOLS: ToolDef[] = TOOLS.filter((t) => t.tier === "core");
 export const QUANT_TOOLS: ToolDef[] = TOOLS.filter((t) => t.tier === "quant");

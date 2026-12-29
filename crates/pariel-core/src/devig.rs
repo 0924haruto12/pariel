@@ -1,3 +1,5 @@
+//! Implied-probability de-vigging solvers (proportional, power, Shin 1993, odds ratio).
+
 fn scaled(values: &[f64]) -> Vec<f64> {
     let total: f64 = values.iter().sum();
     if total <= 0.0 {

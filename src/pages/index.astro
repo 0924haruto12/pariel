@@ -8,11 +8,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import { excerpt } from "../lib/excerpt";
 import { goldenValueCount } from "../lib/golden";
 import { NOTES } from "../lib/notes";
-import { PROFILE } from "../lib/profile";
+import { PROFILE, REPO_URL } from "../lib/profile";
 import { TOOLS } from "../lib/tools";
 import priorRates from "../snippets/prior_rates.py?raw";
 
-const samples: Record<string, { code: string; lang: "python" | "rust"; source: string }> = {
+const samples: Record<
+  string,
+  { code: string; lang: "python" | "rust"; source: string; href?: string; file?: string }
+> = {
   "no-future-leak": {
     code: excerpt(priorRates, "groups = daily", "names.append"),
     lang: "python",
@@ -22,16 +25,22 @@ const samples: Record<string, { code: string; lang: "python" | "rust"; source: s
     code: excerpt(stats, "let p0 = bad_roi", "let bottom ="),
     lang: "rust",
     source: "逐次検定の移植",
+    href: `${REPO_URL}/blob/main/crates/pariel-core/src/stats.rs`,
+    file: "crates/pariel-core/src/stats.rs",
   },
   "luck-or-skill": {
     code: excerpt(stats, "let expected = |k: u32|", "};"),
     lang: "rust",
     source: "k個の中の最高値の期待値",
+    href: `${REPO_URL}/blob/main/crates/pariel-core/src/stats.rs`,
+    file: "crates/pariel-core/src/stats.rs",
   },
   "odds-to-allocation": {
     code: excerpt(portfolio, "let back: f64 = hit.iter()", "log_g += ch * w.ln();"),
     lang: "rust",
     source: "着順ごとの損益を集計する",
+    href: `${REPO_URL}/blob/main/crates/pariel-core/src/portfolio.rs`,
+    file: "crates/pariel-core/src/portfolio.rs",
   },
 };
 const numbers = [
@@ -66,6 +75,7 @@ const jsonLd = {
       </dl>
       <p class="numbers-link">
         <a href="/system/" class="skill-link">開発したシステムの構成と課題を見る</a>
+        <a href={`${REPO_URL}/tree/main/crates/pariel-core`} class="skill-link" target="_blank" rel="noopener noreferrer">Rust / WASM コアを GitHub で見る ↗</a>
       </p>
     </div>
 
@@ -98,7 +108,7 @@ const jsonLd = {
           <li>
             <a href={`/tools/${tool.slug}/`}>
               <span>{tool.shortTitle}</span>
-              <code>{tool.usesWasm ? "Rust" : "TypeScript"}</code>
+              <code class:list={{ "is-rust": tool.usesWasm }}>{tool.usesWasm ? "Rust" : "TypeScript"}</code>
             </a>
           </li>
         ))}

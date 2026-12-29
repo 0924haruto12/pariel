@@ -1,3 +1,5 @@
+//! Harville joint-hit enumeration and capped-simplex SPG CRRA/Kelly optimization with 95% CVaR.
+
 use std::collections::BTreeMap;
 
 fn pair_key(a: usize, b: usize) -> (usize, usize) {

@@ -1,3 +1,5 @@
+//! Monte Carlo cumulative-profit path generator for the hero simulation stage.
+
 use crate::bootstrap::SplitMix64;
 
 /// Cumulative profit (in stakes) of many strategies that all share the same true return.

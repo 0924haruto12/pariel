@@ -1,6 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import { PROFILE } from "../lib/profile";
+import { PROFILE, REPO_URL } from "../lib/profile";
 import { TOOLS } from "../lib/tools";
 
 const description =
@@ -142,6 +142,18 @@ const problems = [
       <p>
         実際のレースデータで計算した成績は、データ提供元の利用条件に配慮して掲載していません。このサイトは技術を紹介するもので、予測で利益が出ると示すものではありません。
       </p>
+    </section>
+
+    <section class="case-section">
+      <h2>公開している実装（PARIEL）</h2>
+      <p>
+        予測システム全体は非公開ですが、その数理計算・統計検証・シミュレーションのコアは独立した Rust / WebAssembly クレート（<code>pariel-core</code>）として公開し、GitHub Actions CI と 531 個の参照値テストで継続的に検証しています。
+      </p>
+      <div class="skill-links">
+        <a href={REPO_URL} class="skill-link" target="_blank" rel="noopener noreferrer">0924haruto12/pariel（GitHub） ↗</a>
+        <a href={`${REPO_URL}/tree/main/crates/pariel-core`} class="skill-link" target="_blank" rel="noopener noreferrer">crates/pariel-core ↗</a>
+        <a href="/notes/python-to-rust/#check" class="skill-link">531個の照合デモを見る</a>
+      </div>
     </section>
 
     <div class="hero-actions case-cta">

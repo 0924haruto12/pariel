@@ -5,6 +5,7 @@ import Snippet from "../../components/Snippet.astro";
 import ToolWorkspace from "../../components/ToolWorkspace.astro";
 import NoteLayout from "../../layouts/NoteLayout.astro";
 import { excerpt } from "../../lib/excerpt";
+import { REPO_URL } from "../../lib/profile";
 import { portfolioCvarTool } from "../../lib/tools/portfolioCvar";
 
 const shin = excerpt(devig, "let (z, shin) =", "(z_sol, scaled(") + "\n};";
@@ -27,7 +28,13 @@ const objective = excerpt(portfolio, "let obj_and_grad =", "(val, grad)") + "\n}
     <p>
       比例、べき乗、Shin、オッズ比の4つの方法を実装し、結果を比べられるようにしました。次はShinの方法です。勝ち馬を知って買う人の割合 <code>z</code> を仮定し、確率の合計が1になる値を二分法で探します。
     </p>
-    <Snippet code={shin} lang="rust" source="pariel-core：Shinの方法" />
+    <Snippet
+      code={shin}
+      lang="rust"
+      source="pariel-core：Shinの方法"
+      href={`${REPO_URL}/blob/main/crates/pariel-core/src/devig.rs`}
+      file="crates/pariel-core/src/devig.rs"
+    />
     <div class="skill-links">
       <a href="/tools/devig/" class="skill-link">4つの方法を比べる</a>
     </div>
@@ -38,7 +45,13 @@ const objective = excerpt(portfolio, "let obj_and_grad =", "(val, grad)") + "\n}
     <p>
       3着までの着順をすべて数え上げ、どの買い目が同時に当たるかを確率とともにまとめます。それぞれの場合の資金の増減から、期待効用を最大にする配分を探します。確率の推定には誤差があるので、<code>pen</code> で罰則をかけ、賭け金を抑えます。
     </p>
-    <Snippet code={objective} lang="rust" source="pariel-core：目的関数と勾配" />
+    <Snippet
+      code={objective}
+      lang="rust"
+      source="pariel-core：目的関数と勾配"
+      href={`${REPO_URL}/blob/main/crates/pariel-core/src/portfolio.rs`}
+      file="crates/pariel-core/src/portfolio.rs"
+    />
   </section>
 
   <section id="demo" class="case-section">
