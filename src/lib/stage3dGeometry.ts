@@ -15,25 +15,25 @@ export const FIRST_SEED = 24;
 export const STEPS = 40;
 export const SLICES = 28;
 
-export const FLOOR_Y = -0.66;
+export const FLOOR_Y = -0.58;
 export const RIB_STEPS: readonly number[] = [8, 16, 24, 32, 40];
 
 export const DEFAULT_DESKTOP_CAMERA: Camera3D = {
-  yaw: -0.46,
-  pitch: 0.36,
-  dist: 4.8,
-  focal: 810,
+  yaw: -0.34,
+  pitch: 0.28,
+  dist: 4.35,
+  focal: 820,
   cx: 830,
-  cy: 320,
+  cy: 350,
 };
 
 export const DEFAULT_MOBILE_CAMERA: Camera3D = {
-  yaw: -0.44,
-  pitch: 0.34,
-  dist: 3.9,
-  focal: 780,
-  cx: 600,
-  cy: 345,
+  yaw: -0.32,
+  pitch: 0.26,
+  dist: 3.75,
+  focal: 500,
+  cx: 316,
+  cy: 225,
 };
 
 export interface ManifoldSlice {
@@ -175,6 +175,7 @@ export function renderManifoldFrame(
   data: ManifoldData,
   cam: Camera3D,
   sweep = 1,
+  flipX = 960,
 ): ManifoldFrame {
   const s = Math.max(0.02, Math.min(1, sweep));
   const yTop = 0.84;
@@ -300,10 +301,10 @@ export function renderManifoldFrame(
   const peakPoint = peakPts[peakPts.length - 1];
   const peakPlanePoint = peakPlanePts[peakPlanePts.length - 1];
 
-  const flipLeft = peakPoint.x > 960;
+  const flipLeft = peakPoint.x > flipX;
   const dir = flipLeft ? -1 : 1;
   const elbowX = peakPoint.x + dir * 20;
-  const elbowY = Math.max(48, peakPoint.y - 58);
+  const elbowY = Math.max(48, peakPoint.y - 52);
   const endX = elbowX + dir * 22;
   const peakLeaderD = `M${peakPoint.x.toFixed(1)} ${peakPoint.y.toFixed(1)}L${elbowX.toFixed(1)} ${elbowY.toFixed(1)}L${endX.toFixed(1)} ${elbowY.toFixed(1)}`;
 

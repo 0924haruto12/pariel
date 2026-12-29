@@ -64,6 +64,7 @@ function mountStage3D(stage: HTMLElement, usingWasm: boolean): void {
   const peakRing = svg.querySelector<SVGCircleElement>("[data-layer='peak'] circle.s3d-peak-ring");
   const peakDot = svg.querySelector<SVGCircleElement>("[data-layer='peak'] circle.s3d-peak-dot");
   const peakLeader = svg.querySelector<SVGPathElement>("[data-layer='peak'] path.s3d-leader");
+  const peakBg = svg.querySelector<SVGRectElement>("[data-layer='peak'] rect.s3d-callout-bg");
   const peakValText = svg.querySelector<SVGTextElement>("[data-layer='peak'] text.s3d-peak-value");
   const peakSubText = svg.querySelector<SVGTextElement>("[data-layer='peak'] text.s3d-peak-sub");
 
@@ -106,6 +107,7 @@ function mountStage3D(stage: HTMLElement, usingWasm: boolean): void {
 
   const render = (now: number) => {
     const mobile = isMobile();
+    svg.setAttribute("viewBox", mobile ? "0 0 640 420" : "0 0 1200 720");
     svg.setAttribute("preserveAspectRatio", mobile ? "xMidYMid meet" : "xMidYMid slice");
     const camCfg = baseCam();
 
@@ -132,6 +134,7 @@ function mountStage3D(stage: HTMLElement, usingWasm: boolean): void {
         cy: camCfg.cy,
       },
       sweep,
+      mobile ? 480 : 960,
     );
 
     frame.cageLines.forEach((d, i) => cagePaths[i]?.setAttribute("d", d));
@@ -192,6 +195,14 @@ function mountStage3D(stage: HTMLElement, usingWasm: boolean): void {
     peakDot?.setAttribute("cy", frame.peakPoint.y.toFixed(1));
     peakLeader?.setAttribute("d", frame.peakLeaderD);
 
+    if (peakBg) {
+      const bx =
+        frame.peakLabelAnchor.align === "end"
+          ? frame.peakLabelAnchor.x - 146
+          : frame.peakLabelAnchor.x - 8;
+      peakBg.setAttribute("x", bx.toFixed(1));
+      peakBg.setAttribute("y", (frame.peakLabelAnchor.y - 31).toFixed(1));
+    }
     if (peakValText) {
       peakValText.setAttribute("x", frame.peakLabelAnchor.x.toFixed(1));
       peakValText.setAttribute("y", (frame.peakLabelAnchor.y - 4).toFixed(1));

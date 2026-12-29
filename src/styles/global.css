@@ -611,11 +611,16 @@ main {
 /* Summary Banner */
 .summary-banner {
   padding: 18px 20px;
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, var(--surface-elevated), var(--surface) 60%);
   border: 1px solid var(--border-strong);
   border-left: 2px solid var(--accent-gold);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 26px -16px rgba(0, 0, 0, 0.72);
   margin-bottom: 16px;
+}
+
+[data-theme="light"] .summary-banner {
+  box-shadow: inset 0 1px 0 #ffffff, 0 8px 20px -14px rgba(10, 10, 12, 0.14);
 }
 
 .pill-group {
@@ -704,8 +709,13 @@ main {
   border-left: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 24px -16px rgba(0, 0, 0, 0.7);
   overflow: hidden;
   margin-bottom: 16px;
+}
+
+[data-theme="light"] .kpi-grid {
+  box-shadow: inset 0 1px 0 #ffffff, 0 8px 20px -14px rgba(10, 10, 12, 0.1);
 }
 
 .kpi-card {
@@ -761,9 +771,15 @@ main {
 .table-card {
   padding: 18px 20px;
   border-radius: var(--radius-md);
-  background: var(--surface);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-elevated) 55%, var(--surface)), var(--surface) 44%);
   border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 26px -16px rgba(0, 0, 0, 0.72);
   margin-bottom: 16px;
+}
+
+[data-theme="light"] .chart-card,
+[data-theme="light"] .table-card {
+  box-shadow: inset 0 1px 0 #ffffff, 0 8px 22px -14px rgba(10, 10, 12, 0.12);
 }
 
 .chart-card-head {
@@ -822,16 +838,24 @@ main {
 }
 
 .bar3d-label {
-  font-size: 11px;
+  font-size: 12px;
   fill: var(--text-secondary);
 }
 
 .bar3d-val {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   fill: var(--text);
   font-variant-numeric: tabular-nums;
+}
+
+.bar3d-shadow {
+  fill: rgba(0, 0, 0, 0.36);
+}
+
+[data-theme="light"] .bar3d-shadow {
+  fill: rgba(10, 10, 12, 0.1);
 }
 
 .bar3d-std .b3-front {
@@ -984,9 +1008,39 @@ main {
   stop-opacity: 0;
 }
 
+.svg-depth-wall {
+  fill: rgba(255, 255, 255, 0.025);
+  stroke: var(--border);
+  stroke-width: 0.7;
+}
+
+.svg-depth-back {
+  fill: var(--bg);
+  fill-opacity: 0.38;
+  stroke: var(--border);
+  stroke-width: 0.7;
+}
+
+[data-theme="light"] .svg-depth-wall {
+  fill: rgba(10, 10, 12, 0.03);
+}
+
+[data-theme="light"] .svg-depth-back {
+  fill: var(--bg-subtle);
+  fill-opacity: 0.65;
+}
+
+.svg-end-bg {
+  fill: var(--bg);
+  fill-opacity: 0.9;
+  stroke: var(--accent-gold);
+  stroke-opacity: 0.45;
+  stroke-width: 0.8;
+}
+
 .svg-end-label {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 500;
   fill: var(--accent-gold);
   font-variant-numeric: tabular-nums;
@@ -1061,20 +1115,20 @@ main {
 
 .data-table th,
 .data-table td {
-  padding: 9px 12px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
 
 .data-table td.is-num {
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   letter-spacing: -0.015em;
 }
 
 .data-table th {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   font-weight: 500;
   letter-spacing: 0.04em;
   color: var(--text-secondary);
@@ -1089,6 +1143,12 @@ main {
   z-index: 1;
   background: var(--surface);
   border-right: 1px solid var(--border);
+  box-shadow: 4px 0 10px -6px rgba(0, 0, 0, 0.52);
+}
+
+[data-theme="light"] .data-table th:first-child,
+[data-theme="light"] .data-table td:first-child {
+  box-shadow: 4px 0 10px -6px rgba(10, 10, 12, 0.14);
 }
 
 .data-table th:first-child {
@@ -1097,39 +1157,63 @@ main {
 }
 
 .data-table td.has-bar {
-  background-image: linear-gradient(
-    to left,
-    color-mix(in srgb, var(--accent-blue) 12%, transparent) var(--bar, 0%),
-    transparent var(--bar, 0%)
-  );
+  background-image:
+    linear-gradient(
+      to left,
+      rgba(255, 255, 255, 0.12) var(--bar, 0%),
+      transparent var(--bar, 0%)
+    ),
+    linear-gradient(
+      to left,
+      color-mix(in srgb, var(--accent-blue) 15%, transparent) var(--bar, 0%),
+      transparent var(--bar, 0%)
+    );
   background-repeat: no-repeat;
-  background-size: 100% calc(100% - 6px);
-  background-position: center;
+  background-size: 100% 1px, 100% calc(100% - 8px);
+  background-position: left 4px, left center;
 }
 
 .data-table td.has-bar.is-bar-peak {
-  background-image: linear-gradient(
-    to left,
-    color-mix(in srgb, var(--accent-gold) 18%, transparent) var(--bar, 0%),
-    transparent var(--bar, 0%)
-  );
+  background-image:
+    linear-gradient(
+      to left,
+      color-mix(in srgb, var(--accent-gold) 55%, transparent) var(--bar, 0%),
+      transparent var(--bar, 0%)
+    ),
+    linear-gradient(
+      to left,
+      color-mix(in srgb, var(--accent-gold) 20%, transparent) var(--bar, 0%),
+      transparent var(--bar, 0%)
+    );
   color: var(--accent-gold);
 }
 
 .data-table td.has-bar.is-bar-neg {
-  background-image: linear-gradient(
-    to left,
-    color-mix(in srgb, var(--accent-coral) 16%, transparent) var(--bar, 0%),
-    transparent var(--bar, 0%)
-  );
+  background-image:
+    linear-gradient(
+      to left,
+      color-mix(in srgb, var(--accent-coral) 45%, transparent) var(--bar, 0%),
+      transparent var(--bar, 0%)
+    ),
+    linear-gradient(
+      to left,
+      color-mix(in srgb, var(--accent-coral) 18%, transparent) var(--bar, 0%),
+      transparent var(--bar, 0%)
+    );
 }
 
 .data-table td.has-bar.is-bar-pos {
-  background-image: linear-gradient(
-    to left,
-    color-mix(in srgb, var(--accent-blue) 14%, transparent) var(--bar, 0%),
-    transparent var(--bar, 0%)
-  );
+  background-image:
+    linear-gradient(
+      to left,
+      color-mix(in srgb, var(--accent-blue) 42%, transparent) var(--bar, 0%),
+      transparent var(--bar, 0%)
+    ),
+    linear-gradient(
+      to left,
+      color-mix(in srgb, var(--accent-blue) 17%, transparent) var(--bar, 0%),
+      transparent var(--bar, 0%)
+    );
 }
 
 .data-table tbody tr:hover td {
@@ -1995,8 +2079,8 @@ main {
 
 .s3d-y-text {
   font-family: var(--font-mono);
-  font-size: 9.5px;
-  fill: var(--text-muted);
+  font-size: 11px;
+  fill: var(--text-secondary);
   letter-spacing: 0.03em;
 }
 
@@ -2009,8 +2093,8 @@ main {
 
 .s3d-axis-text {
   font-family: var(--font-mono);
-  font-size: 10px;
-  fill: var(--text-muted);
+  font-size: 11.5px;
+  fill: var(--text-secondary);
   letter-spacing: 0.04em;
 }
 
@@ -2034,7 +2118,7 @@ main {
 
 .s3d-zero-text {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   fill: var(--text-secondary);
 }
 
@@ -2159,12 +2243,20 @@ main {
   fill: none;
   stroke: var(--accent-gold);
   stroke-width: 0.9;
-  stroke-opacity: 0.7;
+  stroke-opacity: 0.75;
+}
+
+.s3d-callout-bg {
+  fill: var(--bg);
+  fill-opacity: 0.9;
+  stroke: var(--accent-gold);
+  stroke-opacity: 0.45;
+  stroke-width: 0.85;
 }
 
 .s3d-peak-value {
   font-family: var(--font-mono);
-  font-size: 32px;
+  font-size: 30px;
   font-weight: 500;
   fill: var(--accent-gold);
   letter-spacing: -0.04em;
@@ -2175,6 +2267,18 @@ main {
   font-size: 10px;
   fill: var(--text-secondary);
   letter-spacing: 0.02em;
+}
+
+@media (max-width: 899px) {
+  .s3d-axis-text,
+  .s3d-y-text,
+  .s3d-zero-text {
+    font-size: 13px;
+  }
+
+  .s3d-peak-value {
+    font-size: 27px;
+  }
 }
 
 /* /tools/ 3D optimization surface header */
@@ -2199,7 +2303,24 @@ main {
   padding: 14px 14px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--surface);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-elevated) 55%, var(--surface)), var(--surface) 48%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 28px -16px rgba(0, 0, 0, 0.75);
+}
+
+[data-theme="light"] .optim-3d-wrap {
+  box-shadow: inset 0 1px 0 #ffffff, 0 8px 22px -14px rgba(10, 10, 12, 0.12);
+}
+
+.optim-svg .s3d-axis-text {
+  font-size: 12.5px;
+  fill: var(--text-secondary);
+}
+
+.optim-lbl-bg {
+  fill: var(--bg);
+  fill-opacity: 0.88;
+  stroke: var(--border-strong);
+  stroke-width: 0.7;
 }
 
 .optim-svg {
@@ -2232,8 +2353,8 @@ main {
 .optim-quad {
   fill: var(--accent-blue);
   stroke: var(--accent-blue);
-  stroke-width: 0.45;
-  stroke-opacity: 0.28;
+  stroke-width: 0.55;
+  stroke-opacity: 0.34;
   stroke-linejoin: round;
 }
 
@@ -2590,10 +2711,15 @@ main {
 }
 
 .exhibit {
-  padding: 26px 28px 22px;
+  padding: 24px 26px 20px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-elevated) 55%, var(--surface)), var(--surface) 44%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 14px 30px -18px rgba(0, 0, 0, 0.76);
+}
+
+[data-theme="light"] .exhibit {
+  box-shadow: inset 0 1px 0 #ffffff, 0 8px 24px -14px rgba(10, 10, 12, 0.12);
 }
 
 .exhibit svg {
@@ -2650,62 +2776,106 @@ main {
   overflow: visible;
 }
 
-/* Exhibit 01: 3D Isometric Leakage Monoliths */
+.ex-ruler-grid {
+  stroke: var(--border);
+  stroke-width: 0.8;
+}
+
+.ex-ruler-zero {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+.ex-ruler-base {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.exhibit .ex-ruler-text {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  fill: var(--text-secondary);
+}
+
+.exhibit .ex-row-lbl {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  fill: var(--text);
+}
+
+.ex-track {
+  fill: var(--bg-subtle);
+  stroke: var(--border);
+  stroke-width: 0.6;
+}
+
+.ex-shadow {
+  fill: rgba(0, 0, 0, 0.36);
+}
+
+[data-theme="light"] .ex-shadow {
+  fill: rgba(10, 10, 12, 0.1);
+}
+
+.ex-badge-bg {
+  fill: var(--bg);
+  fill-opacity: 0.92;
+  stroke: var(--accent-gold);
+  stroke-opacity: 0.55;
+  stroke-width: 0.85;
+}
+
+/* Exhibit 01: 2.5D Extruded Leakage Monoliths */
 .ex-mono.is-bad .ex-face-front {
   fill: var(--accent-coral);
-  fill-opacity: 0.68;
+  fill-opacity: 0.78;
 }
 .ex-mono.is-bad .ex-face-top {
-  fill: color-mix(in srgb, var(--accent-coral) 84%, #ffffff);
-  fill-opacity: 0.92;
+  fill: color-mix(in srgb, var(--accent-coral) 82%, #ffffff);
 }
 .ex-mono.is-bad .ex-face-side {
   fill: var(--accent-coral);
-  fill-opacity: 0.44;
+  fill-opacity: 0.45;
 }
 
 .ex-mono.is-oot .ex-face-front {
   fill: var(--accent-blue);
-  fill-opacity: 0.76;
+  fill-opacity: 0.8;
 }
 .ex-mono.is-oot .ex-face-top {
   fill: var(--accent-blue);
-  fill-opacity: 0.96;
 }
 .ex-mono.is-oot .ex-face-side {
   fill: var(--accent-blue);
-  fill-opacity: 0.46;
+  fill-opacity: 0.48;
 }
 
 .ex-ref-wall {
   fill: var(--accent-gold);
-  fill-opacity: 0.09;
+  fill-opacity: 0.1;
   stroke: none;
 }
 
 .ex-ref-edge {
   fill: none;
   stroke: var(--accent-gold);
-  stroke-width: 1.1;
+  stroke-width: 1.2;
   stroke-dasharray: 3 4;
 }
 
 .exhibit .ex-ref-text {
   font-family: var(--font-mono);
-  font-size: 10px;
-  fill: var(--accent-gold);
-}
-
-.exhibit .ex-bar-lbl {
-  font-family: var(--font-mono);
   font-size: 10.5px;
-  fill: var(--text-secondary);
+  font-weight: 500;
+  fill: var(--accent-gold);
 }
 
 .exhibit .ex-bar-val {
   font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .exhibit .ex-bar-val.is-bad {
@@ -2716,7 +2886,7 @@ main {
   fill: var(--accent-blue);
 }
 
-/* Exhibit 02: 3D Calibration Wafer */
+/* Exhibit 02: 3D Embossed Calibration Wafer */
 .ex-wafer-front {
   fill: var(--bg-subtle);
   stroke: var(--border-strong);
@@ -2732,17 +2902,25 @@ main {
 .ex-wafer-top {
   fill: var(--surface-elevated);
   stroke: var(--border-strong);
-  stroke-width: 0.8;
+  stroke-width: 0.9;
+}
+
+.ex-tile-depth {
+  fill: rgba(0, 0, 0, 0.32);
+}
+
+[data-theme="light"] .ex-tile-depth {
+  fill: rgba(10, 10, 12, 0.12);
 }
 
 .ex-tile.is-exact {
   fill: var(--accent-blue);
-  fill-opacity: 0.9;
+  fill-opacity: 0.92;
 }
 
 .ex-tile.is-near {
   fill: var(--accent-gold);
-  fill-opacity: 0.72;
+  fill-opacity: 0.82;
 }
 
 .ex-tile.is-bad {
@@ -2753,10 +2931,10 @@ main {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 18px;
-  margin-top: 14px;
+  margin-top: 12px;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
-  color: var(--text-muted);
+  font-size: 0.74rem;
+  color: var(--text-secondary);
 }
 
 .ex-legend span {
@@ -2778,7 +2956,7 @@ main {
 
 .ex-legend i.is-near {
   background: var(--accent-gold);
-  opacity: 0.78;
+  opacity: 0.85;
 }
 
 .ex-legend i.is-shared {
@@ -2787,13 +2965,39 @@ main {
 
 .ex-legend i.is-single {
   background: var(--accent-blue);
-  opacity: 0.55;
+  opacity: 0.65;
 }
 
-/* Exhibit 03: 3D E[max] Curve */
+/* Exhibit 03: 2.5D Depth-Box E[max] Curve */
+.ex-box-back {
+  fill: var(--bg);
+  fill-opacity: 0.38;
+  stroke: var(--border);
+  stroke-width: 0.7;
+}
+
+[data-theme="light"] .ex-box-back {
+  fill: var(--bg-subtle);
+  fill-opacity: 0.65;
+}
+
+.ex-curve-depth {
+  fill: none;
+  stroke: var(--accent-blue);
+  stroke-width: 1.5;
+  stroke-opacity: 0.28;
+}
+
+.ex-curve-depth-amber {
+  fill: none;
+  stroke: var(--accent-gold);
+  stroke-width: 1.6;
+  stroke-opacity: 0.32;
+}
+
 .ex-luck-sub-top {
   stop-color: var(--accent-blue);
-  stop-opacity: 0.2;
+  stop-opacity: 0.22;
 }
 
 .ex-luck-sub-bot {
@@ -2804,52 +3008,74 @@ main {
 .ex-luck-sub {
   fill: none;
   stroke: var(--accent-blue);
-  stroke-width: 1.9;
+  stroke-width: 2.1;
   stroke-linejoin: round;
 }
 
 .exhibit .ex-luck-callout {
   font-family: var(--font-mono);
   font-size: 10.5px;
+  font-weight: 500;
   fill: var(--accent-gold);
 }
 
-/* Exhibit 04: 3D Stacked Probability Decks */
+/* Exhibit 04: 2.5D Extruded Probability Slabs */
 .ex-deck {
   fill: var(--bg-subtle);
-  fill-opacity: 0.85;
-  stroke: var(--border-strong);
-  stroke-width: 0.7;
-}
-
-.ex-deck-lip {
-  fill: var(--bg);
   stroke: var(--border);
   stroke-width: 0.6;
 }
 
-.ex-seg {
-  fill: var(--accent-blue);
-  fill-opacity: 0.52;
+.ex-deck-top {
+  fill: var(--surface-elevated);
+  fill-opacity: 0.85;
+  stroke: var(--border);
+  stroke-width: 0.5;
 }
 
-.ex-seg.is-shared {
+.ex-deck-side {
+  fill: var(--bg);
+  stroke: var(--border);
+  stroke-width: 0.5;
+}
+
+.ex-seg3d .ex-seg-front {
+  fill: var(--accent-blue);
+  fill-opacity: 0.58;
+}
+.ex-seg3d .ex-seg-top {
+  fill: var(--accent-blue);
+  fill-opacity: 0.8;
+}
+.ex-seg3d .ex-seg-side {
+  fill: var(--accent-blue);
+  fill-opacity: 0.38;
+}
+
+.ex-seg3d.is-shared .ex-seg-front {
   fill: var(--accent-gold);
-  fill-opacity: 0.88;
+  fill-opacity: 0.92;
+}
+.ex-seg3d.is-shared .ex-seg-top {
+  fill: color-mix(in srgb, var(--accent-gold) 80%, #ffffff);
+}
+.ex-seg3d.is-shared .ex-seg-side {
+  fill: var(--accent-gold);
+  fill-opacity: 0.48;
 }
 
 .ex-beam {
   fill: none;
   stroke: var(--accent-gold);
   stroke-width: 0.9;
-  stroke-opacity: 0.34;
+  stroke-opacity: 0.36;
   stroke-dasharray: 2 3;
 }
 
 .exhibit .ex-deck-lbl {
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  fill: var(--text-secondary);
+  font-size: 11.5px;
+  fill: var(--text);
 }
 
 /* Home: hairline architectural engine matrix */

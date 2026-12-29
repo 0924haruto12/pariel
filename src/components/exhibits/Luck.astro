@@ -1,89 +1,56 @@
 ---
 import { luckCurve } from "../../lib/exhibits";
-import { curtainPath, polylinePath, projectPoint } from "../../lib/svg3d";
 
 const { points, crossing } = luckCurve();
+const w = 540;
+const h = 238;
+const padL = 50;
+const padR = 26;
+const padT = 30;
+const padB = 34;
+const dx = 12;
+const dy = -9;
+
 const lastLog = Math.log10(points[points.length - 1].tried);
 const lo = 0.75;
 const hi = 1.3;
-
-const cam = { yaw: -0.44, pitch: 0.34, dist: 4.7, focal: 620, cx: 348, cy: 118 };
-const X = (tried: number) => -1.15 + (Math.log10(tried) / lastLog) * 2.3;
-const Y = (best: number) => -0.52 + ((best - lo) / (hi - lo)) * 1.08;
-const yFloor = Y(lo);
+const X = (tried: number) => padL + (Math.log10(tried) / lastLog) * (w - padL - padR - dx);
+const Y = (best: number) => padT + ((hi - best) / (hi - lo)) * (h - padT - padB);
+const xRight = w - padR - dx;
+const yBot = h - padB;
 const yZero = Y(1.0);
 
-const floorLines: string[] = [];
+const subPts = [
+  ...points.filter((p) => p.tried < crossing).map((p) => [X(p.tried), Y(p.best)] as [number, number]),
+  [X(crossing), yZero] as [number, number],
+];
+const superPts = [
+  [X(crossing), yZero] as [number, number],
+  ...points.filter((p) => p.tried > crossing).map((p) => [X(p.tried), Y(p.best)] as [number, number]),
+];
+const toLine = (pts: Array<[number, number]>) =>
+  pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
+
+const subLine = toLine(subPts);
+const superLine = toLine(superPts);
+const subArea = `${subLine}L${subPts[subPts.length - 1][0].toFixed(1)} ${yBot.toFixed(1)}L${subPts[0][0].toFixed(1)} ${yBot.toFixed(1)}Z`;
+const superArea = `${superLine}L${superPts[superPts.length - 1][0].toFixed(1)} ${yZero.toFixed(1)}L${superPts[0][0].toFixed(1)} ${yZero.toFixed(1)}Z`;
+
+const glassShelf = `M${padL} ${yZero.toFixed(1)}L${padL + dx} ${(yZero + dy).toFixed(1)}H${xRight + dx}L${xRight} ${yZero.toFixed(1)}Z`;
+const floorWall = `M${padL} ${yBot}L${padL + dx} ${yBot + dy}H${xRight + dx}L${xRight} ${yBot}Z`;
+const leftWall = `M${padL} ${padT}L${padL + dx} ${padT + dy}V${yBot + dy}L${padL} ${yBot}Z`;
+const backBox = `M${padL + dx} ${padT + dy}H${xRight + dx}V${yBot + dy}H${padL + dx}Z`;
+
 const ticks = [1, 10, 100, 1000, 10000];
-for (const t of ticks) {
-  const x = X(t);
-  floorLines.push(
-    polylinePath([
-      projectPoint({ x, y: yFloor, z: -0.55 }, cam),
-      projectPoint({ x, y: yFloor, z: 0.55 }, cam),
-    ]),
-  );
-}
-for (const z of [-0.55, 0, 0.55]) {
-  floorLines.push(
-    polylinePath([
-      projectPoint({ x: -1.15, y: yFloor, z }, cam),
-      projectPoint({ x: 1.15, y: yFloor, z }, cam),
-    ]),
-  );
-}
-
-// Back wall Y elevation lines
-const backWallLines = [0.8, 1.0, 1.2].map((v) => ({
-  d: polylinePath([
-    projectPoint({ x: -1.15, y: Y(v), z: -0.55 }, cam),
-    projectPoint({ x: 1.15, y: Y(v), z: -0.55 }, cam),
-  ]),
-  lbl: projectPoint({ x: -1.23, y: Y(v), z: -0.55 }, cam),
-  text: `${Math.round(v * 100)}%`,
-}));
-const backPillars = [-1.15, 1.15].map((x) =>
-  polylinePath([
-    projectPoint({ x, y: yFloor, z: -0.55 }, cam),
-    projectPoint({ x, y: Y(hi), z: -0.55 }, cam),
-  ]),
-);
-
-// Translucent horizontal 100% break-even slab
-const slabPts = [
-  projectPoint({ x: -1.15, y: yZero, z: -0.55 }, cam),
-  projectPoint({ x: 1.15, y: yZero, z: -0.55 }, cam),
-  projectPoint({ x: 1.15, y: yZero, z: 0.55 }, cam),
-  projectPoint({ x: -1.15, y: yZero, z: 0.55 }, cam),
-];
-const slabFrontEdge = polylinePath([slabPts[3], slabPts[2]]);
-
-// Split curve cleanly at crossing (E[max ROI] = 100%)
-const subVecs = points.filter((p) => p.tried < crossing).map((p) => ({ x: X(p.tried), y: Y(p.best), z: 0 }));
-const crossVec = { x: X(crossing), y: yZero, z: 0 };
-subVecs.push(crossVec);
-
-const superVecs = [
-  crossVec,
-  ...points.filter((p) => p.tried > crossing).map((p) => ({ x: X(p.tried), y: Y(p.best), z: 0 })),
-];
-
-const subTop = subVecs.map((v) => projectPoint(v, cam));
-const subBase = subVecs.map((v) => projectPoint({ x: v.x, y: yFloor, z: 0 }, cam));
-const superTop = superVecs.map((v) => projectPoint(v, cam));
-const superBase = superVecs.map((v) => projectPoint({ x: v.x, y: yZero, z: 0 }, cam));
-
-const crossPt = projectPoint(crossVec, cam);
-const crossFloorPt = projectPoint({ x: crossVec.x, y: yFloor, z: 0 }, cam);
-const calloutX = crossPt.x + 18;
-const calloutY = crossPt.y - 50;
-const leaderD = `M${crossPt.x.toFixed(1)} ${crossPt.y.toFixed(1)}L${calloutX.toFixed(1)} ${calloutY.toFixed(1)}H${(calloutX + 24).toFixed(1)}`;
+const cx = X(crossing);
+const calloutX = cx + 16;
+const calloutY = Math.max(24, yZero - 54);
 ---
 
 <p class="ex-figure"><strong>{crossing}<small>試行</small></strong><span>で E[max ROI] &gt; 100%</span></p>
 <svg
   class="ex-svg-3d"
-  viewBox="0 0 680 264"
+  viewBox={`0 0 ${w} ${h}`}
   role="img"
   aria-label={`条件を${crossing}個試すと、見かけの最高回収率の平均が100%を超える`}
 >
@@ -98,55 +65,60 @@ const leaderD = `M${crossPt.x.toFixed(1)} ${crossPt.y.toFixed(1)}L${calloutX.toF
     </linearGradient>
   </defs>
 
-  <g>
-    {backPillars.map((d) => <path class="s3d-cage" d={d} />)}
-    {backWallLines.map((l) => (
+  {/* Recessed 2.5D architectural depth box */}
+  <path class="svg-depth-wall" d={leftWall} />
+  <path class="svg-depth-wall" d={floorWall} />
+  <path class="ex-box-back" d={backBox} />
+
+  {/* Clean horizontal Y ticks & vertical X ticks */}
+  {[0.8, 1.0, 1.2].map((v) => {
+    const yy = Y(v);
+    return (
       <g>
-        <path class="s3d-cage" d={l.d} />
-        <text class="s3d-y-text" x={l.lbl.x.toFixed(1)} y={(l.lbl.y + 3).toFixed(1)} text-anchor="end">{l.text}</text>
+        <line class={v === 1 ? "ex-ruler-zero" : "ex-ruler-grid"} x1={padL + dx} x2={xRight + dx} y1={(yy + dy).toFixed(1)} y2={(yy + dy).toFixed(1)} />
+        <line class="ex-ruler-grid" x1={padL} x2={padL + dx} y1={yy.toFixed(1)} y2={(yy + dy).toFixed(1)} />
+        <text class="ex-ruler-text" x={padL - 8} y={(yy + 4).toFixed(1)} text-anchor="end">{Math.round(v * 100)}%</text>
       </g>
-    ))}
-    {floorLines.map((d) => <path class="s3d-floor" d={d} />)}
-    {ticks.map((t) => {
-      const pt = projectPoint({ x: X(t), y: yFloor - 0.04, z: 0.62 }, cam);
-      return (
-        <text class="s3d-axis-text" x={pt.x.toFixed(1)} y={(pt.y + 8).toFixed(1)} text-anchor="middle">
+    );
+  })}
+  {ticks.map((t) => {
+    const tx = X(t);
+    return (
+      <g>
+        <line class="ex-ruler-grid" x1={tx + dx} x2={tx + dx} y1={padT + dy} y2={yBot + dy} />
+        <line class="ex-ruler-grid" x1={tx} x2={tx + dx} y1={yBot} y2={yBot + dy} />
+        <text class="ex-ruler-text" x={tx.toFixed(1)} y={yBot + 20} text-anchor={t === 1 ? "start" : t === 10000 ? "end" : "middle"}>
           {t.toLocaleString("ja-JP")}
         </text>
-      );
-    })}
-  </g>
+      </g>
+    );
+  })}
 
-  {/* Translucent 100% break-even slab */}
-  <g>
-    <path class="s3d-zero-fill" d={polylinePath(slabPts, true)} />
-    <path class="s3d-zero-edge" d={slabFrontEdge} />
-  </g>
+  {/* 3D translucent 100% break-even glass shelf */}
+  <path class="ex-ref-wall" d={glassShelf} />
+  <line class="ex-ref-edge" x1={padL} x2={xRight} y1={yZero.toFixed(1)} y2={yZero.toFixed(1)} />
 
-  {/* Sub-100% ridge + curtain */}
-  <g>
-    <path d={curtainPath(subTop, subBase)} fill="url(#ex-luck-sub-grad)" />
-    <path class="ex-luck-sub" d={polylinePath(subTop)} />
-  </g>
+  {/* Sub-100% ridge + depth ribbon */}
+  <path d={subArea} fill="url(#ex-luck-sub-grad)" />
+  <path class="ex-curve-depth" d={subLine} transform={`translate(${(dx * 0.5).toFixed(1)},${(dy * 0.5).toFixed(1)})`} />
+  <path class="ex-luck-sub" d={subLine} />
 
-  {/* Super-100% amber ridge + curtain descending to 100% glass slab */}
-  <g>
-    <path d={curtainPath(superTop, superBase)} fill="url(#ex-luck-super-grad)" />
-    <path class="s3d-peak-halo" d={polylinePath(superTop)} />
-    <path class="s3d-peak" d={polylinePath(superTop)} />
-  </g>
+  {/* Super-100% amber ridge + glass-shelf curtain */}
+  <path d={superArea} fill="url(#ex-luck-super-grad)" />
+  <path class="ex-curve-depth-amber" d={superLine} transform={`translate(${(dx * 0.5).toFixed(1)},${(dy * 0.5).toFixed(1)})`} />
+  <path class="s3d-peak-halo" d={superLine} />
+  <path class="s3d-peak" d={superLine} />
 
-  {/* Crossing needle + reticle + callout */}
-  <g>
-    <path class="s3d-drop" d={polylinePath([crossPt, crossFloorPt])} />
-    <circle class="s3d-drop-dot" cx={crossFloorPt.x.toFixed(1)} cy={crossFloorPt.y.toFixed(1)} r="2.2" />
-    <circle class="s3d-peak-ring" cx={crossPt.x.toFixed(1)} cy={crossPt.y.toFixed(1)} r="8.5" />
-    <circle class="s3d-peak-dot" cx={crossPt.x.toFixed(1)} cy={crossPt.y.toFixed(1)} r="3.8" />
-    <path class="s3d-leader" d={leaderD} />
-    <text class="ex-luck-callout" x={(calloutX + 28).toFixed(1)} y={(calloutY + 4).toFixed(1)} text-anchor="start">
-      {crossing} 試行 · 100%
-    </text>
-  </g>
+  {/* Intersection needle + reticle + backed callout */}
+  <line class="s3d-drop" x1={cx.toFixed(1)} x2={cx.toFixed(1)} y1={yZero.toFixed(1)} y2={yBot} />
+  <circle class="s3d-drop-dot" cx={cx.toFixed(1)} cy={yBot} r="2.4" />
+  <circle class="s3d-peak-ring" cx={cx.toFixed(1)} cy={yZero.toFixed(1)} r="8" />
+  <circle class="s3d-peak-dot" cx={cx.toFixed(1)} cy={yZero.toFixed(1)} r="3.8" />
+  <path class="s3d-leader" d={`M${cx.toFixed(1)} ${yZero.toFixed(1)}L${calloutX.toFixed(1)} ${calloutY.toFixed(1)}H${(calloutX + 14).toFixed(1)}`} />
+  <rect class="ex-badge-bg" x={(calloutX + 16).toFixed(1)} y={(calloutY - 12).toFixed(1)} width="128" height="22" rx="2" />
+  <text class="ex-luck-callout" x={(calloutX + 80).toFixed(1)} y={(calloutY + 3).toFixed(1)} text-anchor="middle">
+    {crossing} 試行で 100% 超過
+  </text>
 </svg>
 <p class="ex-caption">
   E[ROI] = 80%、n = 300、平均オッズ 8.0、相関 ρ = 0.30 下の期待最大値（横軸：対数スケール試行回数）。

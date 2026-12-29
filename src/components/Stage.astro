@@ -135,6 +135,17 @@ const fiducial = (x: number, y: number) =>
           r="3.8"
         />
         <path class="s3d-leader" d={frame.peakLeaderD} />
+        <rect
+          class="s3d-callout-bg"
+          x={(frame.peakLabelAnchor.align === "end"
+            ? frame.peakLabelAnchor.x - 146
+            : frame.peakLabelAnchor.x - 8
+          ).toFixed(1)}
+          y={(frame.peakLabelAnchor.y - 31).toFixed(1)}
+          width="154"
+          height="50"
+          rx="2"
+        />
         <text
           class="s3d-peak-value"
           x={frame.peakLabelAnchor.x.toFixed(1)}
@@ -179,7 +190,7 @@ const fiducial = (x: number, y: number) =>
         <span>seed <strong data-hud-seed>{FIRST_SEED}</strong></span>
         <span data-hud-ms>—</span>
         <span class="is-peak">max <strong data-hud-peak>{frame.peakRoiPct}%</strong></span>
-        <span data-hud-angle>3D -26° / 21°</span>
+        <span data-hud-angle>3D -19° / 16°</span>
       </p>
       <p class="stage-result-line" data-stage-result>ドラッグで3D回転</p>
     </div>

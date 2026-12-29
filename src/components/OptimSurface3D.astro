@@ -28,7 +28,7 @@ const frame = buildOptimSurface3D(cam, 1);
         <path
           class="optim-quad"
           d={q.d}
-          fill-opacity={(0.08 + q.shade * 0.44).toFixed(3)}
+          fill-opacity={(0.12 + q.shade * 0.48).toFixed(3)}
         />
       ))}
     </g>
@@ -71,15 +71,27 @@ const frame = buildOptimSurface3D(cam, 1);
       />
     </g>
     <g data-optim-layer="labels">
-      {frame.axisLabels.map((lbl) => (
-        <text
-          class="s3d-axis-text"
-          x={lbl.x.toFixed(1)}
-          y={lbl.y.toFixed(1)}
-          text-anchor="middle"
-        >
-          {lbl.text}
-        </text>
+      {frame.axisLabels.map((lbl, i) => (
+        <g>
+          {i === 2 && (
+            <rect
+              class="optim-lbl-bg"
+              x={(lbl.x - 30).toFixed(1)}
+              y={(lbl.y - 11).toFixed(1)}
+              width="60"
+              height="16"
+              rx="2"
+            />
+          )}
+          <text
+            class="s3d-axis-text"
+            x={lbl.x.toFixed(1)}
+            y={lbl.y.toFixed(1)}
+            text-anchor="middle"
+          >
+            {lbl.text}
+          </text>
+        </g>
       ))}
     </g>
   </svg>

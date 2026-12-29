@@ -1,23 +1,23 @@
 ---
 import { defaultFinishOrders } from "../../lib/exhibits";
-import { polylinePath, projectPoint } from "../../lib/svg3d";
 
 const { names, orders } = defaultFinishOrders();
 const together = orders
   .filter((order) => order.hits.filter(Boolean).length >= 2)
   .reduce((sum, order) => sum + order.chance, 0);
 
-const cam = { yaw: -0.28, pitch: 0.42, dist: 4.3, focal: 760, cx: 368, cy: 136 };
-const xMin = -1.16;
-const xMax = 1.16;
-const zMin = -0.26;
-const zMax = 0.26;
-const deckSpanY = 0.92;
-const deckStep = names.length > 1 ? deckSpanY / (names.length - 1) : 0;
-const deckY = (r: number) => 0.46 - r * deckStep;
-const lipH = 0.032;
-
-const X = (p: number) => xMin + p * (xMax - xMin);
+const w = 540;
+const padL = 94;
+const padR = 20;
+const padT = 26;
+const rowPitch = 38;
+const barH = 18;
+const dx = 8;
+const dy = -6;
+const plotW = w - padL - padR - dx;
+const ruleY = padT + names.length * rowPitch + 12;
+const h = ruleY + 26;
+const X = (p: number) => padL + p * plotW;
 
 interface RunSeg {
   p0: number;
@@ -25,7 +25,7 @@ interface RunSeg {
   shared: boolean;
 }
 
-const decks = names.map((name, r) => {
+const lanes = names.map((name, r) => {
   const segs: RunSeg[] = [];
   let cursor = 0;
   for (const order of orders) {
@@ -41,45 +41,10 @@ const decks = names.map((name, r) => {
     }
     cursor += order.chance;
   }
-
-  const y = deckY(r);
-  const deckTop = polylinePath(
-    [
-      projectPoint({ x: xMin, y, z: zMin }, cam),
-      projectPoint({ x: xMax, y, z: zMin }, cam),
-      projectPoint({ x: xMax, y, z: zMax }, cam),
-      projectPoint({ x: xMin, y, z: zMax }, cam),
-    ],
-    true,
-  );
-  const deckLip = polylinePath(
-    [
-      projectPoint({ x: xMin, y: y - lipH, z: zMax }, cam),
-      projectPoint({ x: xMax, y: y - lipH, z: zMax }, cam),
-      projectPoint({ x: xMax, y, z: zMax }, cam),
-      projectPoint({ x: xMin, y, z: zMax }, cam),
-    ],
-    true,
-  );
-  const lbl = projectPoint({ x: xMin - 0.1, y, z: 0 }, cam);
-  const renderedSegs = segs.map((seg) => ({
-    shared: seg.shared,
-    width: seg.p1 - seg.p0,
-    center: (seg.p0 + seg.p1) * 0.5,
-    top: polylinePath(
-      [
-        projectPoint({ x: X(seg.p0), y: y + 0.004, z: zMin }, cam),
-        projectPoint({ x: X(seg.p1), y: y + 0.004, z: zMin }, cam),
-        projectPoint({ x: X(seg.p1), y: y + 0.004, z: zMax }, cam),
-        projectPoint({ x: X(seg.p0), y: y + 0.004, z: zMax }, cam),
-      ],
-      true,
-    ),
-  }));
-  return { name: name.replaceAll(" - ", "-"), r, y, deckTop, deckLip, lbl, segs: renderedSegs };
+  return { name: name.replaceAll(" - ", "-"), y: padT + r * rowPitch, segs };
 });
 
-// Vertical correlation beams connecting top & bottom decks on the largest shared-hit intervals
+// Vertical correlation tie-beams across the largest shared-hit intervals
 const sharedTotals: Array<{ pMid: number; w: number }> = [];
 let scan = 0;
 for (const order of orders) {
@@ -91,42 +56,84 @@ for (const order of orders) {
 const beams = sharedTotals
   .sort((a, b) => b.w - a.w)
   .slice(0, 6)
-  .map((b) =>
-    polylinePath([
-      projectPoint({ x: X(b.pMid), y: deckY(names.length - 1), z: 0 }, cam),
-      projectPoint({ x: X(b.pMid), y: deckY(0), z: 0 }, cam),
-    ]),
-  );
+  .map((b) => X(b.pMid));
 
-// Paint bottom-to-top for strict 3D painter's order
-const orderedDecks = [...decks].reverse();
+const lastY = padT + (names.length - 1) * rowPitch + barH;
 ---
 
 <p class="ex-figure"><strong>{(100 * together).toFixed(0)}<small>%</small></strong><span>複数点同時的中の確率</span></p>
 <svg
   class="ex-svg-3d"
-  viewBox="0 0 680 264"
+  viewBox={`0 0 ${w} ${h}`}
   role="img"
   aria-label={`${orders.length}通りの着順ごとに、${names.length}点の買い目の当たり外れを並べた図`}
 >
-  <g>
-    {beams.map((d) => <path class="ex-beam" d={d} />)}
-  </g>
-  {orderedDecks.map((deck) => (
+  {/* Bottom probability mass ruler */}
+  {[0, 0.25, 0.5, 0.75, 1].map((p) => {
+    const tx = X(p);
+    return (
+      <g>
+        <line class="ex-ruler-grid" x1={tx.toFixed(1)} x2={tx.toFixed(1)} y1={padT - 8} y2={ruleY} />
+        <text class="ex-ruler-text" x={tx.toFixed(1)} y={ruleY + 18} text-anchor={p === 0 ? "start" : p === 1 ? "end" : "middle"}>
+          {Math.round(p * 100)}%
+        </text>
+      </g>
+    );
+  })}
+  <line class="ex-ruler-base" x1={padL} x2={padL + plotW + dx} y1={ruleY} y2={ruleY} />
+
+  {/* Correlation beams */}
+  {beams.map((bx) => (
+    <line class="ex-beam" x1={bx.toFixed(1)} x2={bx.toFixed(1)} y1={padT - 4} y2={lastY + 2} />
+  ))}
+
+  {/* Front-aligned 3D extruded probability slabs */}
+  {lanes.map((lane) => (
     <g>
-      <path class="ex-deck-lip" d={deck.deckLip} />
-      <path class="ex-deck" d={deck.deckTop} />
-      {deck.segs.map((seg) => (
-        <path class={seg.shared ? "ex-seg is-shared" : "ex-seg"} d={seg.top} />
-      ))}
-      <text class="ex-deck-lbl" x={deck.lbl.x.toFixed(1)} y={(deck.lbl.y + 4).toFixed(1)} text-anchor="end">
-        {deck.name}
+      <text class="ex-deck-lbl" x={padL - 10} y={lane.y + barH * 0.5 + 4} text-anchor="end">
+        {lane.name}
       </text>
+      {/* Cast shadow + slab base */}
+      <rect class="ex-shadow" x={padL + 2} y={lane.y + barH + 2} width={plotW} height="4" />
+      <polygon
+        class="ex-deck-top"
+        points={`${padL},${lane.y} ${padL + dx},${lane.y + dy} ${padL + plotW + dx},${lane.y + dy} ${padL + plotW},${lane.y}`}
+      />
+      <polygon
+        class="ex-deck-side"
+        points={`${padL + plotW},${lane.y} ${padL + plotW + dx},${lane.y + dy} ${padL + plotW + dx},${lane.y + barH + dy} ${padL + plotW},${lane.y + barH}`}
+      />
+      <rect class="ex-deck" x={padL} y={lane.y} width={plotW} height={barH} />
+
+      {/* Extruded hitting segments (shared segments raised slightly for 3D relief) */}
+      {lane.segs.map((seg) => {
+        const x0 = X(seg.p0);
+        const bw = Math.max(0.7, X(seg.p1) - x0);
+        const x1 = x0 + bw;
+        const raise = seg.shared ? -2 : 0;
+        const sy = lane.y + raise;
+        const cls = seg.shared ? "ex-seg3d is-shared" : "ex-seg3d";
+        return (
+          <g class={cls}>
+            <polygon
+              class="ex-seg-top"
+              points={`${x0.toFixed(2)},${sy} ${(x0 + dx).toFixed(2)},${sy + dy} ${(x1 + dx).toFixed(2)},${sy + dy} ${x1.toFixed(2)},${sy}`}
+            />
+            {bw >= 1.2 && (
+              <polygon
+                class="ex-seg-side"
+                points={`${x1.toFixed(2)},${sy} ${(x1 + dx).toFixed(2)},${sy + dy} ${(x1 + dx).toFixed(2)},${sy + barH + dy} ${x1.toFixed(2)},${sy + barH}`}
+              />
+            )}
+            <rect class="ex-seg-front" x={x0.toFixed(2)} y={sy} width={bw.toFixed(2)} height={barH} />
+          </g>
+        );
+      })}
     </g>
   ))}
 </svg>
 <div class="ex-legend">
   <span><i class="is-shared"></i>2点以上同時的中（{(100 * together).toFixed(1)}%）</span>
   <span><i class="is-single"></i>単独的中</span>
-  <span>8頭 {orders.length} 順列を確率幅で積層</span>
+  <span>8頭 {orders.length} 順列を確率幅で整列</span>
 </div>

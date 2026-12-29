@@ -20,6 +20,7 @@ function mountOptim3D(svg: SVGSVGElement): void {
   const headDot = svg.querySelector<SVGCircleElement>("[data-optim-layer='descent'] circle.s3d-peak-dot");
   const minRings = Array.from(svg.querySelectorAll<SVGCircleElement>("[data-optim-layer='descent'] circle.optim-min-ring"));
   const labelTexts = Array.from(svg.querySelectorAll<SVGTextElement>("[data-optim-layer='labels'] text"));
+  const minLblBg = svg.querySelector<SVGRectElement>("[data-optim-layer='labels'] rect.optim-lbl-bg");
 
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let yaw = BASE_YAW;
@@ -68,7 +69,7 @@ function mountOptim3D(svg: SVGSVGElement): void {
       const el = quadPaths[i];
       if (!el) return;
       el.setAttribute("d", q.d);
-      el.setAttribute("fill-opacity", (0.08 + q.shade * 0.44).toFixed(3));
+      el.setAttribute("fill-opacity", (0.12 + q.shade * 0.48).toFixed(3));
     });
 
     frame.stepDrops.forEach((sd, i) => {
@@ -99,6 +100,10 @@ function mountOptim3D(svg: SVGSVGElement): void {
       el.setAttribute("x", lbl.x.toFixed(1));
       el.setAttribute("y", lbl.y.toFixed(1));
       el.textContent = lbl.text;
+      if (i === 2 && minLblBg) {
+        minLblBg.setAttribute("x", (lbl.x - 30).toFixed(1));
+        minLblBg.setAttribute("y", (lbl.y - 11).toFixed(1));
+      }
     });
   };
 

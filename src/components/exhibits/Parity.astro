@@ -4,7 +4,6 @@ import { resolve } from "node:path";
 import { parityGaps } from "../../lib/exhibits";
 import { TOLERANCE } from "../../lib/goldenCheck";
 import { type QuantKernel, setQuantKernel, tsQuantKernel } from "../../lib/quantEngine";
-import { polylinePath, projectPoint } from "../../lib/svg3d";
 import * as wasm from "../../wasm/pariel_core.js";
 
 // ビルド時にも本物の WASM で照合する。
@@ -30,87 +29,60 @@ const cols = 24;
 const rows = Math.ceil(gaps.length / cols);
 const level = (gap: number) => (gap > TOLERANCE ? "bad" : gap === 0 ? "exact" : "near");
 
-const cam = { yaw: -0.34, pitch: 0.66, dist: 4.2, focal: 700, cx: 340, cy: 124 };
-const xMin = -1.36;
-const xMax = 1.36;
-const zMin = -0.74;
-const zMax = 0.74;
-const topY = 0.06;
-const botY = -0.1;
-const cw = (xMax - xMin) / cols;
-const ch = (zMax - zMin) / rows;
-const inset = 0.14;
+const w = 540;
+const h = 236;
+const plateX = 18;
+const plateY = 26;
+const pad = 12;
+const cell = 19;
+const plateW = pad * 2 + cols * cell;
+const plateH = pad * 2 + rows * cell * 0.72;
+const stepY = cell * 0.72;
+const depthX = 9;
+const depthY = 9;
 
-const frontWall = polylinePath(
-  [
-    projectPoint({ x: xMin, y: botY, z: zMax }, cam),
-    projectPoint({ x: xMax, y: botY, z: zMax }, cam),
-    projectPoint({ x: xMax, y: topY, z: zMax }, cam),
-    projectPoint({ x: xMin, y: topY, z: zMax }, cam),
-  ],
-  true,
-);
-const rightWall = polylinePath(
-  [
-    projectPoint({ x: xMax, y: botY, z: zMax }, cam),
-    projectPoint({ x: xMax, y: botY, z: zMin }, cam),
-    projectPoint({ x: xMax, y: topY, z: zMin }, cam),
-    projectPoint({ x: xMax, y: topY, z: zMax }, cam),
-  ],
-  true,
-);
-const waferTop = polylinePath(
-  [
-    projectPoint({ x: xMin, y: topY, z: zMin }, cam),
-    projectPoint({ x: xMax, y: topY, z: zMin }, cam),
-    projectPoint({ x: xMax, y: topY, z: zMax }, cam),
-    projectPoint({ x: xMin, y: topY, z: zMax }, cam),
-  ],
-  true,
-);
-
-const tiles = gaps.map((gap, i) => {
-  const c = i % cols;
-  const r = Math.floor(i / cols);
-  const x0 = xMin + (c + inset) * cw;
-  const x1 = xMin + (c + 1 - inset) * cw;
-  const z0 = zMin + (r + inset) * ch;
-  const z1 = zMin + (r + 1 - inset) * ch;
-  const d = polylinePath(
-    [
-      projectPoint({ x: x0, y: topY + 0.004, z: z0 }, cam),
-      projectPoint({ x: x1, y: topY + 0.004, z: z0 }, cam),
-      projectPoint({ x: x1, y: topY + 0.004, z: z1 }, cam),
-      projectPoint({ x: x0, y: topY + 0.004, z: z1 }, cam),
-    ],
-    true,
-  );
-  return { d, cls: `ex-tile is-${level(gap)}` };
-});
-
-const lblStart = projectPoint({ x: xMin, y: topY + 0.02, z: zMin - 0.05 }, cam);
-const lblEnd = projectPoint({ x: xMax, y: botY - 0.02, z: zMax + 0.14 }, cam);
-const lblTol = projectPoint({ x: xMin, y: botY - 0.02, z: zMax + 0.14 }, cam);
+const shadowPoly = `M${plateX + depthX + 4} ${plateY + plateH + depthY + 4}H${plateX + plateW + depthX + 4}V${plateY + depthY + 4}L${plateX + plateW + 4} ${plateY + 4}V${plateY + plateH + 4}H${plateX + 4}Z`;
+const rightWall = `M${plateX + plateW} ${plateY}L${plateX + plateW + depthX} ${plateY + depthY}V${plateY + plateH + depthY}L${plateX + plateW} ${plateY + plateH}Z`;
+const bottomWall = `M${plateX} ${plateY + plateH}H${plateX + plateW}L${plateX + plateW + depthX} ${plateY + plateH + depthY}H${plateX + depthX}Z`;
 ---
 
 <p class="ex-figure"><strong>{passed}<small> / {gaps.length}</small></strong><span>参照値一致</span></p>
 <svg
   class="ex-svg-3d"
-  viewBox="0 0 680 244"
+  viewBox={`0 0 ${w} ${h}`}
   role="img"
   aria-label={`${gaps.length}個の値のうち${passed}個が一致`}
 >
-  <path class="ex-wafer-front" d={frontWall} />
+  <text class="ex-ruler-text" x={plateX} y="16">#001</text>
+  <text class="ex-ruler-text" x={plateX + plateW} y="16" text-anchor="end">TOL ≤ 1e-9</text>
+
+  {/* Machined 3D wafer slab extrusion */}
+  <path class="ex-shadow" d={shadowPoly} />
   <path class="ex-wafer-side" d={rightWall} />
-  <path class="ex-wafer-top" d={waferTop} />
+  <path class="ex-wafer-front" d={bottomWall} />
+  <rect class="ex-wafer-top" x={plateX} y={plateY} width={plateW} height={plateH} rx="2" />
+
+  {/* 288 crisp beveled micro-blocks */}
   <g>
-    {tiles.map((tile) => (
-      <path class={tile.cls} d={tile.d} />
-    ))}
+    {gaps.map((gap, i) => {
+      const c = i % cols;
+      const r = Math.floor(i / cols);
+      const tx = plateX + pad + c * cell + 1.5;
+      const ty = plateY + pad + r * stepY + 1.2;
+      const tw = cell - 3.6;
+      const th = stepY - 3.0;
+      const cls = level(gap);
+      return (
+        <g>
+          <rect class="ex-tile-depth" x={(tx + 1.3).toFixed(1)} y={(ty + 1.4).toFixed(1)} width={tw.toFixed(1)} height={th.toFixed(1)} rx="1" />
+          <rect class={`ex-tile is-${cls}`} x={tx.toFixed(1)} y={ty.toFixed(1)} width={tw.toFixed(1)} height={th.toFixed(1)} rx="1" />
+        </g>
+      );
+    })}
   </g>
-  <text class="s3d-axis-text" x={lblStart.x.toFixed(1)} y={lblStart.y.toFixed(1)} text-anchor="start">#001</text>
-  <text class="s3d-axis-text" x={lblTol.x.toFixed(1)} y={(lblTol.y + 8).toFixed(1)} text-anchor="start">TOL ≤ 1e-9</text>
-  <text class="s3d-axis-text" x={lblEnd.x.toFixed(1)} y={(lblEnd.y + 8).toFixed(1)} text-anchor="end">#{gaps.length}</text>
+
+  <text class="ex-ruler-text" x={plateX + depthX} y={plateY + plateH + depthY + 18}>#265 – #{gaps.length}</text>
+  <text class="ex-ruler-text" x={plateX + plateW + depthX} y={plateY + plateH + depthY + 18} text-anchor="end">24 × {rows} grid</text>
 </svg>
 <div class="ex-legend">
   <span><i class="is-exact"></i>完全一致 {exact}</span>
