@@ -1,11 +1,10 @@
 <p align="center">
-  <img src="./public/og.png" alt="PARIEL — 予測をつくる。偶然を疑う。" width="100%" />
+  <img src="./public/og.png" alt="PARIEL — 数理最適化・統計検証の Rust / WebAssembly 実装" width="100%" />
 </p>
 
 <h1 align="center">PARIEL</h1>
 
 <p align="center">
-  <strong>予測をつくる。偶然を疑う。</strong><br />
   Technical notes and client-side Rust / WebAssembly engines for conditional logit MLE, portfolio optimization, temporal leakage analysis, cross-language parity testing, and statistical verification.
 </p>
 

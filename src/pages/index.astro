@@ -51,7 +51,7 @@ const numbers = [
 ];
 const siteOrigin = Astro.site?.origin ?? "https://pariel.0924h.com";
 const description =
-  "競馬の予測・検証システムを開発して得た技術を、実際のコードと動くデモで公開しています。情報の漏れを防ぐ学習、PythonからRustへの移植、偶然と実力の見分け方、資金配分の最適化。";
+  "競馬の予測・検証システムから抽出した、数理最適化・最尤推定・時系列リーク解析・統計検証の Rust / WebAssembly 実装と技術ノート。";
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "WebSite",
@@ -63,7 +63,7 @@ const jsonLd = {
 };
 ---
 
-<BaseLayout title="PARIEL｜予測をつくる。偶然を疑う。" description={description} canonicalPath="/" jsonLd={jsonLd}>
+<BaseLayout title="PARIEL｜数理最適化・統計検証の Rust / WebAssembly 実装" description={description} canonicalPath="/" jsonLd={jsonLd}>
   <Stage />
 
   <div class="container">

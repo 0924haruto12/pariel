@@ -1623,24 +1623,16 @@ main {
   padding-block: 56px 40px;
 }
 
-.stage-kicker {
-  margin: 0 0 14px;
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-  letter-spacing: 0.14em;
-  color: var(--accent-blue);
-}
-
 .stage-copy h1 {
-  margin: 0 0 22px;
-  font-size: clamp(2.7rem, 7.4vw, 6.4rem);
-  line-height: 1.08;
-  letter-spacing: -0.035em;
+  margin: 0 0 20px;
+  font-size: clamp(3.2rem, 8.8vw, 7.2rem);
+  line-height: 1;
+  letter-spacing: -0.04em;
 }
 
-.stage-copy p:not(.stage-kicker) {
+.stage-copy p {
   margin: 0 0 28px;
-  max-width: 27em;
+  max-width: 30em;
   font-size: clamp(1rem, 1.4vw, 1.14rem);
   color: var(--text);
 }
