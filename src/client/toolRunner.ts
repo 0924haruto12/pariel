@@ -31,7 +31,7 @@ function renderResultHtml(result: ToolResult, engineBadge = ""): string {
             const val = formatValue(f.value, f.kind);
             const suffix = f.unit && val !== "—" ? `<span class="kpi-unit">${esc(f.unit)}</span>` : "";
             const note = f.note ? `<p class="kpi-note">${esc(f.note)}</p>` : "";
-            return `<div class="kpi-card${toneClass}"><span class="kpi-label">${esc(f.label)}</span><div class="kpi-value">${esc(val)}${suffix}</div>${note}</div>`;
+            return `<div class="kpi-card${toneClass}" data-spotlight><span class="kpi-label">${esc(f.label)}</span><div class="kpi-value">${esc(val)}${suffix}</div>${note}</div>`;
           })
           .join("")}</div>`
       : "";
@@ -89,7 +89,7 @@ function renderResultHtml(result: ToolResult, engineBadge = ""): string {
       : "";
 
   const badgeHtml = engineBadge
-    ? `<span class="engine-badge">${esc(engineBadge)}</span>`
+    ? `<span class="engine-badge"><i class="live-dot" aria-hidden="true"></i>${esc(engineBadge)}</span>`
     : "";
 
   return `<div class="summary-banner"><div class="summary-head"><span class="summary-tag">結果</span>${badgeHtml}</div><p class="summary-text">${esc(result.summary)}</p></div>${factsHtml}${chartsHtml}${tablesHtml}${notesHtml}`;
@@ -328,6 +328,9 @@ function hydrateWorkspace(root: HTMLElement): void {
       const speedup = tsMs / Math.max(wasmMs, 1e-6);
       const fmtMs = (v: number) => (v < 0.01 ? "<0.01 ms" : `${v.toFixed(v < 1 ? 2 : 1)} ms`);
       const fmtGap = maxGap === 0 ? "0" : maxGap.toExponential(2);
+      const maxBar = Math.max(wasmMs, tsMs, 0.001);
+      const wasmPct = Math.max(3, (wasmMs / maxBar) * 100);
+      const tsPct = Math.max(3, (tsMs / maxBar) * 100);
       benchBox.innerHTML = `
         <div class="bench-head">
           <span class="summary-tag">LIVE BENCHMARK &amp; PARITY</span>
@@ -339,7 +342,19 @@ function hydrateWorkspace(root: HTMLElement): void {
           <div><dt>速度比 (TS/WASM)</dt><dd>${esc(speedup.toFixed(2))}×</dd></div>
           <div><dt>最大相対誤差 Δ (${count}値)</dt><dd>${esc(fmtGap)}</dd></div>
           <div><dt>バッチ回数</dt><dd>${batch} × 2</dd></div>
-        </dl>`;
+        </dl>
+        <div class="bench-bars" aria-hidden="true">
+          <div class="bench-bar-row">
+            <span>WASM</span>
+            <div class="bench-bar-track"><i class="is-wasm" style="width:${wasmPct.toFixed(1)}%"></i></div>
+            <code>${esc(fmtMs(wasmMs))}</code>
+          </div>
+          <div class="bench-bar-row">
+            <span>TypeScript</span>
+            <div class="bench-bar-track"><i class="is-ts" style="width:${tsPct.toFixed(1)}%"></i></div>
+            <code>${esc(fmtMs(tsMs))}</code>
+          </div>
+        </div>`;
     } catch (err) {
       const msg =
         err instanceof BadInputError ? err.message : "計測対象の入力値を確認してください。";

@@ -17,6 +17,12 @@ const defaultResult = runTool(tool, defaultRaw);
 
 <div class="tool-workspace" data-tool={tool.slug}>
   <aside class="tool-panel-input">
+    <div class="panel-head">
+      <span class="panel-tag">PARAMETERS</span>
+      {tool.usesWasm && (
+        <span class="panel-engine"><i class="live-dot" aria-hidden="true"></i>RUST / WASM</span>
+      )}
+    </div>
     <form data-tool-form novalidate>
       {tool.inputs.map((spec) => (
         <div class="field">
@@ -67,8 +73,8 @@ const defaultResult = runTool(tool, defaultRaw);
       <div class="form-actions">
         <button type="submit" class="btn-primary">実行</button>
         {tool.usesWasm && (
-          <button type="button" class="btn-ghost" data-action="benchmark">
-            WASM vs JS 計測
+          <button type="button" class="btn-bench" data-action="benchmark">
+            <i class="live-dot" aria-hidden="true"></i>WASM vs JS 計測
           </button>
         )}
         <div class="action-row">
@@ -104,7 +110,7 @@ const defaultResult = runTool(tool, defaultRaw);
           {defaultResult.facts.map((f) => {
             const val = formatValue(f.value, f.kind);
             return (
-              <div class={`kpi-card${f.tone ? ` tone-${f.tone}` : ""}`}>
+              <div class={`kpi-card${f.tone ? ` tone-${f.tone}` : ""}`} data-spotlight>
                 <span class="kpi-label">{f.label}</span>
                 <div class="kpi-value">
                   {val}

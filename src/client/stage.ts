@@ -10,6 +10,7 @@ const LUCKY_MS = 1100;
 const FIRST_SEED = 24;
 
 interface Run {
+  seed: number;
   paths: Float32Array;
   /** 最終損益の低い順に並べた行番号 */
   ranked: number[];
@@ -31,38 +32,61 @@ function compute(seed: number, usingWasm: boolean): Run {
   const lucky = ranked[RULES - 1];
   let high = 0;
   for (let t = 0; t <= BETS; t++) high = Math.max(high, paths[lucky * width + t]);
-  return { paths, ranked, lucky, high: high * 1.12 + 12, low: end(ranked[4]) * 1.04, ms };
+  return { seed, paths, ranked, lucky, high: high * 1.12 + 12, low: end(ranked[4]) * 1.04, ms };
 }
 
 function start(stage: HTMLElement, usingWasm: boolean): void {
   const crowd = stage.querySelector<HTMLCanvasElement>("[data-stage-crowd]");
   const top = stage.querySelector<HTMLCanvasElement>("[data-stage-lucky]");
   const label = stage.querySelector<HTMLElement>("[data-stage-label]");
+  const probe = stage.querySelector<HTMLElement>("[data-stage-probe]");
   const result = stage.querySelector<HTMLElement>("[data-stage-result]");
   const again = stage.querySelector<HTMLButtonElement>("[data-stage-again]");
+  const hudEngine = stage.querySelector<HTMLElement>("[data-hud-engine]");
+  const hudSeed = stage.querySelector<HTMLElement>("[data-hud-seed]");
+  const hudMs = stage.querySelector<HTMLElement>("[data-hud-ms]");
+  const hudPeak = stage.querySelector<HTMLElement>("[data-hud-peak]");
   const back = crowd?.getContext("2d");
   const front = top?.getContext("2d");
   if (!crowd || !top || !label || !result || !again || !back || !front) return;
 
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const canHover = window.matchMedia("(hover: hover)");
+  const colScratch = new Float32Array(RULES);
   let run = compute(FIRST_SEED, usingWasm);
   let frame = 0;
   let w = 0;
   let h = 0;
   let edge = 0;
-  const colors = { ruleLine: "", textMuted: "", accentGold: "" };
+  let finished = false;
+  let activeProbeT: number | null = null;
+  const colors = { ruleLine: "", textMuted: "", accentGold: "", accentBlue: "", bg: "" };
+
+  if (hudEngine) hudEngine.textContent = usingWasm ? "RUST / WASM" : "TS FALLBACK";
 
   const readColors = () => {
     const css = getComputedStyle(stage);
     colors.ruleLine = css.getPropertyValue("--rule-line").trim();
     colors.textMuted = css.getPropertyValue("--text-muted").trim();
     colors.accentGold = css.getPropertyValue("--accent-gold").trim();
+    colors.accentBlue = css.getPropertyValue("--accent-blue").trim();
+    colors.bg = css.getPropertyValue("--bg").trim();
   };
 
   const X = (t: number) => (t / BETS) * (w - edge);
   const Y = (v: number) => 8 + ((run.high - v) / (run.high - run.low)) * (h - 16);
   const at = (rule: number, t: number) => run.paths[rule * (BETS + 1) + t];
   const isLight = () => document.documentElement.dataset.theme === "light";
+
+  const statsAt = (t: number): { median: number; p95: number } => {
+    const stride = BETS + 1;
+    for (let r = 0; r < RULES; r++) colScratch[r] = run.paths[r * stride + t];
+    colScratch.sort();
+    return {
+      median: 0.5 * (colScratch[RULES / 2 - 1] + colScratch[RULES / 2]),
+      p95: colScratch[Math.floor(RULES * 0.95)],
+    };
+  };
 
   const fit = (): boolean => {
     const box = crowd.getBoundingClientRect();
@@ -122,8 +146,9 @@ function start(stage: HTMLElement, usingWasm: boolean): void {
     });
   };
 
-  const drawLucky = (to: number) => {
+  const drawLucky = (to: number, probeT: number | null = null) => {
     front.clearRect(0, 0, w, h);
+    front.globalAlpha = 1;
     front.strokeStyle = colors.ruleLine;
     front.lineWidth = 1;
     front.setLineDash([3, 5]);
@@ -152,21 +177,77 @@ function start(stage: HTMLElement, usingWasm: boolean): void {
       front.globalAlpha = alpha;
       front.stroke();
     }
+    front.globalAlpha = 1;
     front.beginPath();
     front.arc(X(to), Y(at(run.lucky, to)), 4, 0, 2 * Math.PI);
     front.fill();
+
+    if (probeT !== null && probeT >= 1 && probeT <= BETS) {
+      const px = X(probeT);
+      const luckyVal = at(run.lucky, probeT);
+      const { median, p95 } = statsAt(probeT);
+      const luckyY = Y(luckyVal);
+      const medY = Y(median);
+
+      front.strokeStyle = colors.ruleLine;
+      front.lineWidth = 1;
+      front.setLineDash([2, 4]);
+      front.beginPath();
+      front.moveTo(px, 0);
+      front.lineTo(px, h);
+      front.stroke();
+      front.setLineDash([]);
+
+      // Median ring marker
+      front.fillStyle = colors.accentBlue;
+      front.strokeStyle = colors.bg;
+      front.lineWidth = 2;
+      front.beginPath();
+      front.arc(px, medY, 4.5, 0, 2 * Math.PI);
+      front.fill();
+      front.stroke();
+
+      // Lucky ring marker
+      front.fillStyle = gold;
+      front.beginPath();
+      front.arc(px, luckyY, 5.5, 0, 2 * Math.PI);
+      front.fill();
+      front.stroke();
+
+      if (probe) {
+        const roiAt = (val: number) => `${Math.round(100 * (1 + val / probeT))}%`;
+        const sign = (val: number) => `${val >= 0 ? "+" : ""}${Math.round(val)}`;
+        probe.innerHTML =
+          `<div class="probe-title">BET #${probeT}</div>` +
+          `<div class="probe-row is-gold"><span>LUCKY</span><strong>${sign(luckyVal)} (${roiAt(luckyVal)})</strong></div>` +
+          `<div class="probe-row is-blue"><span>MEDIAN</span><strong>${sign(median)} (${roiAt(median)})</strong></div>` +
+          `<div class="probe-row"><span>P95</span><strong>${sign(p95)} (${roiAt(p95)})</strong></div>`;
+        probe.hidden = false;
+        const flipLeft = px > (w - edge) * 0.62;
+        probe.style.left = flipLeft ? `${Math.max(12, px - 188)}px` : `${px + 14}px`;
+        const topY = Math.max(72, Math.min(h - 108, luckyY - 12));
+        probe.style.top = `${topY}px`;
+      }
+    } else if (probe) {
+      probe.hidden = true;
+    }
   };
 
   const finish = () => {
+    finished = true;
     const roi = 1 + at(run.lucky, BETS) / BETS;
+    const roiText = `${(100 * roi).toFixed(0)}%`;
     const number = label.querySelector("strong");
-    if (number) number.textContent = `${(100 * roi).toFixed(0)}%`;
+    if (number) number.textContent = roiText;
     label.style.left = `${w - edge + 14}px`;
     const labelY = Math.max(44, Math.min(Math.max(44, h - 44), Y(at(run.lucky, BETS))));
     label.style.top = `${labelY}px`;
     label.hidden = false;
-    const time = run.ms < 0.1 ? "0.1ミリ秒未満" : `${run.ms.toFixed(1)}ミリ秒`;
-    result.textContent = `${(RULES * BETS).toLocaleString("ja-JP")}回分を${usingWasm ? "Rustで" : "ブラウザで"}計算しました（${time}）。金色の1本は${(100 * roi).toFixed(0)}%に見えますが、運がよかっただけです。`;
+    const time = run.ms < 0.1 ? "<0.1 ms" : `${run.ms.toFixed(1)} ms`;
+    if (hudSeed) hudSeed.textContent = String(run.seed);
+    if (hudMs) hudMs.textContent = time;
+    if (hudPeak) hudPeak.textContent = roiText;
+    result.textContent = `金色の1本は ${roiText}（カーソルを合わせると各時点の分布を表示）。`;
     again.hidden = false;
   };
 
@@ -175,16 +256,22 @@ function start(stage: HTMLElement, usingWasm: boolean): void {
     if (!fit()) return;
     drawCrowd(0, BETS);
     drawSpread();
-    drawLucky(BETS);
+    drawLucky(BETS, finished ? activeProbeT : null);
     finish();
   };
 
   const play = () => {
     window.cancelAnimationFrame(frame);
+    finished = false;
+    activeProbeT = null;
+    if (probe) probe.hidden = true;
     if (calm.matches) return drawAll();
     if (!fit()) return;
     label.hidden = true;
     drawLucky(0);
+    if (hudSeed) hudSeed.textContent = String(run.seed);
+    if (hudMs) hudMs.textContent = "…";
+    if (hudPeak) hudPeak.textContent = "…";
     let drawn = 0;
     let began = 0;
     let spread = false;
@@ -207,10 +294,58 @@ function start(stage: HTMLElement, usingWasm: boolean): void {
     frame = window.requestAnimationFrame(step);
   };
 
-  again.addEventListener("click", () => {
+  const rerun = () => {
     run = compute(Math.floor(Math.random() * 2 ** 31), usingWasm);
     play();
+  };
+
+  again.addEventListener("click", rerun);
+
+  window.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.key.toLowerCase() !== "r") return;
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+    rerun();
   });
+
+  if (canHover.matches) {
+    stage.addEventListener(
+      "pointermove",
+      (e) => {
+        if (!finished || w <= 0) return;
+        const rect = crowd.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const plotW = w - edge;
+        if (x < 0 || x > plotW || y < 0 || y > h) {
+          if (activeProbeT !== null) {
+            activeProbeT = null;
+            drawLucky(BETS, null);
+          }
+          return;
+        }
+        const t = Math.max(1, Math.min(BETS, Math.round((x / plotW) * BETS)));
+        if (t === activeProbeT) return;
+        activeProbeT = t;
+        drawLucky(BETS, t);
+      },
+      { passive: true },
+    );
+    stage.addEventListener("pointerleave", () => {
+      if (!finished || activeProbeT === null) return;
+      activeProbeT = null;
+      drawLucky(BETS, null);
+    });
+  }
+
   let resizeTimer = 0;
   let lastWidth = window.innerWidth;
   window.addEventListener("resize", () => {

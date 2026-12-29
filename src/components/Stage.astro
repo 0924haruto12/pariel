@@ -5,9 +5,12 @@ import { REPO_URL } from "../lib/profile";
 ---
 
 <section class="stage" data-stage>
+  <div class="stage-grid" aria-hidden="true"></div>
+  <div class="stage-glow" aria-hidden="true"></div>
   <div class="stage-plot" aria-hidden="true">
     <canvas data-stage-crowd></canvas>
     <canvas data-stage-lucky></canvas>
+    <div class="stage-probe" data-stage-probe hidden></div>
     <p class="stage-label" data-stage-label hidden><strong></strong><span>運がよかった1本</span></p>
   </div>
   <div class="container stage-copy">
@@ -21,12 +24,23 @@ import { REPO_URL } from "../lib/profile";
     </div>
   </div>
   <div class="container stage-foot">
-    <p>
-      図の線は、400通りの買い方を400回ずつ試した損益です。本当の回収率は、どれも80%です。
-      <span data-stage-result aria-live="polite"></span>
-    </p>
-    <div>
-      <button type="button" class="btn-ghost" data-stage-again hidden>もう一度計算する</button>
+    <div class="stage-hud-main">
+      <div class="hud-pills" aria-hidden="true">
+        <span class="hud-pill is-engine"><i class="live-dot"></i><span data-hud-engine>INIT…</span></span>
+        <span class="hud-pill">SEED <strong data-hud-seed>24</strong></span>
+        <span class="hud-pill">400 × 400</span>
+        <span class="hud-pill">TIME <strong data-hud-ms>—</strong></span>
+        <span class="hud-pill is-gold">BEST <strong data-hud-peak>—</strong></span>
+      </div>
+      <p class="stage-result-line">
+        400通りの買い方を400回ずつ試行（真の回収率はすべて80%）。
+        <span data-stage-result aria-live="polite"></span>
+      </p>
+    </div>
+    <div class="stage-hud-actions">
+      <button type="button" class="btn-ghost btn-rerun" data-stage-again hidden>
+        再実行 <kbd>R</kbd>
+      </button>
       <a href="/notes/luck-or-skill/" class="skill-link">見分け方を読む</a>
     </div>
   </div>

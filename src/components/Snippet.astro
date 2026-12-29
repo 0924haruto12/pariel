@@ -18,12 +18,19 @@ const names = { python: "Python", rust: "Rust", typescript: "TypeScript" };
 
 <figure class="snippet">
   <figcaption>
-    <span class="snippet-meta"><span class="snippet-lang">{names[lang]}</span>{source}</span>
-    {href && (
-      <a href={href} class="snippet-link" target="_blank" rel="noopener noreferrer">
-        {file ?? "GitHub"} ↗
-      </a>
-    )}
+    <span class="snippet-meta">
+      <i class:list={["lang-dot", `is-${lang}`]} aria-hidden="true"></i>
+      <span class="snippet-lang">{names[lang]}</span>
+      <span>{source}</span>
+    </span>
+    <span class="snippet-actions">
+      <button type="button" class="snippet-copy" data-copy-code>Copy</button>
+      {href && (
+        <a href={href} class="snippet-link" target="_blank" rel="noopener noreferrer">
+          {file ?? "GitHub"} ↗
+        </a>
+      )}
+    </span>
   </figcaption>
   <Code
     code={code.trimEnd()}
