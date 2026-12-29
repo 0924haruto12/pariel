@@ -12,33 +12,33 @@ export const NOTES: Note[] = [
   {
     slug: "no-future-leak",
     no: "01",
-    title: "未来の情報を混ぜない学習",
+    title: "時系列リークの分離",
     summary:
-      "集計した勝率に、これから当てるレースの結果が混ざると、成績は実際より良く見えます。開催日ごとに集計し、その日の分を引いて防ぎます。",
+      "開催日単位の累積除外と経験ベイズ平滑化により、特徴量への未来情報混入を構造的に防ぐ。",
     tools: ["leakage"],
   },
   {
     slug: "python-to-rust",
     no: "02",
-    title: "PythonからRustへの移植",
+    title: "Python / Rust 数値パリティ",
     summary:
-      "Pythonで書いた運用の中心部分を、Rustで書き直しました。同じ入力で両方を動かし、計算結果を1つずつ比べて、予測や判断が変わらないことを確かめます。",
+      "Python 参照値 288 件と Rust / WASM 実装を相対誤差 1e-9 以内で自動照合し、移植時の数値ドリフトを検知する。",
     tools: ["sprt"],
   },
   {
     slug: "luck-or-skill",
     no: "03",
-    title: "偶然と実力の見分け方",
+    title: "多重検定と逐次停止",
     summary:
-      "良い成績が、偶然や条件の選びすぎでも出る水準かどうかを調べます。開催日単位の引き直し、試した数の補正、逐次検定を使い分けます。",
+      "データスヌーピングの期待最大値 E[max]、Poisson ブートストラップ、Wald SPRT による統計的妥当性検証。",
     tools: ["roi-ci", "best-of-n", "sprt"],
   },
   {
     slug: "odds-to-allocation",
     no: "04",
-    title: "確率の推定と資金配分",
+    title: "暗示確率と凸最適化",
     summary:
-      "オッズから控除率を除いて確率を求めます。同時に当たる買い目の関係と、確率の誤差を含めて、資金の配分を最適化します。",
+      "4手法によるオッズの控除率除去、Harville O(N³) 同時的中列挙、SPG による誤差縮小ポートフォリオ最適化。",
     tools: ["conditional-logit", "devig", "portfolio-cvar"],
   },
 ];

@@ -48,17 +48,14 @@ const currentPath = Astro.url.pathname;
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />
-    <meta name="theme-color" content="#05070b" />
+    <meta name="theme-color" content="#08080a" />
     <script is:inline>
       try {
         const saved = localStorage.getItem("pariel-theme");
         if (saved === "light" || saved === "dark") {
           document.documentElement.dataset.theme = saved;
           const meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute("content", saved === "light" ? "#f6f7f9" : "#05070b");
-        }
-        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          document.documentElement.classList.add("has-reveal");
+          if (meta) meta.setAttribute("content", saved === "light" ? "#fafafa" : "#08080a");
         }
       } catch {}
     </script>
@@ -140,7 +137,7 @@ const currentPath = Astro.url.pathname;
           </div>
         </div>
         <p class="footer-disclaimer">
-          本サイトは計算・シミュレーション専用です。的中や利益を保証するものではなく、外部データの自動取得や投票機能はありません。入力内容はすべてお使いのブラウザ内でのみ処理されます。勝馬投票券の購入は20歳になってから。無理のない範囲でお楽しみください。
+          すべてブラウザ内（Rust / WebAssembly）で完結する数値計算・検証デモです。外部データの取得や投票機能はありません。
         </p>
       </div>
     </footer>
@@ -153,7 +150,7 @@ const currentPath = Astro.url.pathname;
           document.documentElement.dataset.theme === "light" ? "dark" : "light";
         document.documentElement.dataset.theme = next;
         if (themeMeta) {
-          themeMeta.content = next === "light" ? "#f6f7f9" : "#05070b";
+          themeMeta.content = next === "light" ? "#fafafa" : "#08080a";
         }
         try {
           localStorage.setItem("pariel-theme", next);

@@ -12,8 +12,8 @@ export const bestOfNTool: ToolDef = {
   category: "統計検証・リーク解析",
   group: "verification",
   algorithm: "Gauss-Factor erfc Quadrature",
-  title: "多重探索（データスヌーピング）偽の最高回収率診断",
-  shortTitle: "偽の最高回収率診断",
+  title: "多重探索（データスヌーピング）E[max] & FWER 解析",
+  shortTitle: "多重探索 E[max] 積分",
   about:
     "単因子相関モデルの下でE[max]とFWER P(max ≥ seen)を自前erfcによる数値積分で計算し、単一検定の楽観p値およびBonferroni上界との差を定量比較します。",
   seoTitle: "データスヌーピング・多重探索の偽回収率診断ツール｜PARIEL",

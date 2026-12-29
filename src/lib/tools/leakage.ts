@@ -58,7 +58,7 @@ export const leakageTool: ToolDef = {
   group: "verification",
   algorithm: "Day-Exclusive Prior / SplitMix64",
   title: "時系列ターゲットリーク定量シミュレータ",
-  shortTitle: "時系列リーク定量解析",
+  shortTitle: "時系列リーク解析",
   about:
     "全期間集計・当日込み集計・前日まで排他的集計・オラクル上限の4条件を固定シードSplitMix64で反復シミュレーションし、未来情報混入と平滑化重みαのバイアス量を定量化します。",
   seoTitle: "時系列ターゲットリーク定量シミュレータ（Rust / WASM）｜PARIEL",

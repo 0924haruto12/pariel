@@ -55,10 +55,10 @@ PARIEL は、予測・検証システムの設計と実装から抽出した **4
 
 | # | Note | Path | Focus |
 |---|---|---|---|
-| 01 | 未来の情報を混ぜない学習 | `/notes/no-future-leak/` | 時系列リーク防止・開催日単位の累積除外・架空レースでの対照デモ |
-| 02 | PythonからRustへの移植 | `/notes/python-to-rust/` | クロス言語パリティ検証・288個のライブ照合（誤差注入デモ付き） |
-| 03 | 偶然と実力の見分け方 | `/notes/luck-or-skill/` | 開催日ブートストラップ・多重比較補正・Wald 逐次確率比検定 |
-| 04 | 確率の推定と資金配分 | `/notes/odds-to-allocation/` | 控除率除去 4手法・Harville 全順列同時相関・CVaR 最適化 |
+| 01 | 時系列リークの分離 | `/notes/no-future-leak/` | 開催日単位の累積除外・経験ベイズ平滑化・合成レース対照デモ |
+| 02 | Python / Rust 数値パリティ | `/notes/python-to-rust/` | クロス言語パリティ検証・288個のライブ照合（誤差注入デモ付き） |
+| 03 | 多重検定と逐次停止 | `/notes/luck-or-skill/` | Poisson ブートストラップ・多重比較補正 E[max]・Wald SPRT |
+| 04 | 暗示確率と凸最適化 | `/notes/odds-to-allocation/` | 控除率除去 4手法・Harville 全順列同時相関・SPG CVaR 最適化 |
 
 ### Rust / WebAssembly Engines (`crates/pariel-core`)
 
@@ -67,17 +67,17 @@ PARIEL は、予測・検証システムの設計と実装から抽出した **4
 | Engine | Path | Algorithm | Source |
 |---|---|---|---|
 | Conditional Logit MLE | `/tools/conditional-logit/` | Analytic gradient & 3×3 Hessian, LM-damped Newton, Armijo + ULP fallback | [`optim.rs`](./crates/pariel-core/src/optim.rs) |
-| 同時相関ケリー & CVaR | `/tools/portfolio-cvar/` | Harville $O(N^3)$ joint hit enumeration + SPG CRRA + 95% CVaR & KKT trace | [`portfolio.rs`](./crates/pariel-core/src/portfolio.rs) |
-| 控除率除去 4手法比較 | `/tools/devig/` | Proportional / Power / Shin (1993) / Odds Ratio bisection + KL / TV metrics | [`devig.rs`](./crates/pariel-core/src/devig.rs) |
+| 同時相関 SPG & CVaR | `/tools/portfolio-cvar/` | Harville $O(N^3)$ joint hit enumeration + SPG CRRA + 95% CVaR & KKT trace | [`portfolio.rs`](./crates/pariel-core/src/portfolio.rs) |
+| De-vigging 4手法比較 | `/tools/devig/` | Proportional / Power / Shin (1993) / Odds Ratio bisection + KL / TV metrics | [`devig.rs`](./crates/pariel-core/src/devig.rs) |
 
 #### Statistical Verification & ML Rigor
 
 | Engine | Path | Algorithm | Source |
 |---|---|---|---|
-| 時系列リーク定量解析 | `/tools/leakage/` | Day-exclusive Empirical Bayes prior, partial Fisher-Yates, `SplitMix64` | [`leakage.rs`](./crates/pariel-core/src/leakage.rs) |
-| 回収率 95% CI | `/tools/roi-ci/` | `SplitMix64` Poisson(1) bootstrap, skewness/kurtosis, normal CI gap & HHI | [`bootstrap.rs`](./crates/pariel-core/src/bootstrap.rs) |
-| 偽の最高回収率診断 | `/tools/best-of-n/` | Correlated factor-model `erfc` quadrature, FWER vs Bonferroni bound | [`stats.rs`](./crates/pariel-core/src/stats.rs) |
-| SPRT 逐次判定 | `/tools/sprt/` | Wald Sequential Probability Ratio Test boundaries, KL drift, ASN vs $N_{\text{fixed}}$ | [`stats.rs`](./crates/pariel-core/src/stats.rs) |
+| 時系列リーク解析 | `/tools/leakage/` | Day-exclusive Empirical Bayes prior, partial Fisher-Yates, `SplitMix64` | [`leakage.rs`](./crates/pariel-core/src/leakage.rs) |
+| Poisson Bootstrap CI | `/tools/roi-ci/` | `SplitMix64` Poisson(1) bootstrap, skewness/kurtosis, normal CI gap & HHI | [`bootstrap.rs`](./crates/pariel-core/src/bootstrap.rs) |
+| 多重探索 E[max] 積分 | `/tools/best-of-n/` | Correlated factor-model `erfc` quadrature, FWER vs Bonferroni bound | [`stats.rs`](./crates/pariel-core/src/stats.rs) |
+| Wald SPRT 逐次検定 | `/tools/sprt/` | Wald Sequential Probability Ratio Test boundaries, KL drift, ASN vs $N_{\text{fixed}}$ | [`stats.rs`](./crates/pariel-core/src/stats.rs) |
 
 Hero simulation: [`paths.rs`](./crates/pariel-core/src/paths.rs) generates 400 × 400 Monte Carlo return paths in WebAssembly (with a deterministic TypeScript fallback in `src/lib/quantFallback.ts`).
 

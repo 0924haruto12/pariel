@@ -17,7 +17,7 @@ const line = points.map((p, i) => `${i ? "L" : "M"}${X(p.tried).toFixed(1)} ${Y(
 const ticks = [1, 10, 100, 1000, 10000];
 ---
 
-<p class="ex-figure"><strong>{crossing}<small>個</small></strong><span>試すと、最高の回収率が100%を超えて見える</span></p>
+<p class="ex-figure"><strong>{crossing}<small>試行</small></strong><span>で E[max ROI] &gt; 100%</span></p>
 <svg class="ex-curve" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`条件を${crossing}個試すと、見かけの最高回収率の平均が100%を超える`}>
   <defs>
     <linearGradient id="luck-fill" x1="0" x2="0" y1="0" y2="1">
@@ -40,5 +40,5 @@ const ticks = [1, 10, 100, 1000, 10000];
   <circle class="dot" cx={X(crossing)} cy={Y(1)} r="4.5" />
 </svg>
 <p class="ex-caption">
-  本当の回収率がどれも80%の条件を試し、一番良かった1つを見たときの平均です。1つの条件は300点、平均オッズは8倍です。
+  E[ROI] = 80%、n = 300、平均オッズ 8.0、相関 ρ = 0.30 下の期待最大値。
 </p>

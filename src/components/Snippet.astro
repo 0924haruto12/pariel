@@ -13,14 +13,14 @@ interface Props {
 }
 
 const { code, lang, source, href, file } = Astro.props;
-const names = { python: "Python", rust: "Rust", typescript: "TypeScript" };
+const names = { python: "python", rust: "rust", typescript: "ts" };
 ---
 
 <figure class="snippet">
   <figcaption>
     <span class="snippet-meta">
-      <i class:list={["lang-dot", `is-${lang}`]} aria-hidden="true"></i>
       <span class="snippet-lang">{names[lang]}</span>
+      <span class="snippet-sep" aria-hidden="true">·</span>
       <span>{source}</span>
     </span>
     <span class="snippet-actions">

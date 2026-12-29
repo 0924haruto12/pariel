@@ -28,7 +28,7 @@ const level = (gap: number) => (gap > TOLERANCE ? "bad" : gap === 0 ? "exact" : 
 const exact = gaps.filter((gap) => gap === 0).length;
 ---
 
-<p class="ex-figure"><strong>{passed}<small> / {gaps.length}</small></strong><span>Python版と一致した値</span></p>
+<p class="ex-figure"><strong>{passed}<small> / {gaps.length}</small></strong><span>参照値一致</span></p>
 <svg
   class="ex-cells"
   viewBox={`0 0 ${columns * 10 - 2} ${Math.ceil(gaps.length / columns) * 10 - 2}`}
@@ -47,5 +47,5 @@ const exact = gaps.filter((gap) => gap === 0).length;
   ))}
 </svg>
 <p class="ex-caption">
-  1マスが1つの計算値です。はっきりした青の{exact}個は、最後の桁まで同じです。残りの差も、最大で{Math.max(...gaps).toExponential(1)}です。
+  1マス = 1参照値。完全一致 {exact} 件、最大相対誤差 {Math.max(...gaps).toExponential(1)}。
 </p>

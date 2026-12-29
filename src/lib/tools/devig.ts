@@ -14,7 +14,7 @@ export const devigTool: ToolDef = {
   group: "optimization",
   algorithm: "Bisection / 4-Model KL",
   title: "控除率除去 4手法比較（Power / Shin / オッズ比）",
-  shortTitle: "控除率除去 4手法比較",
+  shortTitle: "De-vigging 4手法比較",
   about:
     "オッズに含まれるオーバーラウンド（控除率）を比例・べき乗・Shin（1993）・オッズ比の4理論モデルで二分法求解し、エントロピー・KL情報量・全変動距離からモデル間感度を定量比較します。",
   seoTitle: "控除率除去（De-vig）4手法比較ツール｜Power・Shin・オッズ比｜PARIEL",

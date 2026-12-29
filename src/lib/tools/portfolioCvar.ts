@@ -42,7 +42,7 @@ export const portfolioCvarTool: ToolDef = {
   group: "optimization",
   algorithm: "SPG + Capped Simplex / O(N³)",
   title: "同時相関・誤差縮小ポートフォリオ最適化＆CVaR",
-  shortTitle: "同時相関ケリー & CVaR",
+  shortTitle: "同時相関 SPG & CVaR",
   about:
     "上位3着の全順列O(N³)から同時的中集合を厳密列挙し、Baker-McHale誤差縮小ペナルティ付きCRRA効用をキャップ付き単体上のSPG法（Barzilai-Borweinステップ）で最適化します。",
   seoTitle: "同時相関ケリー最適化・CVaRリスク計算ツール（SPG / Rust WASM）｜PARIEL",

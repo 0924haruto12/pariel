@@ -17,7 +17,7 @@ const together = orders
   .reduce((sum, order) => sum + order.chance, 0);
 ---
 
-<p class="ex-figure"><strong>{(100 * together).toFixed(0)}<small>%</small></strong><span>2点以上が同時に当たる確率</span></p>
+<p class="ex-figure"><strong>{(100 * together).toFixed(0)}<small>%</small></strong><span>複数点同時的中の確率</span></p>
 <svg
   class="ex-orders"
   viewBox={`0 0 ${w} ${names.length * (rowH + gap) - gap}`}
@@ -41,5 +41,5 @@ const together = orders
   ))}
 </svg>
 <p class="ex-caption">
-  8頭の1着から3着まで、{orders.length}通りの着順を確率の幅で並べました。はっきりした青の所では、複数の買い目が一緒に当たります。
+  8頭 {orders.length} 順列を確率幅で展開（明色：2点以上同時的中）。
 </p>

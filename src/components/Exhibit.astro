@@ -11,7 +11,7 @@ interface Props {
 const { slug } = Astro.props;
 ---
 
-<div class:list={["exhibit", `is-${slug}`]} data-spotlight>
+<div class="exhibit">
   {slug === "no-future-leak" && <Leak />}
   {slug === "python-to-rust" && <Parity />}
   {slug === "luck-or-skill" && <Luck />}

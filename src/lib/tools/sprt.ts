@@ -22,7 +22,7 @@ export const sprtTool: ToolDef = {
   group: "verification",
   algorithm: "Wald LLR / KL Drift / ASN",
   title: "Wald 逐次確率比検定（LLR 境界＆ASN 効率）",
-  shortTitle: "SPRT 逐次判定",
+  shortTitle: "Wald SPRT 逐次検定",
   about:
     "逐次ピーキング下で誤り率(α, β)を制御する Wald SPRT の対数尤度比 Λₙ・継続/撤退境界・KL ドリフト・ASN(H₀/H₁)を計算し、固定標本検定に対する標本削減効率を評価します。",
   seoTitle: "Wald 逐次確率比検定（SPRT）継続・撤退ライン計算ツール｜PARIEL",

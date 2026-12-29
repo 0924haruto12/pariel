@@ -35,7 +35,7 @@ const problems = [
     problem: "予測した時点では知り得ない情報が、学習に混ざる",
     answer: "特徴量はレース当日より前の情報だけで作ります。当日以降の結果が入らないことをテストで確認しています。",
     href: "/notes/no-future-leak/",
-    link: "01 未来の情報を混ぜない学習",
+    link: "01 時系列リークの分離",
   },
   {
     problem: "結果を見てから、都合のよい条件に変えてしまう",
@@ -45,19 +45,19 @@ const problems = [
     problem: "たくさん試した中の、偶然よかった条件を選んでしまう",
     answer: "試した条件の数を記録し、偶然でもどこまで良く見えるかを計算して比べます。",
     href: "/notes/luck-or-skill/#demo",
-    link: "03 偶然と実力の見分け方",
+    link: "03 多重検定と逐次停止",
   },
   {
     problem: "少ない的中や大きな払戻しに、成績が左右される",
     answer: "データを引き直して回収率の幅を出します。大きな当たりを除いた値も並べます。",
     href: "/notes/luck-or-skill/#code",
-    link: "03 偶然と実力の見分け方",
+    link: "03 多重検定と逐次停止",
   },
   {
-    problem: "PythonからRustへ移すと、計算結果がずれる",
+    problem: "Python から Rust への移植時に計算結果がずれる",
     answer: "同じ入力で両方を動かし、結果を1つずつ比べます。判断ルールの数値は、1兆分の1の誤差まで許容します。",
     href: "/notes/python-to-rust/",
-    link: "02 PythonからRustへの移植",
+    link: "02 Python / Rust 数値パリティ",
   },
   {
     problem: "外部サービスからの取得が、途中で止まる",

@@ -16,8 +16,8 @@ const chance = 1 / runners;
 /** 棒の長さ（%）。一番長い棒が枠に収まるようにする。 */
 const length = (rate: number) => (100 * rate) / (rates.all * 1.04);
 const rows = [
-  { label: "未来の結果が混ざった集計", value: rates.all, bad: true },
-  { label: "前日までの集計", value: rates.prior, bad: false },
+  { label: "全期間集計（リーク）", value: rates.all, bad: true },
+  { label: "前日まで集計（OOT）", value: rates.prior, bad: false },
 ];
 ---
 
@@ -33,5 +33,5 @@ const rows = [
   ))}
 </div>
 <p class="ex-caption">
-  全員の実力が同じ架空のレースでの的中率です。縦線は、無作為に選んだ場合の{(100 * chance).toFixed(1)}%です。
+  σ = 0 合成レースでの的中率（破線：無作為 {(100 * chance).toFixed(1)}%）。
 </p>

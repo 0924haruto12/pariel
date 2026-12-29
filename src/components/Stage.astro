@@ -5,43 +5,42 @@ import { REPO_URL } from "../lib/profile";
 ---
 
 <section class="stage" data-stage>
-  <div class="stage-grid" aria-hidden="true"></div>
-  <div class="stage-glow" aria-hidden="true"></div>
   <div class="stage-plot" aria-hidden="true">
     <canvas data-stage-crowd></canvas>
     <canvas data-stage-lucky></canvas>
     <div class="stage-probe" data-stage-probe hidden></div>
-    <p class="stage-label" data-stage-label hidden><strong></strong><span>運がよかった1本</span></p>
+    <p class="stage-label" data-stage-label hidden>
+      <strong></strong>
+      <span>max(400) · E[ROI] 80%</span>
+    </p>
   </div>
   <div class="container stage-copy">
     <h1>PARIEL</h1>
     <p>
-      競馬の予測・検証システムから抽出した、数理最適化と統計検証の Rust / WebAssembly 実装。
+      数理最適化・最尤推定・統計検証の Rust / WebAssembly 実装。
     </p>
     <div class="hero-actions">
-      <a href="#notes" class="btn-primary">技術ノートを見る</a>
-      <a href={REPO_URL} class="btn-secondary" target="_blank" rel="noopener noreferrer">GitHub でコードを見る ↗</a>
+      <a href="/tools/" class="btn-primary">ツールを動かす</a>
+      <a href={REPO_URL} class="btn-secondary" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
     </div>
   </div>
   <div class="container stage-foot">
     <div class="stage-hud-main">
-      <div class="hud-pills" aria-hidden="true">
-        <span class="hud-pill is-engine"><i class="live-dot"></i><span data-hud-engine>INIT…</span></span>
-        <span class="hud-pill">SEED <strong data-hud-seed>24</strong></span>
-        <span class="hud-pill">400 × 400</span>
-        <span class="hud-pill">TIME <strong data-hud-ms>—</strong></span>
-        <span class="hud-pill is-gold">BEST <strong data-hud-peak>—</strong></span>
-      </div>
-      <p class="stage-result-line">
-        400通りの買い方を400回ずつ試行（真の回収率はすべて80%）。
-        <span data-stage-result aria-live="polite"></span>
+      <p class="stage-meta">
+        <span data-hud-engine>WASM</span>
+        <span>400 × 400</span>
+        <span>E[ROI] 80%</span>
+        <span>seed <strong data-hud-seed>24</strong></span>
+        <span data-hud-ms>—</span>
+        <span class="is-peak">max <strong data-hud-peak>—</strong></span>
       </p>
+      <p class="stage-result-line" data-stage-result aria-live="polite"></p>
     </div>
     <div class="stage-hud-actions">
       <button type="button" class="btn-ghost btn-rerun" data-stage-again hidden>
         再実行 <kbd>R</kbd>
       </button>
-      <a href="/notes/luck-or-skill/" class="skill-link">見分け方を読む</a>
+      <a href="/notes/luck-or-skill/" class="skill-link">ノート 03 →</a>
     </div>
   </div>
 </section>

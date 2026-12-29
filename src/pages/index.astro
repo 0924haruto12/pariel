@@ -19,26 +19,26 @@ const samples: Record<
   "no-future-leak": {
     code: excerpt(priorRates, "groups = daily", "names.append"),
     lang: "python",
-    source: "累計から、その日の分を引く",
+    source: "prior_rates.py",
   },
   "python-to-rust": {
     code: excerpt(stats, "let p0 = bad_roi", "let bottom ="),
     lang: "rust",
-    source: "逐次検定の移植",
+    source: "stats.rs",
     href: `${REPO_URL}/blob/main/crates/pariel-core/src/stats.rs`,
     file: "crates/pariel-core/src/stats.rs",
   },
   "luck-or-skill": {
     code: excerpt(stats, "let expected = |k: u32|", "};"),
     lang: "rust",
-    source: "k個の中の最高値の期待値",
+    source: "stats.rs",
     href: `${REPO_URL}/blob/main/crates/pariel-core/src/stats.rs`,
     file: "crates/pariel-core/src/stats.rs",
   },
   "odds-to-allocation": {
     code: excerpt(portfolio, "let back: f64 = hit.iter()", "log_g += ch * w.ln();"),
     lang: "rust",
-    source: "着順ごとの損益を集計する",
+    source: "portfolio.rs",
     href: `${REPO_URL}/blob/main/crates/pariel-core/src/portfolio.rs`,
     file: "crates/pariel-core/src/portfolio.rs",
   },
@@ -46,25 +46,20 @@ const samples: Record<
 
 const parityCount = goldenValueCount();
 const numbers = [
-  { tag: "01 / PYTHON", count: 118523, value: "118,523", label: "行のPython（テストを含む）" },
-  { tag: "02 / RUST", count: 102304, value: "102,304", label: "行のRust（テストを含む）" },
-  { tag: "03 / MODULES", count: 402, value: "402", label: "個の計算・分析ツール" },
-  { tag: "04 / PARITY", count: parityCount, value: parityCount.toLocaleString("ja-JP"), label: "個の値をPythonとRustで照合" },
+  { value: "118,523", label: "Python（テスト含む行数）" },
+  { value: "102,304", label: "Rust（テスト含む行数）" },
+  { value: "402", label: "分析・検証モジュール" },
+  { value: parityCount.toLocaleString("ja-JP"), label: "Python ↔ Rust 照合値" },
 ];
 
 const featuredTiming: Record<string, string> = {
-  "conditional-logit": "1.0 ms · 300×12",
-  "portfolio-cvar": "2.0 ms · 28 runners",
-};
-
-const contactSub: Record<string, string> = {
-  "0924h.com": "Portfolio & Technical Articles",
-  GitHub: "Source Code & pariel-core",
+  "conditional-logit": "1.0 ms",
+  "portfolio-cvar": "2.0 ms",
 };
 
 const siteOrigin = Astro.site?.origin ?? "https://pariel.0924h.com";
 const description =
-  "競馬の予測・検証システムから抽出した、数理最適化・最尤推定・時系列リーク解析・統計検証の Rust / WebAssembly 実装と技術ノート。";
+  "数理最適化・最尤推定・時系列リーク解析・統計検証の Rust / WebAssembly 実装と技術ノート。";
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "WebSite",
@@ -83,34 +78,30 @@ const jsonLd = {
     <div class="numbers-band">
       <dl class="numbers">
         {numbers.map((n) => (
-          <div class="metric-cell" data-spotlight>
-            <span class="metric-tag">{n.tag}</span>
-            <dd data-count={n.count}>{n.value}</dd>
+          <div class="metric-cell">
+            <dd>{n.value}</dd>
             <dt>{n.label}</dt>
           </div>
         ))}
       </dl>
       <div class="numbers-link">
-        <a href="/system/" class="skill-link">開発したシステムの構成と課題を見る</a>
-        <a href={`${REPO_URL}/tree/main/crates/pariel-core`} class="skill-link" target="_blank" rel="noopener noreferrer">Rust / WASM コアを GitHub で見る ↗</a>
+        <a href="/system/" class="skill-link">システム構成と設計課題 →</a>
+        <a href={`${REPO_URL}/tree/main/crates/pariel-core`} class="skill-link" target="_blank" rel="noopener noreferrer">crates/pariel-core ↗</a>
       </div>
     </div>
 
     <section id="notes" class="note-index" aria-labelledby="notes-title">
-      <div class="section-band-head" data-reveal>
+      <div class="section-band-head">
         <h2 id="notes-title" class="big-title">技術ノート</h2>
-        <span class="band-meta">04 NOTES · LIVE EXHIBITS</span>
+        <span class="band-meta">04</span>
       </div>
       {NOTES.map((note) => (
-        <article class="note-row" data-reveal>
+        <article class="note-row">
           <div class="note-text">
-            <div class="note-index-head">
-              <p class="note-no" aria-hidden="true">{note.no}</p>
-              <span class="note-rule" aria-hidden="true"></span>
-            </div>
+            <p class="note-no" aria-hidden="true">{note.no}</p>
             <h3><a href={`/notes/${note.slug}/`}>{note.title}</a></h3>
             <p>{note.summary}</p>
-            <a href={`/notes/${note.slug}/`} class="skill-link" aria-label={`${note.title}を読む`}>解説とデモを見る</a>
+            <a href={`/notes/${note.slug}/`} class="skill-link" aria-label={`${note.title}を読む`}>詳細を見る →</a>
           </div>
           <div class="note-panel">
             <Exhibit slug={note.slug} />
@@ -121,14 +112,14 @@ const jsonLd = {
     </section>
 
     <section class="tool-index" aria-labelledby="tools-title">
-      <div class="section-band-head" data-reveal>
+      <div class="section-band-head">
         <div>
-          <h2 id="tools-title" class="big-title">動かせるツール</h2>
+          <h2 id="tools-title" class="big-title">エンジン</h2>
           <p class="tool-index-lead">
-            純Rust（<code>#![forbid(unsafe_code)]</code>）の最適化・最尤推定・統計検証コアを WebAssembly 化した {TOOLS.length} エンジン。各画面で WASM vs JS のライブ計測とパリティ誤差 <code>Δ</code> を検証できます。
+            <code>#![forbid(unsafe_code)]</code> の Rust クレートを WebAssembly 化した {TOOLS.length} モジュール。各画面で WASM / TypeScript の実測比較と相対誤差 <code>Δ</code> を検証可能。
           </p>
         </div>
-        <a href="/tools/" class="skill-link">ツール一覧</a>
+        <a href="/tools/" class="skill-link">一覧 →</a>
       </div>
       <div class="engine-bento">
         {TOOLS.map((tool, idx) => {
@@ -137,22 +128,20 @@ const jsonLd = {
           return (
             <a
               href={`/tools/${tool.slug}/`}
-              class:list={["engine-card", { "is-wide": isWide, "is-featured": idx < 2 }]}
-              data-spotlight
-              data-reveal
+              class:list={["engine-card", { "is-wide": isWide }]}
             >
               <div class="engine-card-top">
                 <span class="engine-idx">{String(idx + 1).padStart(2, "0")}</span>
-                <span class="pill-group">
-                  {timing && <span class="pill pill-time">{timing}</span>}
-                  <span class="pill pill-wasm"><i class="live-dot" aria-hidden="true"></i>WASM</span>
+                <span class="engine-meta-right">
+                  {timing && <span class="engine-time">{timing}</span>}
+                  <span class="engine-lang">WASM</span>
                 </span>
               </div>
               <h3>{tool.shortTitle}</h3>
               <code class="tool-card-algo">{tool.algorithm}</code>
               <p>{tool.about}</p>
               <span class="engine-card-foot">
-                <span>開いて実行</span>
+                <span>実行</span>
                 <span class="tool-card-arrow" aria-hidden="true">→</span>
               </span>
             </a>
@@ -163,11 +152,8 @@ const jsonLd = {
 
     <section class="contact" aria-label="リンク">
       {PROFILE.links.map((link) => (
-        <a href={link.href} rel="me" data-spotlight>
-          <span class="contact-main">
-            <strong>{link.label}</strong>
-            {contactSub[link.label] && <small>{contactSub[link.label]}</small>}
-          </span>
+        <a href={link.href} rel="me">
+          <strong>{link.label}</strong>
           <span class="contact-arrow" aria-hidden="true">↗</span>
         </a>
       ))}

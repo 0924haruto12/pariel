@@ -13,7 +13,7 @@ export const roiCiTool: ToolDef = {
   group: "verification",
   algorithm: "SplitMix64 / Tail Skew",
   title: "回収率ブートストラップ 95% CI ＆尾部分布診断",
-  shortTitle: "回収率 95% CI",
+  shortTitle: "Poisson Bootstrap CI",
   about:
     "固定シードSplitMix64によるPoisson(1)ブートストラップを最大20,000回実行し、正規近似区間との乖離・歪度γ₁・超過尖度γ₂・払戻しHHI集中度・上位的中依存を同時診断します。",
   seoTitle: "回収率ブートストラップ 95%信頼区間・歪度尖度・尾部分布診断｜PARIEL",

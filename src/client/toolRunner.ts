@@ -31,7 +31,7 @@ function renderResultHtml(result: ToolResult, engineBadge = ""): string {
             const val = formatValue(f.value, f.kind);
             const suffix = f.unit && val !== "—" ? `<span class="kpi-unit">${esc(f.unit)}</span>` : "";
             const note = f.note ? `<p class="kpi-note">${esc(f.note)}</p>` : "";
-            return `<div class="kpi-card${toneClass}" data-spotlight><span class="kpi-label">${esc(f.label)}</span><div class="kpi-value">${esc(val)}${suffix}</div>${note}</div>`;
+            return `<div class="kpi-card${toneClass}"><span class="kpi-label">${esc(f.label)}</span><div class="kpi-value">${esc(val)}${suffix}</div>${note}</div>`;
           })
           .join("")}</div>`
       : "";
@@ -89,7 +89,7 @@ function renderResultHtml(result: ToolResult, engineBadge = ""): string {
       : "";
 
   const badgeHtml = engineBadge
-    ? `<span class="engine-badge"><i class="live-dot" aria-hidden="true"></i>${esc(engineBadge)}</span>`
+    ? `<span class="engine-badge">${esc(engineBadge)}</span>`
     : "";
 
   return `<div class="summary-banner"><div class="summary-head"><span class="summary-tag">結果</span>${badgeHtml}</div><p class="summary-text">${esc(result.summary)}</p></div>${factsHtml}${chartsHtml}${tablesHtml}${notesHtml}`;

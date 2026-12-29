@@ -8,15 +8,11 @@ interface Props {
 const { tool } = Astro.props;
 ---
 
-<a href={`/tools/${tool.slug}/`} class="tool-card" data-spotlight>
+<a href={`/tools/${tool.slug}/`} class="tool-card">
   <div class="tool-card-top">
     <div class="pill-group">
       <span class="pill">{tool.category}</span>
-      {tool.usesWasm && (
-        <span class="pill pill-wasm">
-          <i class="live-dot" aria-hidden="true"></i>WASM
-        </span>
-      )}
+      {tool.usesWasm && <span class="pill pill-wasm">WASM</span>}
     </div>
     <span class="tool-card-arrow" aria-hidden="true">→</span>
   </div>
