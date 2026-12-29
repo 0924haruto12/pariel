@@ -1959,16 +1959,6 @@ main {
   .tool-index {
     grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
   }
-
-  .tool-index ul {
-    columns: 2;
-    column-gap: 40px;
-    border-top: 0;
-  }
-
-  .tool-index li {
-    break-inside: avoid;
-  }
 }
 
 .contact {

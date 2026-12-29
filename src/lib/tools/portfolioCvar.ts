@@ -36,7 +36,6 @@ function singleKellyHalf(p: number, odds: number): number {
 export const portfolioCvarTool: ToolDef = {
   slug: "portfolio-cvar",
   id: "portfolio_cvar",
-  tier: "quant",
   usesWasm: true,
   category: "資金配分",
   title: "同時相関・誤差縮小ポートフォリオ最適化＆CVaR",

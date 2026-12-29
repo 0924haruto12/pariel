@@ -7,7 +7,6 @@ const CURVE_KS = [1, 10, 50, 100, 500, 1000, 5000];
 export const bestOfNTool: ToolDef = {
   slug: "best-of-n",
   id: "best_of_n",
-  tier: "quant",
   usesWasm: true,
   category: "成績の検定",
   title: "多重探索（データスヌーピング）偽の最高回収率診断",

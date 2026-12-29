@@ -47,7 +47,7 @@ const numbers = [
   { value: "118,523", label: "行のPython（テストを含む）" },
   { value: "102,304", label: "行のRust（テストを含む）" },
   { value: "402", label: "個の計算・分析ツール" },
-  { value: goldenValueCount().toLocaleString("ja-JP"), label: "個の値を移植元（Python）と照合" },
+  { value: goldenValueCount().toLocaleString("ja-JP"), label: "個の値をPythonとRustで照合" },
 ];
 const siteOrigin = Astro.site?.origin ?? "https://pariel.0924h.com";
 const description =
@@ -100,7 +100,7 @@ const jsonLd = {
     <section class="tool-index" aria-labelledby="tools-title">
       <div>
         <h2 id="tools-title" class="big-title">動かせるツール</h2>
-        <p>予測システムから移植した{TOOLS.length}個です。計算はすべてブラウザの中で行います。</p>
+        <p>予測システムの数理・統計検証コアから移植した{TOOLS.length}個です。すべて Rust / WebAssembly でブラウザ内で動きます。</p>
         <a href="/tools/" class="skill-link">ツール一覧</a>
       </div>
       <ul>

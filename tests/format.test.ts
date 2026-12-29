@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSig2, formatValue, roundHalfEven, tableToCsv } from "../src/lib/format";
+import { formatValue, roundHalfEven, tableToCsv } from "../src/lib/format";
 import { table } from "../src/lib/types";
 
 describe("format", () => {
@@ -22,13 +22,6 @@ describe("format", () => {
     expect(formatValue(0.000045, "p")).toBe("0.0045%");
     expect(formatValue(1.1, "r")).toBe("110%");
     expect(formatValue(0.12345, "f3")).toBe("0.123");
-  });
-
-  it("formats significant digits cleanly", () => {
-    expect(formatSig2(0.4567)).toBe("0.46");
-    expect(formatSig2(12.34)).toBe("12");
-    expect(formatSig2(0.0000123)).toBe("1.2e-05");
-    expect(formatSig2(0)).toBe("0");
   });
 
   it("exports UTF-8 BOM CSV with proper escaping", () => {

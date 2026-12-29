@@ -18,21 +18,10 @@ FIELD = RUNNERS.format(*[""] * 8)
 FIELD_P = RUNNERS.format(" 38", " 21", " 13", " 9", " 6", " 5", " 4", " 4")
 SMALL_P = "1 1.8 50\n2 3.6 25\n3 7.2 15\n4 14.4 10"
 BETS = "単勝 2 4.6\n複勝 2 1.8\n馬連 1-2 6.8\nワイド 2-3 5.5\n三連複 1-2-3 13"
-WIN5 = "38 21 13 9 6 5\n55 18 9 6 4\n30 22 15 11 8 5\n25 20 16 12 9 7\n42 17 12 9 7 5"
 PAID = "520 380 1240 460 890 2310 410 660 3150 540 720 480"
 
 # (PARIEL の slug, 移植元の道具名, PARIEL の入力, 入力名の対応)
 CASES = [
-    ("dutch", "dutch", {"odds": "5.4 8.1 12.0", "budget": "3000"}, {}),
-    ("dutch", "dutch", {"odds": "3.2 4.8 7.5 15.6 28.0", "budget": "12000"}, {}),
-    ("torigami", "torigami", {"bets": "馬連 1-2 5.4 500\n馬連 1-3 8.1 300\n三連複 1-2-3 9.8 200"}, {}),
-    ("torigami", "torigami", {"bets": "馬連 1-2 2.1 500\n馬連 1-3 8.1 300\nワイド 2-3 3.0 400"}, {}),
-    ("kelly", "kelly", {"p": "22", "odds": "5.0", "bank": "100000", "fraction": "0.25"}, {}),
-    ("kelly", "kelly", {"p": "9", "odds": "14.5", "bank": "250000", "fraction": "0.5"}, {}),
-    ("win5-optimize", "win5_optimize", {"races": WIN5, "budget": "10000"}, {}),
-    ("win5-optimize", "win5_optimize", {"races": WIN5, "budget": "3600"}, {}),
-    ("luck", "luck", {"n": "200", "hits": "48", "odds": "5.2", "nullRoi": "80"}, {"nullRoi": "null"}),
-    ("luck", "luck", {"n": "750", "hits": "61", "odds": "11.4", "nullRoi": "77.5"}, {"nullRoi": "null"}),
     ("devig", "devig", {"runners": FIELD}, {}),
     ("devig", "devig", {"runners": "1 1.6\n2 4.4\n3 6.1\n4 18.5"}, {}),
     ("portfolio-cvar", "portfolio_cvar_kelly",

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { renderChartHtml } from "../src/client/chart";
-import { buildQueryString, readQueryInputs } from "../src/lib/storage";
+import { buildQueryString } from "../src/lib/storage";
 import { getDefaultRawInputs, getToolBySlug, runTool, TOOLS } from "../src/lib/tools";
 import { lineChart } from "../src/lib/types";
 import { BadInputError } from "../src/lib/types";
 
 describe("tools", () => {
-  it("runs all 10 tools cleanly on default inputs and renders charts", () => {
-    expect(TOOLS).toHaveLength(10);
+  it("runs all 5 Rust/WASM tools cleanly on default inputs and renders charts", () => {
+    expect(TOOLS).toHaveLength(5);
     for (const tool of TOOLS) {
       const defaults = getDefaultRawInputs(tool);
       const result = runTool(tool, defaults);
@@ -23,86 +23,6 @@ describe("tools", () => {
       expect(share).toContain("PARIEL");
       expect(share).not.toContain("%%");
     }
-  });
-
-  it("handles dutch warning when synthetic odds < 1 and tight budget error", () => {
-    const dutch = getToolBySlug("dutch")!;
-    const bad = runTool(dutch, { odds: "1.5 1.5", budget: "1000" });
-    expect(bad.facts[0].tone).toBe("bad");
-    expect(bad.notes.join("")).toContain("1倍を下回る");
-    expect(() => runTool(dutch, { odds: "2.0 3.0 4.0", budget: "200" })).toThrow(
-      BadInputError,
-    );
-  });
-
-  it("detects torigami and clean portfolios", () => {
-    const torigami = getToolBySlug("torigami")!;
-    const hit = runTool(torigami, {
-      bets: "馬連 1-2 1.8 500\n馬連 1-3 5.0 500",
-    });
-    expect(hit.summary).toContain("1点がトリガミ");
-    const clean = runTool(torigami, {
-      bets: "馬連 1-2 4.0 500\n馬連 1-3 4.0 500",
-    });
-    expect(clean.summary).toBe("トリガミになる買い目はありません。");
-  });
-
-  it("handles kelly with no edge and extreme edge", () => {
-    const kelly = getToolBySlug("kelly")!;
-    const noEdge = runTool(kelly, {
-      p: "20",
-      odds: "4.0",
-      bank: "100000",
-      fraction: "0.25",
-    });
-    expect(noEdge.summary).toContain("賭けないのが最善");
-    expect(noEdge.tables).toHaveLength(0);
-
-    const bigEdge = runTool(kelly, {
-      p: "80",
-      odds: "5.0",
-      bank: "100000",
-      fraction: "1",
-    });
-    expect(bigEdge.tables[0].rows[3][3]).toBeNull(); // 1.5x full kelly >= 100%
-  });
-
-  it("validates win5-optimize race count and zero-hit cases", () => {
-    const win5 = getToolBySlug("win5-optimize")!;
-    expect(() =>
-      runTool(win5, { races: "50 30\n50 30\n50 30", budget: "10000" }),
-    ).toThrow(BadInputError);
-    expect(() =>
-      runTool(win5, {
-        races: "60 50\n50 30\n50 30\n50 30\n50 30",
-        budget: "10000",
-      }),
-    ).toThrow(BadInputError);
-    expect(() =>
-      runTool(win5, {
-        races: "0\n50\n50\n50\n50",
-        budget: "10000",
-      }),
-    ).toThrow(BadInputError);
-  });
-
-  it("validates luck hits <= n and maps query param nullRoi <-> null", () => {
-    const luck = getToolBySlug("luck")!;
-    expect(() =>
-      runTool(luck, { n: "10", hits: "11", odds: "5.0", nullRoi: "80" }),
-    ).toThrow(BadInputError);
-
-    const qs = buildQueryString(luck.inputs, {
-      n: "300",
-      hits: "48",
-      odds: "5.2",
-      nullRoi: "100",
-    });
-    expect(qs).toBe("n=300&null=100");
-    expect(readQueryInputs(luck.inputs, `?${qs}`)).toEqual({
-      n: "300",
-      nullRoi: "100",
-    });
   });
 
   it("validates error paths and edge cases on the 5 quant/WASM tools", () => {

@@ -170,7 +170,6 @@ export interface DemoDef {
 
 export interface ToolDef extends DemoDef {
   id: string;
-  tier: "core" | "quant";
   category: string;
   title: string;
   shortTitle: string;

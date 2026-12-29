@@ -4,7 +4,6 @@ import { answer, BadInputError, fact, lineChart, table, type ToolDef } from "../
 export const sprtTool: ToolDef = {
   slug: "sprt",
   id: "sprt",
-  tier: "quant",
   usesWasm: true,
   category: "成績の検定",
   title: "Wald 逐次確率比検定（継続・撤退判定）",

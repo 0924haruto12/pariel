@@ -8,7 +8,6 @@ const DEFAULT_PAID = "520 380 1240 460 890 2310 410 660 3150 540 720 480";
 export const roiCiTool: ToolDef = {
   slug: "roi-ci",
   id: "roi_ci",
-  tier: "quant",
   usesWasm: true,
   category: "成績の検定",
   title: "回収率ブートストラップ 95% 信頼区間＆大当たり除外",

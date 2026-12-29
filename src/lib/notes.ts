@@ -31,7 +31,7 @@ export const NOTES: Note[] = [
     title: "偶然と実力の見分け方",
     summary:
       "良い成績が、偶然や条件の選びすぎでも出る水準かどうかを調べます。開催日単位の引き直し、試した数の補正、逐次検定を使い分けます。",
-    tools: ["roi-ci", "best-of-n", "sprt", "luck"],
+    tools: ["roi-ci", "best-of-n", "sprt"],
   },
   {
     slug: "odds-to-allocation",
@@ -39,7 +39,7 @@ export const NOTES: Note[] = [
     title: "確率の推定と資金配分",
     summary:
       "オッズから控除率を除いて確率を求めます。同時に当たる買い目の関係と、確率の誤差を含めて、資金の配分を最適化します。",
-    tools: ["devig", "portfolio-cvar", "kelly", "win5-optimize", "dutch", "torigami"],
+    tools: ["devig", "portfolio-cvar"],
   },
 ];
 

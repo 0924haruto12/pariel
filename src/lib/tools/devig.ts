@@ -9,7 +9,6 @@ const DEFAULT_RUNNERS =
 export const devigTool: ToolDef = {
   slug: "devig",
   id: "devig",
-  tier: "quant",
   usesWasm: true,
   category: "オッズと確率",
   title: "控除率除去 4手法比較（Power / Shin / オッズ比）",

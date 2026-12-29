@@ -1,4 +1,3 @@
-import { KIND_JA, ORDERED, SIZE } from "./math";
 import {
   BadInputError,
   type FieldSpec,
@@ -9,6 +8,30 @@ import {
   type TicketInput,
   type TicketKind,
 } from "./types";
+
+const KIND_JA: Record<TicketKind, string> = {
+  win: "単勝",
+  place: "複勝",
+  bracket: "枠連",
+  quinella: "馬連",
+  wide: "ワイド",
+  exacta: "馬単",
+  trio: "三連複",
+  trifecta: "三連単",
+};
+
+const ORDERED: ReadonlySet<TicketKind> = new Set(["exacta", "trifecta"]);
+
+const SIZE: Record<TicketKind, number> = {
+  win: 1,
+  place: 1,
+  bracket: 2,
+  quinella: 2,
+  wide: 2,
+  exacta: 2,
+  trio: 3,
+  trifecta: 3,
+};
 
 const LIMIT = 40_000;
 

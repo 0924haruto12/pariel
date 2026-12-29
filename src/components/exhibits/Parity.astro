@@ -21,7 +21,7 @@ const gaps = parityGaps();
 setQuantKernel(tsQuantKernel);
 
 const passed = gaps.filter((gap) => gap <= TOLERANCE).length;
-const columns = 59;
+const columns = 48;
 const level = (gap: number) => (gap > TOLERANCE ? "bad" : gap === 0 ? "exact" : "near");
 const exact = gaps.filter((gap) => gap === 0).length;
 ---

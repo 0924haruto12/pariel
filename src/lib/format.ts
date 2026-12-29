@@ -57,16 +57,6 @@ export function formatValue(value: CellValue | undefined, kind: ValueKind): stri
   return formatNumber(value, 0);
 }
 
-/** Format a percentage number to 2 significant digits without awkward exponents. */
-export function formatSig2(pct: number): string {
-  if (pct === 0 || !Number.isFinite(pct)) return "0";
-  const abs = Math.abs(pct);
-  if (abs >= 0.0001 && abs < 1e6) {
-    return String(Number(pct.toPrecision(2)));
-  }
-  return pct.toExponential(1).replace(/e([+-])(\d)$/, "e$10$2");
-}
-
 function countDecimals(x: number): number {
   for (const d of [0, 1, 2, 3]) {
     if (Math.abs(x * 10 ** d - Math.round(x * 10 ** d)) < 1e-6) {
