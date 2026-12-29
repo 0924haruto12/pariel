@@ -1,19 +1,113 @@
 ---
 import { REPO_URL } from "../lib/profile";
+import { simulatePathsTs } from "../lib/quantFallback";
+import {
+  BETS,
+  DEFAULT_DESKTOP_CAMERA,
+  extractManifold,
+  FIRST_SEED,
+  ODDS,
+  renderManifoldFrame,
+  ROI,
+  RULES,
+} from "../lib/stage3dGeometry";
 
-/** トップの計算デモ。描画は client/stage.ts。 */
+const ssrPaths = simulatePathsTs(RULES, BETS, ODDS, ROI, BigInt(FIRST_SEED));
+const ssrData = extractManifold(ssrPaths, FIRST_SEED, 0);
+const frame = renderManifoldFrame(ssrData, DEFAULT_DESKTOP_CAMERA, 1);
 ---
 
 <section class="stage" data-stage>
-  <div class="stage-plot" aria-hidden="true">
-    <canvas data-stage-crowd></canvas>
-    <canvas data-stage-lucky></canvas>
-    <div class="stage-probe" data-stage-probe hidden></div>
-    <p class="stage-label" data-stage-label hidden>
-      <strong></strong>
-      <span>max(400) · E[ROI] 80%</span>
-    </p>
+  <div class="stage-plot" data-stage-plot aria-hidden="true">
+    <svg
+      class="stage-svg"
+      viewBox="0 0 1200 720"
+      preserveAspectRatio="xMidYMid slice"
+      data-stage-svg
+    >
+      <g data-layer="floor">
+        {frame.floorLines.map((d) => (
+          <path class="s3d-floor" d={d} />
+        ))}
+        {frame.axisLabels.map((lbl, i) => (
+          <text
+            class="s3d-axis-text"
+            data-axis-idx={i}
+            x={lbl.x.toFixed(1)}
+            y={lbl.y.toFixed(1)}
+            text-anchor="middle"
+          >
+            {lbl.text}
+          </text>
+        ))}
+      </g>
+
+      <g data-layer="zero">
+        <path class="s3d-zero-fill" d={frame.zeroPlaneD} />
+        <path class="s3d-zero-edge" d={frame.zeroEdgeD} />
+        <text
+          class="s3d-zero-text"
+          x={frame.zeroLabel.x.toFixed(1)}
+          y={frame.zeroLabel.y.toFixed(1)}
+        >
+          {frame.zeroLabel.text}
+        </text>
+      </g>
+
+      <g data-layer="slices">
+        {frame.slices.map((sl) => (
+          <g>
+            <path class="s3d-curtain" d={sl.curtainD} />
+            <path
+              class="s3d-ridge"
+              d={sl.ridgeD}
+              stroke-opacity={sl.opacity.toFixed(3)}
+              stroke-width={sl.strokeWidth.toFixed(2)}
+            />
+          </g>
+        ))}
+      </g>
+
+      <g data-layer="ribs">
+        {frame.ribs.map((rib) => (
+          <path class="s3d-rib" d={rib.d} stroke-opacity={rib.opacity.toFixed(3)} />
+        ))}
+      </g>
+
+      <g data-layer="peak">
+        <path class="s3d-drop" d={frame.peakDropD} />
+        <circle
+          class="s3d-drop-dot"
+          cx={frame.peakPlanePoint.x.toFixed(1)}
+          cy={frame.peakPlanePoint.y.toFixed(1)}
+          r="2.4"
+        />
+        <path class="s3d-peak-halo" d={frame.peakPath} />
+        <path class="s3d-peak" d={frame.peakPath} />
+        <circle
+          class="s3d-peak-dot"
+          cx={frame.peakPoint.x.toFixed(1)}
+          cy={frame.peakPoint.y.toFixed(1)}
+          r="4"
+        />
+        <text
+          class="s3d-peak-value"
+          x={(frame.peakPoint.x + 12).toFixed(1)}
+          y={(frame.peakPoint.y - 6).toFixed(1)}
+        >
+          {frame.peakRoiPct}%
+        </text>
+        <text
+          class="s3d-peak-sub"
+          x={(frame.peakPoint.x + 12).toFixed(1)}
+          y={(frame.peakPoint.y + 12).toFixed(1)}
+        >
+          max(400) · E[ROI] 80%
+        </text>
+      </g>
+    </svg>
   </div>
+
   <div class="container stage-copy">
     <h1>PARIEL</h1>
     <p>
@@ -24,20 +118,23 @@ import { REPO_URL } from "../lib/profile";
       <a href={REPO_URL} class="btn-secondary" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
     </div>
   </div>
+
   <div class="container stage-foot">
     <div class="stage-hud-main">
       <p class="stage-meta">
         <span data-hud-engine>WASM</span>
         <span>400 × 400</span>
         <span>E[ROI] 80%</span>
-        <span>seed <strong data-hud-seed>24</strong></span>
+        <span>seed <strong data-hud-seed>{FIRST_SEED}</strong></span>
         <span data-hud-ms>—</span>
-        <span class="is-peak">max <strong data-hud-peak>—</strong></span>
+        <span class="is-peak">max <strong data-hud-peak>{frame.peakRoiPct}%</strong></span>
+        <span data-hud-angle>3D -26° / 19°</span>
       </p>
-      <p class="stage-result-line" data-stage-result aria-live="polite"></p>
+      <p class="stage-result-line" data-stage-result>ドラッグで3D回転</p>
     </div>
     <div class="stage-hud-actions">
-      <button type="button" class="btn-ghost btn-rerun" data-stage-again hidden>
+      <button type="button" class="btn-ghost" data-stage-reset hidden>視点リセット</button>
+      <button type="button" class="btn-ghost btn-rerun" data-stage-again>
         再実行 <kbd>R</kbd>
       </button>
       <a href="/notes/luck-or-skill/" class="skill-link">ノート 03 →</a>
@@ -46,5 +143,5 @@ import { REPO_URL } from "../lib/profile";
 </section>
 
 <script>
-  import "../client/stage";
+  import "../client/stage3d";
 </script>

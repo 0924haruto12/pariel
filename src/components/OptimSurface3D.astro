@@ -1,0 +1,72 @@
+---
+import { buildOptimSurface3D } from "../lib/svg3d";
+
+const cam = { yaw: -0.58, pitch: 0.48, dist: 3.9, focal: 520, cx: 280, cy: 174 };
+const frame = buildOptimSurface3D(cam, 1);
+---
+
+<div class="optim-3d-wrap" aria-hidden="true">
+  <svg
+    class="optim-svg"
+    viewBox="0 0 560 320"
+    data-optim-3d
+  >
+    <g data-optim-layer="base">
+      {frame.baseLines.map((d) => (
+        <path class="s3d-floor" d={d} />
+      ))}
+    </g>
+    <g data-optim-layer="u">
+      {frame.uLines.map((l) => (
+        <path class="optim-wire" d={l.d} />
+      ))}
+    </g>
+    <g data-optim-layer="v">
+      {frame.vLines.map((l) => (
+        <path class="optim-wire" d={l.d} />
+      ))}
+    </g>
+    <g data-optim-layer="descent">
+      <path class="s3d-peak-halo" d={frame.descentGlow} />
+      <path class="s3d-peak" d={frame.descentPath} />
+      {frame.stepPoints.map((pt) => (
+        <circle
+          class="optim-step-dot"
+          cx={pt.x.toFixed(1)}
+          cy={pt.y.toFixed(1)}
+          r="2.4"
+          opacity={pt.visible ? "1" : "0"}
+        />
+      ))}
+      <circle
+        class="s3d-peak-dot"
+        cx={frame.headPoint.x.toFixed(1)}
+        cy={frame.headPoint.y.toFixed(1)}
+        r="3.8"
+      />
+      <circle
+        class="optim-min-ring"
+        cx={frame.minimumPoint.x.toFixed(1)}
+        cy={frame.minimumPoint.y.toFixed(1)}
+        r="6.5"
+      />
+    </g>
+    <g data-optim-layer="labels">
+      {frame.axisLabels.map((lbl) => (
+        <text
+          class="s3d-axis-text"
+          x={lbl.x.toFixed(1)}
+          y={lbl.y.toFixed(1)}
+          text-anchor="middle"
+        >
+          {lbl.text}
+        </text>
+      ))}
+    </g>
+  </svg>
+  <span class="optim-caption">L(β) convex NLL · Newton-LM descent</span>
+</div>
+
+<script>
+  import "../client/optimSurface3d";
+</script>
