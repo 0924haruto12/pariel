@@ -1,0 +1,259 @@
+---
+import cargo from "../../../crates/pariel-core/Cargo.toml?raw";
+import optim from "../../../crates/pariel-core/src/optim.rs?raw";
+import bridge from "../../../crates/pariel-core/src/wasm.rs?raw";
+import loader from "../../client/wasmLoader.ts?raw";
+import NoteRefs from "../../components/NoteRefs.astro";
+import NoteTable from "../../components/NoteTable.astro";
+import Snippet from "../../components/Snippet.astro";
+import ToolWorkspace from "../../components/ToolWorkspace.astro";
+import NoteLayout from "../../layouts/NoteLayout.astro";
+import { excerpt } from "../../lib/excerpt";
+import { engineGaps, inspectWasm, MEASURED, memoryGrowth } from "../../lib/experiments/wasm";
+import { formatNumber, percent, scientific } from "../../lib/format";
+import { REPO_URL } from "../../lib/profile";
+import random from "../../lib/quantFallback.ts?raw";
+import { leakageTool } from "../../lib/tools/leakage";
+import bindings from "../../wasm/pariel_core.js?raw";
+
+const link = (file: string) => ({ href: `${REPO_URL}/blob/main/${file}`, file });
+const indent = (code: string) => code.split("\n").map((line) => (line ? `  ${line}` : line)).join("\n");
+
+const target = excerpt(cargo, "[target.", "wasm-bindgen =");
+const exported = `#[wasm_bindgen]\n${excerpt(bridge, "pub fn devig_compare", "devig::devig_compare(odds)")}\n}`;
+const copied = excerpt(bindings, "export function devig_compare(odds) {", "return v2;") + "\n}";
+const guard = excerpt(optim, "if !(5..=5000).contains(&races)", "return Vec::new();") + "\n}";
+const load = `${excerpt(loader, "let initPromise", "setQuantKernel({")}\n        // 8個の関数を登録する\n      });\n${indent(excerpt(loader, "return true;", "return initPromise;"))}\n}`;
+const high = excerpt(random, "/** 32ビットどうしの積の上位32ビット。", "return a1 * b1") + "\n}";
+
+const wasm = inspectWasm();
+const code = wasm.sections.find((s) => s.name === "code")!;
+const engines = engineGaps();
+const values = engines.reduce((sum, r) => sum + r.values, 0);
+const same = engines.reduce((sum, r) => sum + r.same, 0);
+const memory = memoryGrowth();
+const kb = (v: number) => `${formatNumber(v / 1000, 1)}KB`;
+const mb = (v: number) => `${formatNumber(v / 1e6, 1)}MB`;
+const ms = (v: number) => (v < 0.01 ? `${formatNumber(v * 1000, 2)}マイクロ秒` : `${v < 1 ? formatNumber(v, 3) : formatNumber(v, 2)}ミリ秒`);
+const paths = MEASURED[0];
+const slower = MEASURED.filter((m) => m.wasm > m.ts);
+const jp: Record<string, string> = {
+  type: "関数の型", import: "インポート", function: "関数と型の対応", table: "関数テーブル", memory: "メモリ", global: "グローバル変数",
+  export: "エクスポート", element: "テーブル初期値", code: "関数本体", data: "定数データ", custom: "利用機能の一覧",
+};
+---
+
+<NoteLayout slug="rust-to-wasm">
+  <section id="summary" class="case-section">
+    <h2>要点</h2>
+    <ul class="note-points">
+      <li>8つの計算をまとめたバイナリは {kb(wasm.size)}、Brotli圧縮後は {kb(wasm.brotli)} です。最適化設定を見直しデバッグ用の関数名情報を削る前は 208.3KB ありました。</li>
+      <li>最初の計測で乱数計算がTypeScriptの70倍速く見えたのは、TypeScript側の実装のせいでした。書き直すと差は {formatNumber(paths.ts / paths.wasm, 1)} 倍まで縮まりました。</li>
+      <li>{MEASURED.length}個のうち{slower.length}個はTypeScriptのほうが高速です。どちらもべき乗計算を多用する処理でした。</li>
+      <li>WASMを読み込めない環境ではTypeScript版へ切り替わります。{values}個の値のうち{same}個が完全一致し、残りの差も {scientific(Math.max(...engines.map((r) => r.gap)))} 以下に収まっています。</li>
+    </ul>
+  </section>
+
+  <section id="problem" class="case-section">
+    <h2>数値計算をサーバーではなくブラウザで動かす理由</h2>
+    <p>
+      Webで数値計算を公開する場合、サーバー側で実行して結果を返す構成が一般的です。ただその方法だと入力のたびに通信待ちが発生するうえ、アクセスがない時間帯も維持費がかかり、ユーザーの入力値もサーバーへ送ることになります。
+    </p>
+    <p>
+      PARIELでは計算処理をRustで実装し、ブラウザで動くWebAssembly（WASM）へコンパイルしました。静的ファイルだけを配信する構成なのでサーバー側の実行環境は不要です。実際のバイナリ構造や計測結果、失敗時の挙動を見ていきます。
+    </p>
+  </section>
+
+  <section id="layout" class="case-section">
+    <h2>計算ロジックとWASM境界を分ける</h2>
+    <p>
+      計算本体にはWASM固有のアノテーションを一切付けず、外部へ公開するラッパー関数だけを1ファイルに集約して呼び出しています。
+    </p>
+    <Snippet code={exported} lang="rust" source="pariel-core：エクスポート関数" {...link("crates/pariel-core/src/wasm.rs")} />
+    <Snippet code={target} lang="toml" source="pariel-core：WASMビルド時だけ使う依存クレート" {...link("crates/pariel-core/Cargo.toml")} />
+    <p>
+      バインディング用の <code>wasm-bindgen</code> はWASMターゲットでビルドするときだけ有効になります。計算のテストは通常のRustバイナリとして走るためブラウザが要らず、デバッガーやプロファイラもそのまま使えます。
+    </p>
+  </section>
+
+  <section id="boundary" class="case-section">
+    <h2>値の受け渡し</h2>
+    <p>
+      WASM関数が直接受け取れるのは主に32・64ビットの整数と浮動小数点数だけで、配列はそのまま渡せません。<code>wasm-bindgen</code> がWASM線形メモリ上に領域を確保して配列をコピーし、ポインタと長さを渡すグルーコードを生成します。
+    </p>
+    <Snippet code={copied} lang="javascript" source="wasm-bindgen が生成したコード" {...link("src/wasm/pariel_core.js")} />
+    <p>
+      呼び出し1回ごとに、入力と出力が1度ずつコピーされます。関数呼び出し自体のコストは1ナノ秒程度ですが、馬1頭ごとに配列を渡すとコピーとメモリ確保が頭数分だけ膨らむため、ループ処理はすべてRust側に閉じ込め、境界をまたぐのは計算1回につき1往復だけにしています。
+    </p>
+    <p>
+      戻り値もネストしたオブジェクトではなく、1次元の数値配列に平坦化して返します。先頭に反復回数や損失値などの固定項目を置き、その後ろに配列要素を並べる規約です。Rust側のドキュメントコメントにレイアウトを明記し、テストでJS側との整合を確認しています。
+    </p>
+    <p>
+      また64ビット整数はJavaScriptでは <code>BigInt</code> として扱われ、通常の数値を渡すとエラーになるため、乱数シードだけは <code>BigInt</code> に変換して渡します。
+    </p>
+  </section>
+
+  <section id="memory" class="case-section">
+    <h2>メモリは増えるだけで減らない</h2>
+    <p>
+      WASMの線形メモリは不足すると自動で拡張されますが、使い終わっても縮小しません。32ビット浮動小数点数を約200万個（8MB）返す計算を実行したところ、メモリサイズは {mb(memory.before)} から {mb(memory.after)} へ増え、領域を解放したあとも {mb(memory.after)} のままでした。
+    </p>
+    <p>
+      拡張時にはもう1つ厄介な仕様があります。それ以前にメモリを参照していたTypedArrayがすべて切り離されて（detached）無効になる点です。計算前に確保していた {formatNumber(memory.before, 0)} バイトの配列は、拡張後に長さが {memory.oldLength} へ変わり、エラーが出ないまま要素を読むと <code>undefined</code> が返ります。先のグルーコードが戻り値の読み出し時にビューを作り直し、すぐ <code>slice</code> でコピーしているのはそのためです。
+    </p>
+  </section>
+
+  <section id="size" class="case-section">
+    <h2>バイナリの中身を見る</h2>
+    <p>
+      WASMファイルは種類別のセクションが並ぶバイナリ形式です。先頭からパースすると各要素のサイズが分かります。
+    </p>
+    <NoteTable
+      caption={`セクションごとのサイズ（全体 ${formatNumber(wasm.size, 0)} バイト）`}
+      head={["セクション", "中身", "バイト", "割合", "数"]}
+      left={[0, 1]}
+      rows={wasm.sections
+        .toSorted((a, b) => b.size - a.size)
+        .slice(0, 6)
+        .map((s) => [s.name, jp[s.name] ?? "", formatNumber(s.size, 0), percent(s.size / wasm.size), s.count === null ? "—" : `${s.count}`])}
+      note="大きい順に6セクションを載せています。ビルドのたびに配信ファイルから集計します。"
+    />
+    <p>
+      全体の{percent(code.size / wasm.size, 0)}は関数本体です。以前のバイナリには別に68.7KBの <code>name</code> セクション（全体の3分の1）が含まれていましたが、スタックトレース表示用のデバッグ関数名情報で実行時には不要なため、配信版から削りました。
+    </p>
+    <p>
+      最適化レベルも比較しました。当初はサイズ優先（<code>s</code>）にしていたものの、速度優先（<code>3</code>）へ変えてもファイル増加は3%に収まります。
+    </p>
+    <NoteTable
+      caption="最適化レベルとサイズ・所要時間"
+      head={["設定", "サイズ", "資金配分（28頭）", "リークの実験"]}
+      rows={[
+        ["z（最小）", "136.3KB", "2.64ミリ秒", "18.5ミリ秒"],
+        ["s（小さめ）", "139.5KB", "1.45ミリ秒", "11.8ミリ秒"],
+        ["3（速さ優先）", "144.0KB", "0.54ミリ秒", "8.6ミリ秒"],
+      ]}
+      note="name セクション削除後のサイズです。2026年12月30日に Node.js v24.21.0（Apple M5）で計測しました。"
+    />
+    <p>
+      資金配分が2.7倍高速化されたため <code>3</code> を採用しています。WASMではサイズ最小化が定番と言われがちですが、計算が主体の用途なら実測してから判断すべきです。Rustは浮動小数点演算の結合順序を勝手に変更しないため、最適化レベルを変えても計算結果は一致します。
+    </p>
+  </section>
+
+  <section id="loading" class="case-section">
+    <h2>読み込みと失敗時の動き</h2>
+    <p>
+      ファイルが届くまでの間も結果を表示できるよう、初期入力の計算結果はHTML生成時に埋め込んでおき、WASMの初期化が完了したタイミングで再計算します。
+    </p>
+    <Snippet code={load} lang="typescript" source="PARIEL：WASMの読み込み" {...link("src/client/wasmLoader.ts")} />
+    <p>
+      読み込み用の <code>Promise</code> をキャッシュしているので、1ページ内で何回呼ばれてもfetchは1回だけです。失敗しても例外を投げず <code>false</code> を返す設計で、その場合はTypeScript版がそのまま使われ続けます。あえて3種類の配信ミスを起こしてChromeで挙動を確認しました。
+    </p>
+    <NoteTable
+      caption="配信設定を間違えたときの動き"
+      head={["起こした問題", "Chromeの反応", "画面"]}
+      left={[0, 1, 2]}
+      rows={[
+        ["ファイルがない（404）", "読み込み失敗", "TypeScriptで計算"],
+        ["CSPで wasm-unsafe-eval を許可しない", "コンパイル拒否", "TypeScriptで計算"],
+        ["Content-Type が application/wasm でない", "警告を出して受信完了後にコンパイル", "WASMで計算"],
+      ]}
+      note="CSP（Content Security Policy）は、ページ内で実行を許可するスクリプト種別をサーバーがブラウザへ伝える仕組みです。"
+    />
+    <p>
+      MIMEタイプが正しく設定されていれば、ブラウザは受信と並行してコンパイルを進めます（<code>instantiateStreaming</code>）。誤設定でも一応動くため見落としがちなので注意が必要です。ファイル名には内容ハッシュを埋め込み、キャッシュ有効期限を1年間に指定しているため、更新時に古いファイルが残る心配もありません。
+    </p>
+  </section>
+
+  <section id="same" class="case-section">
+    <h2>2つの実装の結果をそろえる</h2>
+    <p>
+      初期表示はTypeScript、読み込み後はWASMへ切り替わるため、値が異なると画面上の数字が途中で変わってしまいます。そこで7ツールすべての初期入力を両実装で実行し、1項目ずつ比較しています。
+    </p>
+    <NoteTable
+      caption="WASMとTypeScriptの結果の差"
+      head={["ツール", "値の数", "完全一致", "最大の差"]}
+      rows={engines.map((r) => [r.tool, `${r.values}`, `${r.same}`, scientific(r.gap)])}
+      note="1より大きい値は相対誤差、それ以外は絶対誤差で評価しています。"
+    />
+    <p>
+      四則演算と平方根は丸め規則まで IEEE 754 で定義されているため両者で一致します。差が生じるのは指数関数や対数関数などの初等関数です。WASM命令セットにはこれらが含まれずRust側の実装がバイナリへ組み込まれる一方、JavaScriptではブラウザ組み込みの数学関数を使います。実際、20万点で指数関数を比べると112点で最下位ビットが異なりました。
+    </p>
+    <p>
+      いずれも真値に極めて近い値を返すものの最下位ビットまでの一致は保証できないため、許容誤差 <code>1e-9</code> で判定しています（根拠の詳細は<a href="/notes/python-to-rust/">ノート02</a>にまとめています）。
+    </p>
+  </section>
+
+  <section id="speed" class="case-section">
+    <h2>どれだけ速くなるか</h2>
+    <NoteTable
+      caption="WASMとTypeScriptの所要時間"
+      head={["計算", "WASM", "TypeScript", "TypeScript ÷ WASM"]}
+      rows={MEASURED.map((m) => [m.label, ms(m.wasm), ms(m.ts), `${formatNumber(m.ts / m.wasm, 1)}倍`])}
+      note="ウォームアップ後に9回計測した中央値です。2026年12月30日に Node.js v24.21.0（Apple M5）で scripts/bench-wasm.mjs を使って計測しました。"
+    />
+    <p>
+      速度比は処理によって大きく異なります。1倍を下回る2つ（控除率の除去・最高値の期待値）はいずれもべき乗計算が支配的です。べき乗単体で測るとWASMが1回30ナノ秒、JavaScriptが10ナノ秒とブラウザの数学関数のほうが高速だったため、WASMへ移してもメリットが出ませんでした。
+    </p>
+    <h3>70倍の差は整数の書き方が原因だった</h3>
+    <p>
+      当初の計測では損益経路のシミュレーションで70倍もの差がついていましたが、原因はTypeScript側の実装にありました。乱数生成器（SplitMix64）は64ビット整数の乗算を必要とするため、53ビット精度しかない通常の数値ではなく <code>BigInt</code> で書いていたのです。<code>BigInt</code> は任意精度整数であり、演算のたびに新しいオブジェクトが確保されます。
+    </p>
+    <p>
+      そこで64ビット値を32ビット整数2つに分割し、<code>Math.imul</code> で計算するよう書き換えました。<code>Math.imul</code> は下位32ビットしか返さないため、上位32ビットは16ビット単位の掛け算から組み立てています。
+    </p>
+    <Snippet code={high} lang="typescript" source="PARIEL：積の上位32ビット" {...link("src/lib/quantFallback.ts")} />
+    <NoteTable
+      caption="乱数16万個を使う計算（400本 × 400回）"
+      head={["書き方", "所要時間", "WASMとの比"]}
+      rows={[
+        ["TypeScript（BigInt）", "23.3ミリ秒", `${formatNumber(23.3 / paths.wasm, 0)}倍`],
+        ["TypeScript（32ビット2つ）", ms(paths.ts), `${formatNumber(paths.ts / paths.wasm, 1)}倍`],
+        ["WASM", ms(paths.wasm), "1倍"],
+      ]}
+      note="3パターンとも生成される乱数列はビット単位で完全一致します。"
+    />
+    <p>
+      なお残った差は、WASMが64ビット乗算を1命令で処理できる点によるものです。言語間のベンチマークでは、まず遅い側の実装に無駄がないかを確認しないと、アルゴリズムや型の違いを言語性能の差と誤認してしまいます。
+    </p>
+  </section>
+
+  <section id="errors" class="case-section">
+    <h2>エラーの扱い</h2>
+    <p>
+      Rust側が配列境界外アクセスなどでパニックすると、WASMでは <code>RuntimeError: unreachable</code> が発生します。バイナリ削減のためパニック時のエラーメッセージは省いているので、JavaScript側から見てもどの入力値が原因だったか分かりません。
+    </p>
+    <p>
+      そのため計算の冒頭で入力範囲を検証し、範囲外なら空配列を返す契約にしています。
+    </p>
+    <Snippet code={guard} lang="rust" source="pariel-core：入力値の検証" {...link("crates/pariel-core/src/optim.rs")} />
+    <p>
+      JavaScript側では空配列を受け取ったら入力見直しを促すメッセージを表示します。フォーム入力やURLクエリの段階でも検証していますが、複数項目の組み合わせによるエッジケースを完全に防ぎきれない場合に備え、Rust側にもガードを置いています。
+    </p>
+  </section>
+
+  <section id="demo" class="case-section">
+    <h2>デモ：お使いの端末で比べる</h2>
+    <p>
+      「WASMとTypeScriptを比較」ボタンを押すと、現在の入力条件で両実装を連続実行し、平均時間と結果の最大差を表示します。シミュレーション回数を増やすと速度差がよりはっきり出ます。
+    </p>
+    <ToolWorkspace tool={leakageTool} path="/notes/rust-to-wasm/" />
+  </section>
+
+  <section id="limits" class="case-section">
+    <h2>この方法が向かない場合</h2>
+    <ul class="note-list">
+      <li><strong>数秒以上かかる重い計算</strong>メインスレッド上で走らせると画面操作が止まります。このサイトの初期入力はいずれも数十ミリ秒で終わりますが、長時間の計算なら Web Worker へ逃がす必要があります。</li>
+      <li><strong>秘匿したいデータやモデル</strong>配信する <code>.wasm</code> ファイルは誰でもダウンロードして解析できます。公開できないロジックはサーバー側に置くべきです。</li>
+      <li><strong>DOM操作が中心の処理</strong>WASMからUI要素を書き換えるには都度JavaScript側を呼ぶ必要があり、計算量が軽ければ移植する利点がほとんどありません。</li>
+      <li><strong>2実装の保守コストを負えない場合</strong>フォールバック用のTypeScript版を持つと修正が常に2か所必要になります。自動テストで差分を即座に検出できる体制がないと維持が難しくなります。</li>
+    </ul>
+  </section>
+
+  <NoteRefs items={[
+    { text: "Haas, Rossberg, Schuff, Titzer, Holman, Gohman, Wagner, Zakai, Bastien (2017). Bringing the Web up to Speed with WebAssembly. PLDI 2017, 185–200.", doi: "10.1145/3062341.3062363" },
+    { text: "W3C：WebAssembly Core Specification（ファイルの形式）", url: "https://www.w3.org/TR/wasm-core-2/" },
+    { text: "W3C：WebAssembly Web API（読み込みと種類の指定）", url: "https://www.w3.org/TR/wasm-web-api-2/" },
+    { text: "W3C：Content Security Policy Level 3（wasm-unsafe-eval）", url: "https://www.w3.org/TR/CSP3/" },
+    { text: "wasm-bindgen の公式ガイド", url: "https://wasm-bindgen.github.io/wasm-bindgen/" },
+  ]} />
+</NoteLayout>

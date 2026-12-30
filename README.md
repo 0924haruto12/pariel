@@ -5,7 +5,7 @@
 <h1 align="center">PARIEL</h1>
 
 <p align="center">
-  Technical notes and in-browser Rust / WebAssembly tools: conditional logit, bet sizing with simultaneous outcomes, temporal leakage, Python-to-Rust numerical checks, and multiple / sequential testing.
+  Technical notes and in-browser Rust / WebAssembly tools: conditional logit, probability calibration, bet sizing with simultaneous outcomes, temporal leakage, multiple / sequential testing, append-only ledgers, and Python-to-Rust-to-WebAssembly porting.
 </p>
 
 <p align="center">
@@ -13,41 +13,44 @@
     <img src="https://github.com/0924haruto12/pariel/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <img src="https://img.shields.io/badge/Rust-%23!%5Bforbid(unsafe__code)%5D-27272a?style=flat-square&labelColor=08080a&logo=rust&logoColor=f5f5f7" alt="Rust #![forbid(unsafe_code)]" />
-  <img src="https://img.shields.io/badge/WebAssembly-203KB-27272a?style=flat-square&labelColor=08080a&logo=webassembly&logoColor=f5f5f7" alt="WebAssembly 203KB" />
+  <img src="https://img.shields.io/badge/WebAssembly-144KB-27272a?style=flat-square&labelColor=08080a&logo=webassembly&logoColor=f5f5f7" alt="WebAssembly 144KB" />
   <img src="https://img.shields.io/badge/Astro-TypeScript-27272a?style=flat-square&labelColor=08080a&logo=astro&logoColor=f5f5f7" alt="Astro + TypeScript" />
   <img src="https://img.shields.io/badge/Golden_Parity-288%2F288-f0b44c?style=flat-square&labelColor=08080a" alt="Golden Parity 288/288" />
 </p>
 
 ---
 
-競馬の予測・検証システムを開発して身につけた技術を、**4本の技術ノート**と、ブラウザで動く**7個のツール**で紹介するサイトのソースコードです。予測システム本体は非公開です。
+競馬の予測・検証システムを開発して身につけた技術を、**8本の技術ノート**と、ブラウザで動く**7個のツール**で紹介するサイトのソースコードです。予測システム本体は非公開です。
 
-- **ブラウザ内で計算:** 計算のためにサーバーと通信することはなく、外部のデータも取得しません。入力した値はページのURLにも入ります。馬券の購入や自動投票の機能はありません。
-- **結果の照合:** 予測システムのPython版で計算した288個の値と、Rust版の結果を相対誤差 `1e-9` 以内で比べます。Rust版（WASM）とTypeScript版の結果は、差が `1e-9` 以内であることを確かめます。
-- **コードの抜粋:** サイトに載せるRustとTypeScriptのコードは、ビルドのたびにこのリポジトリのソースから抜き出します。該当する範囲が見つからなければ、ビルドが止まります。
-- **再現性:** 乱数は固定シードの `SplitMix64` です。同じ入力なら同じ結果になります。
+- **ブラウザ内で計算:** 計算のためにサーバーと通信することはなく、外部データも取得しません。入力値はページのURLにも反映されます。馬券購入や自動投票の機能はありません。
+- **結果の照合:** 予測システムのPython版で計算した288個の値とRust版の結果を相対誤差 `1e-9` 以内で比較し、Rust版（WASM）とTypeScript版の結果の差が `1e-9` 以内であることも確かめています。
+- **コードの抜粋:** サイトに載せるRustとTypeScriptのコードはビルドのたびにこのリポジトリのソースから抜き出しており、アンカーが見つからない場合はビルドを失敗させます。
+- **ノートの数値:** 技術ノートの表と図の数値は `src/lib/noteExperiments.ts` と `src/lib/experiments/` の実験をビルド時に再計算して差し込んでいます。本文の結論と計算結果の整合は `tests/` の `noteExperiments` と `*Note` テストで検証しています。所要時間のみ、計測日と環境を添えた固定値です。
+- **再現性:** 乱数のシードは固定しているため（ツールは `SplitMix64`、ノートの実験は主に `sfc32`）、同じ入力なら同じ結果になります。
 
 ## Architecture
 
 ```text
   crates/pariel-core (Rust, #![forbid(unsafe_code)])
          │
-         ├── cargo test / clippy -D warnings (10 unit tests)
+         ├── cargo test / clippy -D warnings (10 unit tests + Python rounding cases)
          │
-         └── wasm-bindgen ──► src/wasm/pariel_core_bg.wasm (203 KB)
+         └── wasm-bindgen ──► src/wasm/pariel_core_bg.wasm (144 KB)
                                         │
                                         ▼  same results within 1e-9
                               src/lib/quantFallback.ts (TypeScript SSG mirror)
                                         │
                                         ▼
-                              Astro static site (16 pages, client-side only)
+                              Astro static site (20 pages, client-side only)
                                         ▲
-                              62 Vitest tests (8 suites, 288/288 Python values)
+                              112 Vitest tests (13 suites, 288/288 Python values)
 ```
 
 - **Build-time excerpt checks:** `src/lib/excerpt.ts` extracts snippets directly from `crates/pariel-core/` and `src/lib/` during build and fails if an anchor drifts.
 - **Zero-flicker hydration:** WASM pages pre-render with the TypeScript mirror during SSG, then transparently switch to `Rust / WASM` once initialized.
-- **Build-time font trimming:** A Vite plugin in `astro.config.mjs` filters `@fontsource/ibm-plex-sans-jp` `unicode-range` blocks against `src/`, cutting CSS size to ~`73 KB` (`18 KB` gzipped).
+- **Build-time font trimming:** A Vite plugin in `astro.config.mjs` filters `@fontsource/ibm-plex-sans-jp` `unicode-range` blocks against `src/`, cutting CSS size to ~`81 KB` (`19 KB` gzipped). Notes also load the KaTeX stylesheet (`25 KB`, `4 KB` gzipped).
+- **WASM fallback:** If the `.wasm` file cannot be fetched or compiled, the pages keep using the TypeScript mirror and log the reason to the console.
+- **Build-time math:** Formulas are rendered to HTML with KaTeX during the build. No math script is sent to the browser.
 
 ## What's Inside
 
@@ -55,10 +58,14 @@
 
 | # | Note | Path | Focus |
 |---|---|---|---|
-| 01 | 時系列リークの防止 | `/notes/no-future-leak/` | 前日までの集計・平滑化・リークの影響を測るデモ |
-| 02 | Python と Rust の数値照合 | `/notes/python-to-rust/` | 288個の値の照合（ずれを加えて試せるデモ付き） |
-| 03 | 多重検定と逐次検定 | `/notes/luck-or-skill/` | ブートストラップ・最高値の期待値・SPRT |
-| 04 | 控除率の除去と資金配分 | `/notes/odds-to-allocation/` | 控除率を除く4つの方法・同時的中の列挙・最適化 |
+| 01 | 時系列リークの防止 | `/notes/no-future-leak/` | リーク量の理論式と実験・欠損フラグからの混入・結果を書き換えるテスト |
+| 02 | Python と Rust の数値照合 | `/notes/python-to-rust/` | 許容誤差の設計・加算順序・桁落ち・丸め規則と表記・乱数・照合デモ |
+| 03 | 多重検定と逐次検定 | `/notes/luck-or-skill/` | 必要点数・開催日ブートストラップ・最高値の期待値・途中確認の影響・SPRT |
+| 04 | 控除率の除去と資金配分 | `/notes/odds-to-allocation/` | 控除率除去の4手法・Harville・ケリー基準・射影勾配法・推定誤差・CVaR |
+| 05 | 条件付きロジットとニュートン法 | `/notes/conditional-logit/` | 勾配とヘッセ行列・オーバーフロー対策・勾配降下法との比較・直線探索・標準誤差・市場確率との統合 |
+| 06 | 確率の評価と較正 | `/notes/probability-calibration/` | ログ損失・信頼度図・ECEの限界・温度スケーリング・予測どうしの比較・選択バイアス |
+| 07 | 追記専用の台帳 | `/notes/append-only-ledger/` | SQLiteトリガーと抜け道・リビジョン追記・ハッシュ連鎖・同時書き込み・バックアップ取得 |
+| 08 | RustをWebAssemblyにする | `/notes/rust-to-wasm/` | 値の受け渡し・メモリ拡張・バイナリ構造・読み込み失敗時の切替・2実装の誤差・速度比較 |
 
 ### Tools (`crates/pariel-core`)
 
@@ -83,14 +90,17 @@ Hero simulation: [`paths.rs`](./crates/pariel-core/src/paths.rs) generates 400 �
 
 ## Measured Performance
 
-Node.js v24 / WASM release build (`opt-level = "s"`, `lto = true`, median of 5–9 runs after warmup):
+Node.js v24.21.0 on Apple M5, 2026-12-30. WASM release build (`opt-level = 3`, `lto = true`), median of 9 runs after warmup. Reproduce with `node scripts/bench-wasm.mjs`.
 
-| Workload | Median Time |
-|---|---|
-| `simulate_paths` — 400 strategies × 400 bets (`160,000` trials) | `0.42 ms` |
-| `fit_conditional_logit_demo` — 300 races × 12 runners, analytic Hessian Newton-LM | `1.02 ms` |
-| `solve_portfolio_cvar` — 28 runners, Harville $O(N^3)$ + SPG CRRA/CVaR | `1.96 ms` |
-| `simulate_leakage` — 120 entities × 24 days × 12 races × 12 runners × 200 repeats | `20.46 ms` |
+| Workload | WASM | TypeScript |
+|---|---|---|
+| `simulate_paths` — 400 strategies × 400 bets (`160,000` trials) | `0.33 ms` | `2.20 ms` |
+| `fit_conditional_logit_demo` — 300 races × 12 runners, analytic Hessian Newton-LM | `0.59 ms` | `1.35 ms` |
+| `solve_portfolio_cvar` — 28 runners, Harville $O(N^3)$ + SPG CRRA/CVaR | `0.52 ms` | `7.81 ms` |
+| `simulate_leakage` — 120 entities × 24 days × 12 races × 12 runners × 200 repeats | `8.32 ms` | `43.40 ms` |
+| `best_of_n_eval` — `erfc` quadrature, dominated by `powf` | `0.48 ms` | `0.35 ms` |
+
+TypeScript is faster for two of the eight kernels (`best_of_n_eval` and `devig_compare`). Note 08 explains why.
 
 ## Verification & Build
 
@@ -117,14 +127,14 @@ Static output is emitted to `dist/` with security headers in [`public/_headers`]
 ├── crates/pariel-core/        # Pure Rust (#![forbid(unsafe_code)]) quant & ML core
 │   └── src/                   # bootstrap, devig, leakage, optim, paths, portfolio, stats, wasm
 ├── public/                    # _headers (CSP / WASM / caching), favicon, OG card
-├── scripts/                   # WASM build script & golden-value exporter
+├── scripts/                   # WASM build script, benchmark & golden-value exporter
 ├── src/
 │   ├── client/                # 3D perspective SVG hero stage, 3D optimization surface, SVG charts, hydration, WASM/TypeScript comparison
 │   ├── components/            # Exhibits (computed at build time), snippets, workspace
 │   ├── data/                  # Synthetic golden reference values (288 entries)
-│   ├── lib/                   # Parsers, parity checker, TS fallback, 7 WASM tools
-│   ├── pages/                 # Home, 4 notes, 7 tools, /system/, /about/, 404, SEO
-│   ├── snippets/              # Annotated Python excerpts referenced in notes
-│   └── wasm/                  # Pre-built wasm-bindgen output (203 KB .wasm)
-└── tests/                     # 8 Vitest suites (62 tests: parse, format, leakage, exhibits, parity, svg3d)
+│   ├── lib/                   # Parsers, parity checker, TS fallback, 7 WASM tools, note experiments & demos
+│   ├── pages/                 # Home, 8 notes, 7 tools, /system/, /about/, 404, SEO
+│   ├── snippets/              # Python excerpts and the SQLite ledger schema referenced in notes
+│   └── wasm/                  # Pre-built wasm-bindgen output (144 KB .wasm)
+└── tests/                     # 13 Vitest suites (112 tests: parse, format, leakage, exhibits, notes, parity, svg3d)
 ```

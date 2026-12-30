@@ -3,7 +3,7 @@ import { Code } from "astro:components";
 
 interface Props {
   code: string;
-  lang: "python" | "rust" | "typescript";
+  lang: "python" | "rust" | "typescript" | "javascript" | "sql" | "toml" | "text";
   /** 見出しに出す出典 */
   source: string;
   /** GitHub 等のソースへのリンク */
@@ -13,7 +13,7 @@ interface Props {
 }
 
 const { code, lang, source, href, file } = Astro.props;
-const names = { python: "python", rust: "rust", typescript: "ts" };
+const names = { python: "python", rust: "rust", typescript: "ts", javascript: "js", sql: "sql", toml: "toml", text: "text" };
 ---
 
 <figure class="snippet">

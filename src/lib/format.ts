@@ -106,3 +106,13 @@ export function tableToCsv(tbl: Table): string {
   );
   return `\uFEFF${[header, ...body].join("\r\n")}`;
 }
+
+/** 0.123 → 12.3% */
+export function percent(v: number, digits = 1): string {
+  return `${formatNumber(100 * v, digits)}%`;
+}
+
+/** 1.42e-14 の形。0 はそのまま 0 と書く。 */
+export function scientific(v: number, digits = 1): string {
+  return v === 0 ? "0" : v.toExponential(digits);
+}

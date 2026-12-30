@@ -1,0 +1,14 @@
+---
+import katex from "katex";
+
+interface Props {
+  tex: string;
+  /** 1行を使って中央に置く */
+  block?: boolean;
+}
+
+const { tex, block = false } = Astro.props;
+const html = katex.renderToString(tex, { displayMode: block, throwOnError: true, strict: "error" });
+---
+
+{block ? <div class="tex-block" set:html={html} /> : <span class="tex" set:html={html} />}

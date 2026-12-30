@@ -1,0 +1,77 @@
+---
+import { entryHash, sampleLedger, tamper, verify } from "../../lib/ledger";
+
+const ledger = tamper(sampleLedger(), "edit", 3);
+const { at } = verify(ledger);
+const broken = at ?? -1;
+
+const w = 540;
+const cols = 4;
+const boxW = 104;
+const boxH = 62;
+const gapX = 28;
+const rowPitch = 122;
+const left = 14;
+const top = 22;
+const dx = 11;
+const dy = -9;
+const h = top + rowPitch + boxH + 30;
+
+const blocks = ledger.map((entry, i) => ({
+  no: i + 1,
+  hash: entry.hash.slice(0, 8),
+  again: entryHash(entry.prev, entry.fields).slice(0, 8),
+  x: left + (i % cols) * (boxW + gapX),
+  y: top + Math.floor(i / cols) * rowPitch,
+  state: i < broken ? "ok" : i === broken ? "bad" : "dim",
+}));
+const links = blocks.slice(1).map((to, i) => {
+  const from = blocks[i];
+  const mid = to.y + boxH / 2;
+  return {
+    state: to.state,
+    d: to.y === from.y
+      ? `M${from.x + boxW + dx} ${from.y + boxH / 2}H${to.x - 4}`
+      : `M${from.x + boxW - 14} ${from.y + boxH}V${from.y + boxH + 36}H${to.x + boxW / 2}V${to.y + dy - 4}`,
+    head: to.y === from.y
+      ? `M${to.x - 8} ${mid - 4}L${to.x - 3} ${mid}L${to.x - 8} ${mid + 4}`
+      : `M${to.x + boxW / 2 - 4} ${to.y + dy - 8}L${to.x + boxW / 2} ${to.y + dy - 3}L${to.x + boxW / 2 + 4} ${to.y + dy - 8}`,
+  };
+});
+---
+
+<p class="ex-figure">
+  <strong class="is-coral">{broken + 1}<small>行目</small></strong>
+  <span>のオッズを書き換えるとハッシュが合わなくなる</span>
+</p>
+<svg
+  class="ex-svg-3d"
+  viewBox={`0 0 ${w} ${h}`}
+  role="img"
+  aria-label={`${ledger.length}行の台帳をハッシュでつないだ図。${broken + 1}行目で、保存されたハッシュと計算し直したハッシュが合わない`}
+>
+  {links.map((l) => (
+    <g class={`ex-link is-${l.state}`}>
+      <path d={l.d} />
+      <path class="ex-link-head" d={l.head} />
+    </g>
+  ))}
+  {blocks.map((b) => (
+    <g class={`ex-block is-${b.state}`}>
+      <rect class="ex-shadow" x={b.x + 3} y={b.y + boxH + 2} width={boxW} height="4" />
+      <polygon class="ex-block-top" points={`${b.x},${b.y} ${b.x + dx},${b.y + dy} ${b.x + boxW + dx},${b.y + dy} ${b.x + boxW},${b.y}`} />
+      <polygon class="ex-block-side" points={`${b.x + boxW},${b.y} ${b.x + boxW + dx},${b.y + dy} ${b.x + boxW + dx},${b.y + boxH + dy} ${b.x + boxW},${b.y + boxH}`} />
+      <rect class="ex-block-front" x={b.x} y={b.y} width={boxW} height={boxH} />
+      <text class="ex-block-no" x={b.x + 10} y={b.y + 22}>{b.no}行目</text>
+      <text class="ex-block-hash" x={b.x + 10} y={b.y + 46}>{b.hash}</text>
+    </g>
+  ))}
+  <text class="ex-block-again" x={blocks[broken].x + boxW - 24} y={blocks[broken].y + boxH + 24} text-anchor="end">
+    計算し直すと {blocks[broken].again}
+  </text>
+</svg>
+<div class="ex-legend">
+  <span><i class="is-exact"></i>一致</span>
+  <span><i class="is-bad"></i>不一致</span>
+  <span>英数字は各行のハッシュの先頭8文字</span>
+</div>

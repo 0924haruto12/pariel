@@ -1,26 +1,9 @@
 ---
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { parityGaps } from "../../lib/exhibits";
 import { TOLERANCE } from "../../lib/goldenCheck";
-import { type QuantKernel, setQuantKernel, tsQuantKernel } from "../../lib/quantEngine";
-import * as wasm from "../../wasm/pariel_core.js";
+import { withWasm } from "../../lib/wasmAtBuild";
 
-// ビルド時にも本物の WASM で照合する。
-wasm.initSync({ module: readFileSync(resolve(process.cwd(), "src/wasm/pariel_core_bg.wasm")) });
-const kernel: QuantKernel = {
-  engineName: "Rust / WASM",
-  devigCompare: wasm.devig_compare,
-  solvePortfolioCvar: wasm.solve_portfolio_cvar,
-  bootstrapRoiCi: wasm.bootstrap_roi_ci,
-  bestOfNEval: wasm.best_of_n_eval,
-  sprtEval: wasm.sprt_eval,
-  fitConditionalLogitDemo: wasm.fit_conditional_logit_demo,
-  simulateLeakage: wasm.simulate_leakage,
-};
-setQuantKernel(kernel);
-const gaps = parityGaps();
-setQuantKernel(tsQuantKernel);
+const gaps = withWasm(parityGaps);
 
 const passed = gaps.filter((gap) => gap <= TOLERANCE).length;
 const exact = gaps.filter((gap) => gap === 0).length;
@@ -80,7 +63,7 @@ const bottomWall = `M${plateX} ${plateY + plateH}H${plateX + plateW}L${plateX + 
 
 </svg>
 <div class="ex-legend">
-  <span><i class="is-exact"></i>完全に一致 {exact}個</span>
-  <span><i class="is-near"></i>誤差が 1e-9 以内 {near}個</span>
-  <span>最大の相対誤差 {Math.max(...gaps).toExponential(1)}</span>
+  <span><i class="is-exact"></i>完全一致 {exact}個</span>
+  <span><i class="is-near"></i>誤差 1e-9 以内 {near}個</span>
+  <span>最大相対誤差 {Math.max(...gaps).toExponential(1)}</span>
 </div>

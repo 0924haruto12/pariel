@@ -1,0 +1,9 @@
+---
+import { buildLogitSurface } from "../../lib/logitSurface";
+import OptimSurface3D from "../OptimSurface3D.astro";
+
+const { iterations } = buildLogitSurface();
+---
+
+<p class="ex-figure"><strong>{iterations}<small>回</small></strong><span>の反復で、損失の面の底に着く</span></p>
+<OptimSurface3D />

@@ -1,3 +1,5 @@
+import { calibrationDemo } from "../demos/calibration";
+import { ledgerDemo } from "../demos/ledger";
 import { parseInputs } from "../parse";
 import type { DemoDef, RawInputs, ToolDef, ToolResult } from "../types";
 import { bestOfNTool } from "./bestOfN";
@@ -35,9 +37,11 @@ export function getToolBySlug(slug: string): ToolDef | undefined {
   return TOOL_MAP.get(slug);
 }
 
+const NOTE_DEMOS: DemoDef[] = [calibrationDemo, ledgerDemo];
+
 /** ツールのほか、技術ノート専用のデモも探す。 */
 export function getDemoBySlug(slug: string): DemoDef | undefined {
-  return getToolBySlug(slug);
+  return getToolBySlug(slug) ?? NOTE_DEMOS.find((demo) => demo.slug === slug);
 }
 
 export function getDefaultRawInputs(tool: DemoDef): RawInputs {

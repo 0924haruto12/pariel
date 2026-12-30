@@ -1,35 +1,95 @@
 ---
+import roundingTest from "../../../crates/pariel-core/tests/python_rounding.rs?raw";
 import stats from "../../../crates/pariel-core/src/stats.rs?raw";
+import NoteRefs from "../../components/NoteRefs.astro";
+import NoteTable from "../../components/NoteTable.astro";
 import Snippet from "../../components/Snippet.astro";
+import Tex from "../../components/Tex.astro";
 import NoteLayout from "../../layouts/NoteLayout.astro";
 import { excerpt } from "../../lib/excerpt";
-import { goldenSource, goldenValueCount } from "../../lib/golden";
+import { formatNumber, percent, scientific } from "../../lib/format";
+import { GOLDEN_CASES, goldenSource, goldenValueCount } from "../../lib/golden";
+import { compareGolden } from "../../lib/goldenCheck";
 import goldenCheck from "../../lib/goldenCheck.ts?raw";
+import { PYTHON_ROUND, quantileNoise, scaleAndRound, summationErrors, tailErrors } from "../../lib/noteExperiments";
 import { REPO_URL } from "../../lib/profile";
 import { TOOLS } from "../../lib/tools";
+import { withWasm } from "../../lib/wasmAtBuild";
 import sprtPython from "../../snippets/sprt.py?raw";
 
 const goldenTools = TOOLS.filter((t) => goldenValueCount(t.slug) > 0);
 const total = goldenValueCount().toLocaleString("ja-JP");
 const sprtRust = excerpt(stats, "pub fn sprt_eval(", "let asn =") + "\n    // …（境界の表を作る処理を省略）";
-const gap = excerpt(goldenCheck, "/** 相対誤差", "Math.abs(expected);") + "\n}";
+const relative = excerpt(goldenCheck, "/** 相対誤差", "Math.abs(expected);") + "\n}";
+const engineGap = excerpt(goldenCheck, "function engineGap", "Math.max(1,") + "\n}";
+const lentz = excerpt(stats, "// Lentz continued fraction", "((-x * x).exp()");
+const rounding = excerpt(roundingTest, "/// 掛けて", "unwrap_or(value)") + "\n}";
+const unit = 2 ** -53;
+const bound = (601 * unit) / (1 - 601 * unit);
+const byTool = withWasm(() => goldenTools.map((tool) => {
+  const gaps = GOLDEN_CASES.filter((c) => c.tool === tool.slug).flatMap((c) => compareGolden(c).map((v) => v.gap));
+  return { name: tool.shortTitle, gaps, same: gaps.filter((g) => g === 0).length, worst: Math.max(...gaps) };
+}));
+const worst = Math.max(...byTool.map((t) => t.worst));
+const tails = tailErrors();
+const noise = quantileNoise();
+const fixed = (v: number, digits: number) => v.toFixed(Math.max(digits, 1));
 ---
 
 <NoteLayout slug="python-to-rust">
-  <section class="case-section">
-    <h2>何が問題か</h2>
+  <section id="summary" class="case-section">
+    <h2>要点</h2>
+    <ul class="note-points">
+      <li>Python版で計算した{total}個の値と照合した結果、最大相対誤差は {scientific(worst)} でした。丸め誤差から見積もった目安 {scientific(bound)} より小さく、式の写し間違いが疑われる差はありません。</li>
+      <li>許容誤差 <code>1e-9</code> は丸め誤差より十分に大きく、実装ミスよりは十分に小さい境界として設定しています。</li>
+      <li>計算式が同じでも、加算順序、桁落ち、丸め規則、数値の文字列表記、OSの数学ライブラリ差によって値が変わります。</li>
+      <li>最も避けたいのは、実際には比較が走らずに通ってしまうテストです。Pythonの起動失敗や配列長の不一致も明確に失敗扱いにします。</li>
+    </ul>
+  </section>
+
+  <section id="problem" class="case-section">
+    <h2>Python と Rust の移植で数値がずれる理由</h2>
     <p>
-      同じ計算をPythonとRustの両方で持つと、片方の結果だけがずれることがあります。画面を見ただけでは気づけず、小さなずれでも、判定の境目では結論が変わります。
+      同じ計算ロジックをPythonとRustの両方で維持すると、片方だけの結果がずれてしまうことがあります。画面上では気づきにくい小さな差でも、判定の閾値付近では結論が逆転します。たとえば「オッズが3.0以上なら対象」という条件だと、2.9999999999999996 と 3.0 で結果が分かれます。
     </p>
     <p>
-      そこで、Python版の計算結果を正解とし、Rust版が同じ値を出すかをテストで比べます。
+      そのためPython版の計算結果を正解データとして保存し、Rust版が同じ値を返すかを自動テストで照合しています。難しいのは許容範囲の決め方です。ビット単位の完全一致を求めると無害な差で落ちてしまい、逆に広げすぎると本物のバグを見逃します。
     </p>
+  </section>
+
+  <section id="tolerance" class="case-section">
+    <h2>許容誤差を決める</h2>
+    <p>
+      倍精度浮動小数点演算では、1回の四則演算ごとに最大 <Tex tex={String.raw`u=2^{-53}\approx1.1\times10^{-16}`} /> の相対誤差が生じます。<Tex tex="n" /> 個の値を順に加算すると、誤差は次の範囲に収まります。
+    </p>
+    <Tex block tex={String.raw`\left|\widehat{S}_n-S_n\right|\le\gamma_n\sum_{i=1}^{n}|x_i|,\qquad \gamma_n=\frac{nu}{1-nu}`} />
+    <p>
+      照合対象の中で最も長い和は、確率の数値積分における601個の加算で、<Tex tex={String.raw`\gamma_{601}`} /> は {scientific(bound)} になります。べき乗や二分探索では誤差がさらに広がるため、厳密な上限ではなく桁の目安として扱います。実際に照合した{total}個の最大誤差は {scientific(worst)} であり、目安を下回りました。
+    </p>
+    <NoteTable
+      caption="Python版との差"
+      head={["ツール", "値の数", "完全一致", "最大の相対誤差"]}
+      rows={byTool.map((t) => [t.name, String(t.gaps.length), String(t.same), scientific(t.worst)])}
+    />
+    <p>
+      許容誤差には目安より4桁余裕を持たせた <code>1e-9</code> を採用しました。係数の転記ミスや標本分散での <Tex tex="n" /> と <Tex tex="n-1" /> の取り違えはたいてい <code>1e-3</code>〜<code>1e-1</code> の差として現れるため、確実に検出できます。もとの予測システム本体では対象ごとに基準を使い分けています。
+    </p>
+    <NoteTable
+      caption="予測システム本体での基準"
+      head={["対象", "基準", "理由"]}
+      left={[0, 1, 2]}
+      rows={[
+        ["特徴量", "差が 0.00001 未満", "過去成績を何段も集計し、最後に単精度へ丸める"],
+        ["判断ルールの数値", "差が 1兆分の1 以下", "閾値と比べて購入対象か見送りかを決める"],
+        ["買い目の表記、見送り理由", "文字列が完全一致", "記録の照合に使うため1文字の差も許さない"],
+      ]}
+    />
   </section>
 
   <section id="code" class="case-section">
     <h2>コード：移植前と移植後</h2>
     <p>
-      成績を見ながら「続ける」か「やめる」かを決める逐次検定の例です。上がPython、下がRustです。
+      成績を確認しながら継続か停止かを判定する逐次検定の実装です。上がPython版、下がRust版です。数式の意味は<a href="/notes/luck-or-skill/#sequential">03 多重検定と逐次検定</a>で解説しています。
     </p>
     <Snippet code={sprtPython} lang="python" source="予測システム：移植前" />
     <Snippet
@@ -39,12 +99,15 @@ const gap = excerpt(goldenCheck, "/** 相対誤差", "Math.abs(expected);") + "\
       href={`${REPO_URL}/blob/main/crates/pariel-core/src/stats.rs`}
       file="crates/pariel-core/src/stats.rs"
     />
+    <p>
+      中間変数の切り方と演算の順序は移植前と揃えてあります。<code>ln(p1 / p0)</code> を <code>ln(p1) - ln(p0)</code> に書き換えても数学的には等価ですが、丸め誤差の入り方は変わります。まずは同じ順序で移植して一致を確認し、高速化などの書き換えはそのあとに回します。
+    </p>
   </section>
 
   <section id="check" class="case-section">
     <h2>照合結果：この端末で確かめる</h2>
     <p>
-      Python版で計算した{total}個の値と、このブラウザで計算した値を比べます。Python版の値は、事前に計算して保存したものです。ずれを加えると、照合で見つかることも確かめられます。
+      事前に保存したPython版の計算値{total}個と、このブラウザ上の計算結果を突き合わせます。計算結果にあえてずれを加えると、照合で検出できることも確認できます。
     </p>
     <div class="check-panel" data-golden-check>
       <div class="check-bar">
@@ -84,10 +147,10 @@ const gap = excerpt(goldenCheck, "/** 相対誤差", "Math.abs(expected);") + "\
       </div>
     </div>
     <p class="table-note">
-      誤差は相対誤差で、10億分の1まで許容します。0の値は、割合でずらしても0のままです。このサイトのテストでも、同じ関数で照合しています。<a href="/tools/conditional-logit/">条件付きロジット</a>と<a href="/tools/leakage/">時系列リーク</a>はPython版がないので、Rust版とTypeScript版の結果の差が <code>1e-9</code> 以内であることを確かめています。
+      誤差は相対誤差で10億分の1まで許容します。0の値は比率でずらしても0のままです。自動テストでも同じ関数を使って照合しており、Python版が存在しない<a href="/tools/conditional-logit/">条件付きロジット</a>と<a href="/tools/leakage/">時系列リーク</a>については、Rust版とTypeScript版の差が <code>1e-9</code> 以内であることを確かめています。
     </p>
     <Snippet
-      code={gap}
+      code={relative}
       lang="typescript"
       source="PARIEL：誤差の計算"
       href={`${REPO_URL}/blob/main/src/lib/goldenCheck.ts`}
@@ -95,18 +158,173 @@ const gap = excerpt(goldenCheck, "/** 相対誤差", "Math.abs(expected);") + "\
     />
   </section>
 
-  <section class="case-section">
-    <h2>予測システム本体での照合</h2>
+  <section id="order" class="case-section">
+    <h2>足し算の順序で値が変わる</h2>
     <p>
-      予測システム本体のテストでは、許容する誤差を特徴量で0.00001、判断ルールの数値で1兆分の1にしています。買い目の表記と見送りの理由は、文字列の完全一致を求めます。
+      浮動小数点の加算は順序を変えると結果が変わります。NumPyの <code>sum</code> は連続配列をペアワイズ（区間分割）で足し合わせる一方、Rustの <code>iter().sum()</code> は先頭から順に加算するため、誤差の蓄積速度が異なります。
     </p>
-    <p>計算式を写すだけではそろわず、次の点に対処しました。</p>
+    <NoteTable
+      caption="0.1 を n 個足したときの相対誤差"
+      head={["個数", "先頭から順に足す", "区間に分けて足す"]}
+      rows={summationErrors().map((r) => [formatNumber(r.count, 0), scientific(r.loop), scientific(r.pairwise)])}
+      note="ペアワイズ加算では、誤差上限が個数そのものではなく個数の対数に比例します。"
+    />
+    <p>
+      1,000万個になると順次加算の誤差は <code>1e-10</code> の桁に達し、許容誤差 <code>1e-9</code> に対しても1桁しか余裕がありません。大規模な集計を移植するときは、許容誤差を緩めるよりも加算の順序を合わせるほうが安全です。
+    </p>
+  </section>
+
+  <section id="cancel" class="case-section">
+    <h2>桁落ち：小さな確率を引き算で求めない</h2>
+    <p>
+      <a href="/notes/luck-or-skill/">多重検定</a>では正規分布の裾の確率を計算する必要があります。<Tex tex={String.raw`1-\operatorname{erf}(x)`} /> でも表せますが、<Tex tex={String.raw`\operatorname{erf}(x)`} /> が1に近づくと引き算によって上位の桁が消え、残るのは丸め誤差だけになってしまいます。
+    </p>
+    <NoteTable
+      caption="Python の math.erfc と比べた相対誤差"
+      head={["x", "erfc(x)", "1 − erf(x) で計算", "連分数で計算"]}
+      rows={tails.map((r) => [formatNumber(r.x, 1), scientific(r.value, 2), scientific(r.subtract), scientific(r.direct)])}
+    />
+    <p>
+      <Tex tex="x=5" /> で相対誤差が {percent(tails[5].subtract, 2)} に膨らみ、<Tex tex="x=6" /> では値そのものが意味を失います。そのため <Tex tex="x" /> が1.2を超えた領域は、連分数展開で裾の確率を直接計算しています。
+    </p>
+    <Tex block tex={String.raw`\operatorname{erfc}(x)=\frac{e^{-x^2}}{\sqrt{\pi}}\cdot\cfrac{1}{x+\cfrac{1/2}{x+\cfrac{1}{x+\cfrac{3/2}{x+\cdots}}}}`} />
+    <Snippet
+      code={lentz}
+      lang="rust"
+      source="pariel-core：連分数を先頭から計算する（Lentz の方法）"
+      href={`${REPO_URL}/blob/main/crates/pariel-core/src/stats.rs`}
+      file="crates/pariel-core/src/stats.rs"
+    />
+    <p>
+      安定版Rustの標準ライブラリにはまだ <code>erfc</code> がありません。係数テーブルを書き写す近似式だと転記ミスが微小な誤差として埋もれやすいため、定義式から直接計算する方式を選びました。
+    </p>
+  </section>
+
+  <section id="near-zero" class="case-section">
+    <h2>0に近い値は相対誤差で比べない</h2>
+    <p>
+      このサイトの「WASMとTypeScriptを比較」ボタンは、以前2つのツールで誤って「不一致」と判定していました。原因は最適化収束時点の勾配です。本来0になる値で片方が <code>9.4e-15</code>、もう片方が <code>8.5e-15</code> でした。どちらも実質0なのに、相対誤差では10%の差に見えてしまいます。
+    </p>
+    <p>
+      収束時の残差は丸め誤差そのものなので、「両方が十分に小さいか」を確かめられれば足ります。そこで1以下は絶対誤差、1より大きい値は相対誤差で比較する式に改めました。
+    </p>
+    <Tex block tex={String.raw`\operatorname{gap}(a,b)=\frac{|a-b|}{\max(1,|b|)}`} />
+    <Snippet
+      code={engineGap}
+      lang="typescript"
+      source="PARIEL：Rust版とTypeScript版の差"
+      href={`${REPO_URL}/blob/main/src/lib/goldenCheck.ts`}
+      file="src/lib/goldenCheck.ts"
+    />
+    <p>
+      ただし <code>1e-12</code> のような微小な値自体に意味があるケースでは、2倍違っていてもこの式では見逃します。そのためPython版との照合には使わず、従来どおり相対誤差のままにしています。
+    </p>
+  </section>
+
+  <section id="outside" class="case-section">
+    <h2>計算式の外で起きたずれ</h2>
+    <p>予測システム本体の移植で目立ったのは、数式そのものよりも前後の処理で起きた食い違いでした。</p>
+
+    <h3>丸め規則</h3>
+    <p>
+      Pythonの <code>round</code> は2進浮動小数点数の厳密な値を見て、ちょうど中間なら偶数へ丸めます（銀行丸め）。一方、Rustで「100倍して丸めて100で割る」と書くと中間値を0から遠いほうへ丸めるうえ、100倍の時点で丸め誤差が入るため、本来は中間でない値まで中間に化けてしまいます。
+    </p>
+    <NoteTable
+      caption="同じ値を丸めた結果"
+      head={["元の値", "桁", "Python の round", "掛けて丸めて割る"]}
+      rows={PYTHON_ROUND.map(([value, digits, python]) => [
+        String(value), String(digits), fixed(python, digits), fixed(scaleAndRound(value, digits), digits),
+      ])}
+      note="1.005 だけは一致します。2進表現では1.005よりわずかに小さく、100倍しても 100.5 に届かないためです。"
+    />
+    <p>
+      2.675 も2進表現では2.675よりわずかに小さいため、Pythonの 2.67 が本来の丸め結果です。ところが100倍すると誤差で 267.5 になり、2.68 に変わってしまいます。Rustの書式化は値を正確に10進展開できるため、一度文字列に変換してから丸めて数値へ戻すとPythonと一致します。
+    </p>
+    <Snippet
+      code={rounding}
+      lang="rust"
+      source="pariel-core：丸めの比較（テスト）"
+      href={`${REPO_URL}/blob/main/crates/pariel-core/tests/python_rounding.rs`}
+      file="crates/pariel-core/tests/python_rounding.rs"
+    />
+
+    <h3>数値の文字列表記</h3>
+    <p>
+      見送り理由のテキストには「オッズ 2.4 が範囲外」のように数値が埋め込まれており、文字列として完全一致を検査します。Pythonは <code>3.0</code> のように小数点を残し、0.0001未満と 1e16以上を指数表記にしますが、Rustの <code>{"{}"}</code> は <code>3</code> と出力し指数表記を使いません。数字列自体は同じなので、小数点と指数表記の付け方だけをPythonに揃える関数を用意しました。
+    </p>
+    <NoteTable
+      caption="同じ数値の表記"
+      head={["値", "Python の repr", "Rust の {}"]}
+      left={[0, 1, 2]}
+      rows={[
+        ["3", "3.0", "3"],
+        ["0.0001", "0.0001", "0.0001"],
+        ["0.00001", "1e-05", "0.00001"],
+        ["10の16乗", "1e+16", "10000000000000000"],
+      ]}
+    />
+
+    <h3>秒未満の端数処理</h3>
+    <p>
+      発走までの残り分数を計算する際、Rust版は経過時間を整数の秒で受け取っていましたが、Python版は小数秒を使っていました。1秒未満を切り捨てると0.1分単位への丸め結果が変わることがあるため、ナノ秒で受け取って小数秒に変換してから丸めるように直しました。
+    </p>
+
+    <h3>OSによる数学関数の差</h3>
+    <p>
+      計算の途中結果をファイルに保存し、再計算と一致するかを確かめるテストがWindowsとLinuxで食い違いました。<code>exp</code> や <code>erf</code> などの初等関数は最下位ビットまでの一致が規格で保証されていないため、保存時に小数6桁へ丸めたうえで比較側にも許容誤差を設けました。
+    </p>
+  </section>
+
+  <section id="random" class="case-section">
+    <h2>乱数は一致させない</h2>
+    <p>
+      リサンプリングで求める信頼区間は、乱数生成器が違えば結果も当然変わります。NumPyの乱数をビット単位で再現するには、生成器・シード初期化処理・サンプリング手順を丸ごと移植しなければならず、統計的な妥当性は増えません。そこで乱数を使う値は照合対象から外し、差が理論上のばらつきの範囲に収まっているかを確認しています。
+    </p>
+    <p>
+      <Tex tex="B" /> 回のリサンプリングで得た <Tex tex="q" /> 分位点は、シードを変えるだけで次の標準偏差程度は変動します。<Tex tex="f(x_q)" /> はその点における分布密度です。
+    </p>
+    <Tex block tex={String.raw`\operatorname{SE}(\hat x_q)\approx\frac{1}{f(x_q)}\sqrt{\frac{q(1-q)}{B}}`} />
+    <NoteTable
+      caption="95%区間の下端の動き（回収率、シードを100通り変えて測定）"
+      head={["リサンプリング回数", "測った標準偏差", "式で計算した値"]}
+      rows={noise.map((r) => [formatNumber(r.draws, 0), `${formatNumber(100 * r.measured, 2)}pt`, `${formatNumber(100 * r.theory, 2)}pt`])}
+      note="12本の的中を含む120点の例です。回数が少ないと式の近似は粗くなります。"
+    />
+    <p>
+      2,000回では下端が {formatNumber(100 * noise[1].measured, 1)} ポイントほど動くため、実装間の差がこの程度であれば区別する意味はありません。なお各実装の乱数シードは固定し、同じ環境なら再現可能にしています。
+    </p>
+  </section>
+
+  <section id="harness" class="case-section">
+    <h2>照合テスト自体の不備を防ぐ</h2>
+    <p>照合テストは、肝心の比較処理が動いていなくても成功として通ってしまいます。そこで次のケースは明確に失敗させ、実際に失敗すること自体もテストしています。</p>
     <ul class="note-list">
-      <li><strong>数値の表記</strong>見送りの理由にはオッズなどの数値が入ります。<code>3.0</code> や <code>1e-05</code> のようなPythonの表記を再現する関数を、Rustで書きました。</li>
-      <li><strong>丸め</strong>Pythonの <code>round</code> は、端数がちょうど半分のときに偶数へ丸めます。発走までの分数などを、この規則に合わせました。</li>
-      <li><strong>乱数</strong>このサイトの信頼区間は、Python版と乱数の作り方が違います。区間の値は照合の対象から外し、シードを固定して再現できるようにしました。</li>
+      <li><strong>Pythonが起動できない</strong>比較をスキップして緑にせず、エラーとして落とします。スキップできるのは環境変数で明示指定したときだけです。</li>
+      <li><strong>値の数が違う</strong>短い方に合わせてループすると空配列はどんな結果とも一致してしまいます。先に要素数の一致を検査します。</li>
+      <li><strong>数値ではない</strong><code>NaN</code> や欠損値は誤差計算次第で問題なしに見えてしまうことがあるため、数値でなければ誤差を無限大として扱います。</li>
+    </ul>
+    <p>
+      基準データを書き出すスクリプトでも同様で、途中で失敗すると新旧のファイルが混在してしまいます。全件の生成に成功してから一括で置き換えます。
+    </p>
+    <p>
+      上の照合パネルに「計算結果に加えるずれ」の選択肢を置いたのも、わざとずらしたときに検出して失敗することを目で確かめられるようにするためです。
+    </p>
+  </section>
+
+  <section id="limits" class="case-section">
+    <h2>この方法で分からないこと</h2>
+    <ul class="note-list">
+      <li><strong>Python版自体の正しさ</strong>両方が同じ間違いを含んでいればそのまま一致します。数式の正しさは手計算できる小さな例や別アルゴリズムの計算値で確かめる必要があります。</li>
+      <li><strong>試していない入力</strong>一致が確認できるのは用意したテストケースの範囲に限られます。境界値、同点、欠損値、少頭数レースを意図的に入力へ含めています。</li>
     </ul>
   </section>
+
+  <NoteRefs items={[
+    { text: "Goldberg (1991). What Every Computer Scientist Should Know About Floating-Point Arithmetic. ACM Computing Surveys 23(1), 5–48.", doi: "10.1145/103162.103163" },
+    { text: "Higham (1993). The Accuracy of Floating Point Summation. SIAM Journal on Scientific Computing 14(4), 783–799.", doi: "10.1137/0914050" },
+    { text: "Lentz (1976). Generating Bessel functions in Mie scattering calculations using continued fractions. Applied Optics 15(3), 668.", doi: "10.1364/ao.15.000668" },
+    { text: "Steele, Lea, Flood (2014). Fast splittable pseudorandom number generators. OOPSLA 2014, 453–472.", doi: "10.1145/2660193.2660195" },
+  ]} />
 </NoteLayout>
 
 <script>

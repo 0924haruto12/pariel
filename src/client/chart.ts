@@ -280,7 +280,7 @@ function renderLineChart(spec: LineChartSpec, compact: boolean): { body: string;
         })()
       : "";
 
-  const gradId = `lc-grad-${hashId(`${spec.title}|${spec.series.length}|${spec.x.length}`)}`;
+  const gradId = `lc-grad-${hashId(`${spec.title}|${spec.series.length}|${spec.x.length}|${compact}`)}`;
   const palette = [
     { color: "var(--accent-gold)", width: "2.2", dash: "" },
     { color: "var(--accent-blue)", width: "2.0", dash: "" },

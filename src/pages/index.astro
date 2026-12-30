@@ -1,19 +1,23 @@
 ---
+import optim from "../../crates/pariel-core/src/optim.rs?raw";
 import portfolio from "../../crates/pariel-core/src/portfolio.rs?raw";
 import stats from "../../crates/pariel-core/src/stats.rs?raw";
 import Exhibit from "../components/Exhibit.astro";
 import Snippet from "../components/Snippet.astro";
 import Stage from "../components/Stage.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
+import wasmLoader from "../client/wasmLoader.ts?raw";
+import calibration from "../lib/calibration.ts?raw";
 import { excerpt } from "../lib/excerpt";
 import { NOTES } from "../lib/notes";
 import { PROFILE, REPO_URL } from "../lib/profile";
 import { TOOLS } from "../lib/tools";
+import ledgerSql from "../snippets/ledger.sql?raw";
 import priorRates from "../snippets/prior_rates.py?raw";
 
 const samples: Record<
   string,
-  { code: string; lang: "python" | "rust"; source: string; href?: string; file?: string }
+  { code: string; lang: "python" | "rust" | "typescript" | "sql"; source: string; href?: string; file?: string }
 > = {
   "no-future-leak": {
     code: excerpt(priorRates, "groups = daily", "names.append"),
@@ -40,6 +44,34 @@ const samples: Record<
     source: "portfolio.rs",
     href: `${REPO_URL}/blob/main/crates/pariel-core/src/portfolio.rs`,
     file: "crates/pariel-core/src/portfolio.rs",
+  },
+  "conditional-logit": {
+    code: excerpt(optim, "let dx = [xi[0] - mu[0]", "hess[a][b] += pd * dx[b];") + "\n    }\n}",
+    lang: "rust",
+    source: "optim.rs",
+    href: `${REPO_URL}/blob/main/crates/pariel-core/src/optim.rs`,
+    file: "crates/pariel-core/src/optim.rs",
+  },
+  "probability-calibration": {
+    code: excerpt(calibration, "let slope = 0;", "const next = Math.max"),
+    lang: "typescript",
+    source: "calibration.ts",
+    href: `${REPO_URL}/blob/main/src/lib/calibration.ts`,
+    file: "src/lib/calibration.ts",
+  },
+  "append-only-ledger": {
+    code: excerpt(ledgerSql, "-- INSERT OR REPLACE は", "同じIDの行があります"),
+    lang: "sql",
+    source: "ledger.sql",
+    href: `${REPO_URL}/blob/main/src/snippets/ledger.sql`,
+    file: "src/snippets/ledger.sql",
+  },
+  "rust-to-wasm": {
+    code: excerpt(wasmLoader, "if (initPromise) return initPromise;", "setQuantKernel({"),
+    lang: "typescript",
+    source: "wasmLoader.ts",
+    href: `${REPO_URL}/blob/main/src/client/wasmLoader.ts`,
+    file: "src/client/wasmLoader.ts",
   },
 };
 
@@ -79,7 +111,7 @@ const jsonLd = {
         ))}
       </dl>
       <div class="numbers-link">
-        <a href="/system/" class="skill-link">システムの構成と、解いた課題 →</a>
+        <a href="/system/" class="skill-link">システムの構成と解いた課題 →</a>
         <a href={`${REPO_URL}/tree/main/crates/pariel-core`} class="skill-link" target="_blank" rel="noopener noreferrer">公開しているRustのコード ↗</a>
       </div>
     </section>
@@ -109,7 +141,7 @@ const jsonLd = {
         <div>
           <h2 id="tools-title" class="big-title">ツール</h2>
           <p class="tool-index-lead">
-            Rustで書いた{TOOLS.length}個の計算をWebAssemblyにして、ブラウザの中で動かします。入力を変えて試せるほか、TypeScriptで書いた同じ計算と速度や結果を比べられます。
+            Rustで書いた{TOOLS.length}個の計算をWebAssemblyに変換し、ブラウザ上で実行します。入力を変えて挙動を試せるほか、TypeScript版の同じ計算と速度や結果を比べられます。
           </p>
         </div>
         <a href="/tools/" class="skill-link">一覧 →</a>

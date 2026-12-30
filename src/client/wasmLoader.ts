@@ -82,7 +82,8 @@ export function initWasmEngine(): Promise<boolean> {
           ),
       });
       return true;
-    } catch {
+    } catch (error) {
+      console.warn("WebAssemblyを読み込めないため、TypeScript版で計算します。", error);
       return false;
     }
   })();

@@ -5,7 +5,7 @@ import { getDefaultRawInputs, runTool } from "../src/lib/tools";
 import { portfolioCvarTool } from "../src/lib/tools/portfolioCvar";
 
 describe("トップの図", () => {
-  it("着順の表から求めた的中確率が、配分エンジンの確率と一致する", () => {
+  it("着順の表から求めた的中確率が、配分の計算で使う確率と一致する", () => {
     const { names, orders } = defaultFinishOrders();
     expect(orders).toHaveLength(8 * 7 * 6);
     expect(orders.reduce((sum, o) => sum + o.chance, 0)).toBeCloseTo(1, 12);

@@ -1,0 +1,273 @@
+---
+import NoteChart from "../../components/NoteChart.astro";
+import NoteRefs from "../../components/NoteRefs.astro";
+import NoteTable from "../../components/NoteTable.astro";
+import Snippet from "../../components/Snippet.astro";
+import Tex from "../../components/Tex.astro";
+import ToolWorkspace from "../../components/ToolWorkspace.astro";
+import NoteLayout from "../../layouts/NoteLayout.astro";
+import calibration from "../../lib/calibration.ts?raw";
+import { calibrationDemo } from "../../lib/demos/calibration";
+import { excerpt } from "../../lib/excerpt";
+import {
+  beforeAfter,
+  betaOnOwnData,
+  errorOfTruth,
+  pairedRaces,
+  pickedAfterRefit,
+  pickedByValue,
+  sameRanking,
+} from "../../lib/experiments/calibration";
+import { marketBlend } from "../../lib/experiments/logit";
+import { formatNumber, percent } from "../../lib/format";
+import { REPO_URL } from "../../lib/profile";
+import { lineChart } from "../../lib/types";
+
+const file = "src/lib/calibration.ts";
+const href = `${REPO_URL}/blob/main/${file}`;
+const fit = excerpt(calibration, "export function fitBeta", "return beta;") + "\n}";
+const bins = excerpt(calibration, "rows.sort((a, b) => a.p - b.p);", "observed: part.reduce") + "\n  };\n});";
+
+const ranking = sameRanking();
+const [exact, over] = ranking;
+const example = beforeAfter();
+const top = example.groups[example.groups.length - 1];
+const chart = lineChart(
+  "グループごとの予測と実際の勝率",
+  example.groups.map((_, i) => i + 1),
+  [
+    ["実際の勝率", example.groups.map((g) => g.observed)],
+    ["補正前の予測", example.groups.map((g) => g.before)],
+    ["補正後の予測", example.groups.map((g) => g.after)],
+  ],
+  "グループ（予測の低い順）",
+  "p",
+);
+const truthError = errorOfTruth();
+const ownData = betaOnOwnData();
+const paired = pairedRaces();
+const picked = pickedByValue();
+const [, ownPicked, , bothPicked] = picked;
+const refits = pickedAfterRefit();
+const [lowest] = refits;
+const highest = refits[refits.length - 1];
+const blend = marketBlend();
+const both = blend[2];
+const edge = blend[1].loss - both.loss;
+---
+
+<NoteLayout slug="probability-calibration">
+  <section id="summary" class="case-section">
+    <h2>要点</h2>
+    <ul class="note-points">
+      <li>予測1位の的中率が同じ {percent(exact.hit)} でも、予測確率の平均が {percent(exact.claimed)} のモデルと {percent(over.claimed)} のモデルがあります。的中率だけではこの違いを見分けられません。</li>
+      <li>スコアに単一の倍率を掛ける温度スケーリングだけで、過信した予測は補正できます。この例ではログ損失が {formatNumber(example.loss[0], 3)} から {formatNumber(example.loss[1], 3)} へ下がり、真の確率での {formatNumber(example.loss[2], 3)} とほぼ並びました。</li>
+      <li>ただし倍率を学習データ自身で最適化すると必ず1になり、何も補正できません。</li>
+      <li>全体で較正できていても、期待値の高い馬だけを選ぶと再びずれが生じます。予測回収率 {percent(ownPicked.claimed!, 0)} に対し、実際は {percent(ownPicked.returned!, 0)} でした。</li>
+    </ul>
+  </section>
+
+  <section id="problem" class="case-section">
+    <h2>的中率だけでは確率の正確さが分からない</h2>
+    <p>
+      期待値は「確率 × オッズ」なので、勝率を2割高く見積もれば期待値も2割水増しされます。順位予想なら強弱の序列だけ合っていれば足りますが、購入判断や資金配分に使うなら確率の数値そのものが実際の頻度と合っていなければなりません。
+    </p>
+    <p>
+      真の勝率が分かっている合成レースを2万件作り、順位を保ったまま確率の振れ幅だけを変えた予測を比較しました。
+    </p>
+    <NoteTable
+      caption="順位が同じ予測の比較（12頭立て）"
+      head={["予測", "予測1位の的中率", "予測1位の平均確率", "ログ損失", "Brier"]}
+      rows={ranking.map((r) => [r.label, percent(r.hit), percent(r.claimed), formatNumber(r.loss, 4), formatNumber(r.brier, 4)])}
+      note="ログ損失とBrierスコアは小さいほど良好です。"
+    />
+    <p>
+      上3つの予測は順位が同一のため的中率も一致していますが、極端な予測は予測1位に平均 {percent(over.claimed)} を割り当てており、実際の勝率 {percent(over.hit)} から大きく乖離しています。一方でログ損失とBrierスコアはいずれも真の確率で最小値を取りました。
+    </p>
+  </section>
+
+  <section id="log-loss" class="case-section">
+    <h2>ログ損失で測る</h2>
+    <p>
+      ログ損失は勝ち馬に付けていた確率 <Tex tex="q_w" /> の対数を符号反転して平均した値で、小さいほど優秀です。
+    </p>
+    <Tex block tex={String.raw`\mathrm{LogLoss}=-\frac1R\sum_{r=1}^{R}\ln q_{r,w_r}`} />
+    <p>
+      真の確率を <Tex tex="p" /> とすれば、期待値は2項へ分解できます。
+    </p>
+    <Tex block tex={String.raw`-\sum_i p_i\ln q_i=\underbrace{-\sum_i p_i\ln p_i}_{\text{レース自体の不確実性}}+\underbrace{\sum_i p_i\ln\frac{p_i}{q_i}}_{\text{予測のずれ}}`} />
+    <p>
+      第1項はレースそのものが持つ不確実性（エントロピー）なのでモデルでは変えられません。第2項（KL情報量）は常に非負で、<Tex tex="q=p" /> のときのみ0になります。したがって自分の見積もりを正直に確率へ反映させたときに期待損失が最小になり、この性質を持つ評価指標を適正スコア（proper scoring rule）と呼びます。的中率はこの性質を満たしません。
+    </p>
+    <p>
+      第2項は賭けの成績とも直結しています。資金全体を <Tex tex="q" /> の比率で全頭へ配分し、市場確率 <Tex tex={String.raw`\pi`} /> から控除率 <Tex tex="t" /> を引いてオッズが決まる状況では、資金の対数成長率は次の式で表されます。
+    </p>
+    <Tex block tex={String.raw`\mathbb E[\ln W]=\bigl(\text{市場のログ損失}\bigr)-\bigl(\text{予測のログ損失}\bigr)+\ln(1-t)`} />
+    <p>
+      控除率20%だと最後の項は {formatNumber(Math.log(0.8), 3)} になるため、全頭に賭けて増やすにはログ損失で市場を1レースあたり {formatNumber(-Math.log(0.8), 3)} 以上も上回らなければなりません。<a href="/notes/conditional-logit/#market">ノート05の合成例</a>で市場に自前モデルを足した際の改善幅が {formatNumber(edge, 3)} だったことを考えると、全頭買いではなく有利な馬に絞る必要がある理由が見えてきます。
+    </p>
+    <p>
+      ただし確率を0とした馬が勝つとログ損失は無限大に発散します。二乗誤差に基づくBrierスコアなら上限が2で極端な外れ値に強い反面、人気薄の確率が2倍ずれても値がほとんど動かないという弱点があります。
+    </p>
+  </section>
+
+  <section id="reliability" class="case-section">
+    <h2>どこがずれているかを見る</h2>
+    <p>
+      ログ損失は単一のスカラー値なので、どの確率帯でずれているかまでは見えません。そこで全頭を予測確率の低い順に並べて10グループ（ビン）に分割し、各グループの予測平均と実際の勝率を並べた信頼度図を描きます。
+    </p>
+    <NoteChart spec={chart} note="合成した2万レースでの計算結果です。補正後の線は実際の勝率とほぼ重なります。" />
+    <NoteTable
+      caption="グループごとの値"
+      head={["グループ", "補正前", "補正後", "実際"]}
+      rows={[0, 2, 4, 6, 8, 9].map((i) => {
+        const g = example.groups[i];
+        return [`${i + 1}`, percent(g.before), percent(g.after), percent(g.observed)];
+      })}
+      note={`1グループあたり${formatNumber(top.count, 0)}頭です。`}
+    />
+    <p>
+      最も確率の高いグループでは予測 {percent(top.before)} に対し実際は {percent(top.observed)} にとどまり、逆に低いグループでは予測より多く勝っています。過信した（極端に振れた）予測は典型的にこの形を取ります。
+    </p>
+    <Snippet code={bins} lang="typescript" source="PARIEL：頭数が同じになるように分ける" href={href} file={file} />
+    <p>
+      確率幅を10%刻みで区切るやり方だと、大半の馬が10%未満に集中する競馬データでは高確率側のビンがスカスカになります。ここでは等頻度分割で全グループの頭数を揃えました。
+    </p>
+  </section>
+
+  <section id="ece" class="case-section">
+    <h2>「ずれの平均」は0にならない</h2>
+    <p>
+      各グループの差の絶対値を頭数で加重平均した指標をECEと呼びます。1つの数値に要約できて便利ですが、完全に正確な予測であっても0にはなりません。有限個の標本では勝ち馬数が偶然ぶれるからです。グループ <Tex tex="b" /> の頭数を <Tex tex="n_b" />、総頭数を <Tex tex="N" />、平均確率を <Tex tex="p_b" /> と置くと、偶然だけで生じるECEの期待値は次式で近似できます。
+    </p>
+    <Tex block tex={String.raw`\mathbb E[\mathrm{ECE}]\approx\sum_b\frac{n_b}{N}\sqrt{\frac{2\,p_b(1-p_b)}{\pi\,n_b}}`} />
+    <NoteTable
+      caption="本当の確率をそのまま予測にしたときのECE"
+      head={["レース数", "実験", "式の値"]}
+      rows={truthError.map((r) => [formatNumber(r.races, 0), percent(r.measured, 2), percent(r.theory, 2)])}
+    />
+    <p>
+      100レース規模だと完璧な予測でも {percent(truthError[0].measured)} のずれが出るため、レース数や分割数が異なるECEどうしは単純に比べられません。優劣の判定にはログ損失を使い、信頼度図はあくまでずれ方の診断に使うのが無難です。
+    </p>
+  </section>
+
+  <section id="temperature" class="case-section">
+    <h2>温度スケーリングで補正する</h2>
+    <p>
+      対数確率やモデルスコア <Tex tex="s_i" /> に単一の倍率 <Tex tex={String.raw`\beta`} /> を掛けて確率を再計算します。
+    </p>
+    <Tex block tex={String.raw`q_i(\beta)=\frac{e^{\beta s_i}}{\sum_j e^{\beta s_j}}`} />
+    <p>
+      <Tex tex={String.raw`\beta<1`} /> で差が縮まり、<Tex tex={String.raw`\beta>1`} /> で広がります（順位は変わりません）。機械学習では温度スケーリング（温度 <Tex tex={String.raw`1/\beta`} />）と呼ばれ、ログ損失を最小にする <Tex tex={String.raw`\beta`} /> を求めます。微分は次の形です。
+    </p>
+    <Tex block tex={String.raw`\frac{d}{d\beta}\,\mathrm{LogLoss}=\frac1R\sum_r\Bigl(\sum_i q_{ri}(\beta)\,s_{ri}-s_{r,w_r}\Bigr)`} />
+    <p>
+      最適解では予測平均スコアと勝ち馬のスコア平均が一致します。特徴量が1つだけの<a href="/notes/conditional-logit/">条件付きロジット</a>と同じ構造で、2階微分がスコア分散として常に非負になるため、ニュートン法なら数回の反復で求まります。
+    </p>
+    <Snippet code={fit} lang="typescript" source="PARIEL：倍率をニュートン法で求める" href={href} file={file} />
+    <p>
+      極端さを1.6倍にした予測へ適用すると <Tex tex={String.raw`\beta`} /> は {formatNumber(example.beta, 3)}（理論値は 1/1.6 = 0.625）となり、ログ損失は {formatNumber(example.loss[0], 4)} から {formatNumber(example.loss[1], 4)} へ、ECEも {percent(example.error[0], 2)} から {percent(example.error[1], 2)} へ改善しました。
+    </p>
+  </section>
+
+  <section id="own-data" class="case-section">
+    <h2>学習データで決めてはいけない</h2>
+    <p>
+      学習データ上で <Tex tex={String.raw`\beta`} /> を最適化すると、必ず1になってしまいます。スコアを <Tex tex={String.raw`s=x^\top\hat w`} /> と置けば、学習済みパラメータ <Tex tex={String.raw`\hat w`} /> では損失勾配が0なので、<Tex tex={String.raw`\beta=1`} /> での微分も自動的に0になるからです。
+    </p>
+    <Tex block tex={String.raw`\left.\frac{d}{d\beta}L(\beta\hat w)\right|_{\beta=1}=\hat w^\top\nabla L(\hat w)=0`} />
+    <p>
+      学習データ上ではすでに最適とみなされてしまうため、過信を検出できません。特徴量30個のうち4個だけが実際に寄与するデータで検証しました。
+    </p>
+    <NoteTable
+      caption="どのデータで倍率を決めるか"
+      head={["学習レース", "β（学習データ）", "β（別のデータ）", "損失（補正前）", "損失（補正後）"]}
+      rows={ownData.map((r) => [formatNumber(r.races, 0), formatNumber(r.onTrain, 3), formatNumber(r.onOther, 3), formatNumber(r.before, 3), formatNumber(r.after, 3)])}
+      note="損失は学習にも補正にも使っていない6,000レースで評価しています。"
+    />
+    <p>
+      学習レース数が少ないほどノイズに過学習して確率が極端に振れ、別データで推定した <Tex tex={String.raw`\beta`} /> は {formatNumber(ownData[0].onOther, 2)} まで低下します。学習データを見ている限りこの過信には気づけないため、もとの予測システムでは時系列順に学習と予測を繰り返し、学習に使っていない期間の予測だけを集めて倍率を決めています。
+    </p>
+  </section>
+
+  <section id="compare" class="case-section">
+    <h2>2つの予測を比べる</h2>
+    <p>
+      新モデルの改善幅を測るには、同一レース上で損失の差を取り、その平均を検定するのが有効です。1レースあたりのログ損失は穴馬が勝つと大きく跳ね上がりますが、荒れたレースではどちらのモデルも同様に悪化するため、ペアで差を取れば共通のノイズが相殺されます。
+    </p>
+    <NoteTable
+      caption="本当の確率と極端な予測を見分けるのに必要なレース数"
+      head={["倍率", "損失の差", "差のばらつき", "別々のレース", "同じレース"]}
+      rows={paired.map((r) => [`${formatNumber(r.times, 1)}倍`, formatNumber(r.gap, 4), formatNumber(r.paired, 3), formatNumber(r.needSeparate, 0), formatNumber(r.needPaired, 0)])}
+      note={`片側5%、検出力80%で算出。1レースの損失そのものの標準偏差は ${formatNumber(paired[0].single, 3)} です。`}
+    />
+    <p>
+      差が微小なほど同一レースで比べる効果は大きく、1.1倍の違いなら必要なレース数が {formatNumber(paired[0].needSeparate / paired[0].needPaired, 0)} 分の1まで減ります。別期間で測った値どうしを見比べても小さな改善は見抜けないため、差の標準誤差は<a href="/notes/luck-or-skill/#code">開催日単位のリサンプリング</a>で算出します。
+    </p>
+  </section>
+
+  <section id="selection" class="case-section">
+    <h2>選んだ馬ではずれが出る</h2>
+    <p>
+      全体として確率が合っていても、一部を抽出した瞬間に較正が崩れることがあります。期待値の高い馬を選ぶ行為は「自分の確率が市場より高い馬」を拾うことに等しいため、市場が織り込んでいて自前モデルが知らない事情があるほど、過大評価した馬ばかりを選んでしまいます。
+    </p>
+    <p>
+      ノート05と同様に市場と自前モデルが異なる情報を持つ合成レースで、期待値100%超の馬だけを抽出しました（控除率20%）。
+    </p>
+    <NoteTable
+      caption="期待値で選ぶ前と後"
+      head={["モデル", "割合", "予測勝率", "実際勝率", "予測回収率", "実際回収率"]}
+      rows={picked.map((r) => [
+        r.label, percent(r.share, 0), percent(r.predicted), percent(r.observed),
+        r.claimed === null ? "—" : percent(r.claimed, 0), r.returned === null ? "—" : percent(r.returned, 0),
+      ])}
+      note="合成データによる結果であり、実際のレース回収率ではありません。市場にない情報を持つ前提で生成しています。"
+    />
+    <p>
+      自分のモデル単独だと、選んだ馬の勝率は予測の半分以下に落ち込み、回収率も控除率通りの80%すら割り込みます。市場確率も特徴量へ組み込むと抽出対象は全体の {percent(bothPicked.share, 0)} に絞られ、予測と実際がほぼ整合します。市場の情報を踏まえたうえでなお残る差異だけを見るようになるためです。
+    </p>
+    <p>
+      それでも予測 {percent(bothPicked.claimed!, 0)} に対して実際は {percent(bothPicked.returned!, 0)} とまだ差が残っています。原因を調べるため、4,000レースの学習データを4通り作って同一の6万レースで評価しました（上表は係数が {formatNumber(both.own!, 2)} の場合です）。
+    </p>
+    <NoteTable
+      caption="学習データごとの選んだ馬の成績"
+      head={["自前スコア係数", "選んだ割合", "予測回収率", "実際回収率"]}
+      rows={refits.map((r) => [formatNumber(r.own, 2), percent(r.share), percent(r.claimed, 0), percent(r.returned, 0)])}
+      note="市場確率も入れたモデルの結果を係数の小さい順に並べています。"
+    />
+    <p>
+      自前スコアの係数が大きめに推定されたときほど市場との違いを強く主張するため、買う馬が増えて予測回収率も上がる一方、実際の回収率は低下します。係数 {formatNumber(lowest.own, 2)} では実際が予測を上回り、{formatNumber(highest.own, 2)} では逆転しました。つまり差の向きは主に係数の推定誤差で決まっており、1回の学習で出た期待値はこれくらい動く前提で扱う必要があります。
+    </p>
+    <p>
+      こうした理由から、較正の確認は全体集計だけでなく、実際に購入判断した対象だけに絞っても行います。
+    </p>
+  </section>
+
+  <section id="demo" class="case-section">
+    <h2>デモ：スコアの倍率を変えて補正する</h2>
+    <p>
+      「スコアの倍率」を変えると補正前の線が動きます。レース数を減らすと標本誤差で補正後の線も不安定になり、推定される倍率が理論値からずれていきます。
+    </p>
+    <ToolWorkspace tool={calibrationDemo} path="/notes/probability-calibration/" />
+  </section>
+
+  <section id="limits" class="case-section">
+    <h2>この方法の前提</h2>
+    <ul class="note-list">
+      <li><strong>ずれ方が全体で一様</strong>単一の倍率なので「短距離では過信し、長距離では控えめすぎる」といった条件別の偏りは直せません。条件ごとの信頼度図で確認する必要があります。</li>
+      <li><strong>順位自体は正しい</strong>倍率変換では順位が変わらないため、序列が誤っている場合は特徴量やモデル構造から見直すことになります。</li>
+      <li><strong>ずれ方が時間で変化しない</strong>出走傾向やオッズ形成が変わると過去データで決めた倍率は合わなくなるため、運用中も継続的に監視します。</li>
+      <li><strong>補正用データが十分にある</strong>倍率自体にも推定誤差があるため、数十レース程度で推定するとかえって悪化することがあります。</li>
+    </ul>
+  </section>
+
+  <NoteRefs items={[
+    { text: "Gneiting, Raftery (2007). Strictly Proper Scoring Rules, Prediction, and Estimation. Journal of the American Statistical Association 102(477), 359–378.", doi: "10.1198/016214506000001437" },
+    { text: "Brier (1950). Verification of Forecasts Expressed in Terms of Probability. Monthly Weather Review 78(1), 1–3.", doi: "10.1175/1520-0493(1950)078<0001:VOFEIT>2.0.CO;2" },
+    { text: "Gneiting, Balabdaoui, Raftery (2007). Probabilistic Forecasts, Calibration and Sharpness. Journal of the Royal Statistical Society Series B 69(2), 243–268.", doi: "10.1111/j.1467-9868.2007.00587.x" },
+    { text: "Bröcker, Smith (2007). Increasing the Reliability of Reliability Diagrams. Weather and Forecasting 22(3), 651–661.", doi: "10.1175/WAF993.1" },
+    { text: "Guo, Pleiss, Sun, Weinberger (2017). On Calibration of Modern Neural Networks. arXiv:1706.04599.", doi: "10.48550/arXiv.1706.04599" },
+    { text: "Diebold, Mariano (1995). Comparing Predictive Accuracy. Journal of Business & Economic Statistics 13(3), 253–263.", doi: "10.1080/07350015.1995.10524599" },
+    { text: "Cover, Thomas (2005). Elements of Information Theory. Wiley.", doi: "10.1002/047174882X" },
+  ]} />
+</NoteLayout>

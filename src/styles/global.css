@@ -1882,6 +1882,19 @@ main {
   text-underline-offset: 3px;
 }
 
+@media (max-width: 599px) {
+  .snippet-actions {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .snippet-link {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 .snippet .astro-code {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
@@ -2974,6 +2987,122 @@ main {
   fill: var(--text);
 }
 
+/* Exhibit 05: 損失の面。外側の枠はノートの図の枠にまかせる */
+.exhibit .optim-3d-wrap {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* Exhibit 06: 予測した確率と実際の勝率 */
+.ex-gap {
+  fill: var(--accent-coral);
+  fill-opacity: 0.12;
+}
+
+.ex-curve-bad {
+  fill: none;
+  stroke: var(--accent-coral);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.ex-dot-bad {
+  fill: var(--accent-coral);
+}
+
+.ex-drop-bad,
+.ex-ring-bad {
+  fill: none;
+  stroke: var(--accent-coral);
+  stroke-width: 1.2;
+}
+
+.ex-drop-bad {
+  stroke-dasharray: 3 3;
+}
+
+.ex-legend i.is-bad {
+  background: var(--accent-coral);
+}
+
+/* Exhibit 07: ハッシュでつないだ行 */
+.ex-link path {
+  fill: none;
+  stroke: var(--text-secondary);
+  stroke-width: 1.4;
+}
+
+.ex-link.is-bad path {
+  stroke: var(--accent-coral);
+}
+
+.ex-link.is-dim path {
+  stroke: var(--text-muted);
+  stroke-dasharray: 3 3;
+}
+
+.ex-link.is-dim .ex-link-head {
+  stroke-dasharray: none;
+}
+
+.ex-block-front {
+  fill: var(--surface-elevated);
+  stroke: var(--text-secondary);
+  stroke-width: 0.8;
+}
+
+.ex-block-top {
+  fill: color-mix(in srgb, var(--accent-blue) 62%, var(--surface-elevated));
+}
+
+.ex-block-side {
+  fill: color-mix(in srgb, var(--accent-blue) 30%, var(--surface));
+}
+
+.ex-block.is-bad .ex-block-front {
+  fill: color-mix(in srgb, var(--accent-coral) 20%, var(--surface));
+  stroke: var(--accent-coral);
+}
+
+.ex-block.is-bad .ex-block-top {
+  fill: var(--accent-coral);
+}
+
+.ex-block.is-bad .ex-block-side {
+  fill: color-mix(in srgb, var(--accent-coral) 55%, var(--surface));
+}
+
+.ex-block.is-dim {
+  opacity: 0.5;
+}
+
+.exhibit .ex-block-no {
+  font-size: 12px;
+  fill: var(--text-secondary);
+}
+
+.exhibit .ex-block-hash {
+  font-size: 15px;
+  fill: var(--text);
+}
+
+.exhibit .ex-block-again {
+  font-size: 13px;
+  fill: var(--accent-coral);
+}
+
+/* Exhibit 08: 所要時間の比 */
+.exhibit .ex-row-val {
+  font-size: 13px;
+  fill: var(--text);
+}
+
+.exhibit .ex-row-val.is-bad {
+  fill: var(--accent-coral);
+}
+
 /* Home: hairline architectural engine matrix */
 .tool-index {
   display: block;
@@ -3188,11 +3317,296 @@ main {
     font-size: 15px;
   }
 
-  .exhibit .ex-row-lbl {
+  .exhibit .ex-row-lbl,
+  .exhibit .ex-row-val,
+  .exhibit .ex-block-no,
+  .exhibit .ex-block-again {
     font-size: 16px;
+  }
+
+  .exhibit .ex-block-hash {
+    font-size: 18px;
   }
 
   .exhibit .ex-bar-val {
     font-size: 17px;
+  }
+}
+
+/* 技術ノート本文 */
+.note-columns {
+  display: grid;
+  gap: 0 48px;
+}
+
+.note-toc {
+  margin-top: 28px;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: 0.86rem;
+}
+
+.note-toc p {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.note-toc ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: toc;
+}
+
+.note-toc li {
+  display: flex;
+  gap: 10px;
+  counter-increment: toc;
+  line-height: 1.5;
+}
+
+.note-toc li + li {
+  margin-top: 6px;
+}
+
+.note-toc li::before,
+.note-body .case-section > h2::before {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--accent-gold);
+}
+
+.note-toc li::before {
+  content: counter(toc, decimal-leading-zero);
+  font-size: 0.78rem;
+  line-height: 1.65;
+}
+
+.note-toc a {
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+
+.note-toc a:hover {
+  color: var(--text);
+}
+
+.note-body {
+  min-width: 0;
+  counter-reset: section;
+}
+
+.note-body .case-section {
+  counter-increment: section;
+}
+
+.note-body .case-section > h2 {
+  margin-bottom: 16px;
+}
+
+.note-body .case-section > h2::before {
+  content: counter(section, decimal-leading-zero);
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.82rem;
+  letter-spacing: 0;
+}
+
+.note-body .case-section > h3 {
+  margin: 32px 0 8px;
+  font-size: 1.08rem;
+}
+
+.note-body .case-section > p:not(.table-note),
+.note-body .note-list,
+.note-points {
+  max-width: 760px;
+  font-size: 1rem;
+  line-height: 1.95;
+  color: color-mix(in srgb, var(--text) 82%, var(--bg));
+}
+
+.note-body .case-section > p:not(.table-note) {
+  margin-bottom: 16px;
+}
+
+.note-body .case-section > p a,
+.note-body .note-list a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-gold);
+  text-underline-offset: 4px;
+}
+
+.note-body .note-list {
+  margin-bottom: 16px;
+}
+
+.note-body .note-list li + li {
+  margin-top: 12px;
+}
+
+/* 目次の分だけ幅が狭いので、4個の数値は2行2列に並べる */
+.note-body .kpi-grid:has(> :nth-child(4):last-child) > .kpi-card {
+  flex-basis: 40%;
+}
+
+.note-body .note-list strong {
+  display: block;
+  margin: 0;
+}
+
+.note-points {
+  margin: 0;
+  padding: 18px 22px 18px 40px;
+  max-width: 900px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent-gold);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.note-points li + li {
+  margin-top: 8px;
+}
+
+.tex-block {
+  max-width: 900px;
+  margin: 20px 0;
+  padding: 18px 20px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
+.tex-block .katex-display {
+  margin: 0;
+}
+
+.tex-block .katex {
+  font-size: 1.14em;
+}
+
+.tex .katex {
+  font-size: 1.06em;
+  white-space: nowrap;
+}
+
+.note-table,
+.note-chart {
+  max-width: 900px;
+  margin: 22px 0;
+}
+
+.note-table > figcaption {
+  margin-bottom: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.note-body .note-table .table-scroll {
+  max-width: none;
+}
+
+.note-table .data-table {
+  min-width: 0;
+}
+
+.note-table .table-note,
+.note-chart .table-note {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+.note-chart .chart-card {
+  margin-bottom: 0;
+}
+
+.note-chart .is-narrow {
+  display: none;
+}
+
+.note-refs {
+  max-width: 760px;
+  margin: 0;
+  padding-left: 1.5em;
+  font-size: 0.88rem;
+  line-height: 1.8;
+  color: var(--text-secondary);
+}
+
+.note-refs li + li {
+  margin-top: 8px;
+}
+
+.note-refs a {
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 599px) {
+  .note-chart .is-wide {
+    display: none;
+  }
+
+  .note-chart .is-narrow {
+    display: block;
+  }
+
+  .note-table .data-table th.align-left {
+    min-width: var(--min, 0);
+  }
+
+  .note-table .data-table td.is-wrap {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .tex-block {
+    padding: 14px 12px;
+  }
+
+  .tex-block .katex {
+    font-size: 1em;
+  }
+
+  .note-points {
+    padding: 14px 16px 14px 32px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .note-columns {
+    grid-template-columns: minmax(0, 1fr) 230px;
+  }
+
+  .note-toc {
+    position: sticky;
+    top: 88px;
+    grid-column: 2;
+    align-self: start;
+    margin-top: 44px;
+    max-height: calc(100vh - 110px);
+    overflow-y: auto;
+  }
+
+  .note-body {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .note-body .tool-workspace {
+    grid-template-columns: 280px minmax(0, 1fr);
+    max-width: 900px;
   }
 }
