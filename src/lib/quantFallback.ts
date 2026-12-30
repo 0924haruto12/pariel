@@ -160,7 +160,7 @@ export function solvePortfolioCvarTs(
     h1.length !== nTickets ||
     h2.length !== nTickets
   ) {
-    return new Float64Array(7 + nTickets * 3);
+    return new Float64Array(0);
   }
   const placePaid = nRunners >= 8 ? 3 : nRunners >= 5 ? 2 : 0;
   const widePaid = nRunners >= 4 ? 3 : 0;
@@ -259,7 +259,11 @@ export function solvePortfolioCvarTs(
     for (const idx of hit) probs[idx] += chance;
   }
 
-  const maxTicket = maxRace * 0.6;
+  const eta = Math.max(1, riskAversion);
+  // 対数効用では最適な配分を半分にして使う。上限は半分にした後の配分にかけるので、2倍の上限で解く
+  const scale = Math.abs(eta - 1) < 1e-9 ? 0.5 : 1;
+  const cap = Math.min(0.85, maxRace / scale);
+  const maxTicket = cap * 0.6;
   const uppers = probs.map((p, i) =>
     maxRace > 0 && p * ticketOdds[i] >= 1 ? maxTicket : 0,
   );
@@ -273,7 +277,6 @@ export function solvePortfolioCvarTs(
   const trace: Array<[number, number, number]> = [];
 
   if (uppers.some((u) => u > 0)) {
-    const eta = Math.max(1, riskAversion);
     const pen = probs.map((p, i) => {
       const t = ticketOdds[i] * p * errScale;
       return t * t + 1e-4;
@@ -311,7 +314,6 @@ export function solvePortfolioCvarTs(
     let f = new Array<number>(nTickets).fill(0);
     let { val, grad } = objAndGrad(f);
     let alpha = 1.0;
-    const cap = Math.min(0.85, maxRace);
 
     const pgNorm = (curF: number[], curGrad: number[]): number => {
       const proj = projectCappedSimplex(
@@ -379,10 +381,7 @@ export function solvePortfolioCvarTs(
     }
 
     for (let i = 0; i < nTickets; i++) {
-      if (f[i] > 1e-6) shares[i] = f[i];
-    }
-    if (Math.abs(eta - 1) < 1e-9) {
-      for (let i = 0; i < nTickets; i++) shares[i] *= 0.5;
+      if (f[i] > 1e-6) shares[i] = f[i] * scale;
     }
   } else {
     trace.push([0, 0, 0]);
@@ -526,12 +525,14 @@ export function bootstrapRoiCiTs(
   draws: number,
   seed: bigint,
 ): Float64Array {
-  const nF = Math.max(1, n);
+  if (n <= 0 || draws <= 0 || paid.some((v) => !Number.isFinite(v) || v < 0)) {
+    return new Float64Array(0);
+  }
   let paidSum = 0;
   for (let i = 0; i < paid.length; i++) paidSum += paid[i];
-  const denom = 100 * nF;
+  const denom = 100 * n;
   const roi = paidSum / denom;
-  const drawCount = Math.max(1, draws);
+  const drawCount = draws;
   const rng = new SplitMix64(seed);
   const limit = Math.exp(-1);
 
@@ -730,9 +731,10 @@ export function bestOfNEvalTs(
   let chance = 0;
   for (let i = -300; i <= 300; i++) {
     const u = i / 50;
-    const below = normalCdf((z - shared * u) / own);
-    const maxBelow = below > 0 ? below ** rules : 0;
-    chance += ((1 - maxBelow) * Math.exp(-0.5 * u * u) * invSqrt2Pi) / 50;
+    // 1 − (1 − tail)^rules。小さな確率が引き算で消えないように書く
+    const tail = normalCdf((shared * u - z) / own);
+    const anyAbove = -Math.expm1(rules * Math.log1p(-tail));
+    chance += (anyAbove * Math.exp(-0.5 * u * u) * invSqrt2Pi) / 50;
   }
 
   const curveKs = [1, 10, 50, 100, 500, 1000, 5000];

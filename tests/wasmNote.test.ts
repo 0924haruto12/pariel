@@ -11,8 +11,8 @@ describe("08 RustをWebAssemblyにする", () => {
     expect(file.size - inside).toBeLessThan(8 + 5 * file.sections.length);
     expect(file.sections.filter((s) => s.name === "custom").every((s) => s.size < 1000)).toBe(true);
     expect(file.sections.find((s) => s.name === "code")!.size / file.size).toBeGreaterThan(0.85);
-    // 本文の表に書いた 144.0KB と比べる。Rustの版が変わると少し動くので、5%まで認める
-    expect(Math.abs(file.size / 144_000 - 1)).toBeLessThan(0.05);
+    // 本文の表に書いた 145.1KB と比べる。Rustの版が変わると少し動くので、5%まで認める
+    expect(Math.abs(file.size / 145_100 - 1)).toBeLessThan(0.05);
     expect(file.brotli).toBeLessThan(file.gzip);
   });
 

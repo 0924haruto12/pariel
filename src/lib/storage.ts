@@ -78,6 +78,20 @@ export function buildQueryString(specs: FieldSpec[], values: RawInputs): string 
   return params.toString();
 }
 
+/** 初期値のままの共有URLに付ける印。これがないと、開いた端末に残る前回の入力が使われる。 */
+const DEFAULTS_KEY = "defaults";
+
+export function buildShareQuery(specs: FieldSpec[], values: RawInputs): string {
+  return buildQueryString(specs, values) || `${DEFAULTS_KEY}=1`;
+}
+
+export function isSharedSearch(specs: FieldSpec[], search: string): boolean {
+  return (
+    Object.keys(readQueryInputs(specs, search)).length > 0 ||
+    new URLSearchParams(search).has(DEFAULTS_KEY)
+  );
+}
+
 export function getSavedTheme(): "dark" | "light" | null {
   if (typeof window === "undefined") return null;
   try {

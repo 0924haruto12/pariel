@@ -1,5 +1,5 @@
 import { formatNumber } from "../format";
-import { getQuantKernel } from "../quantEngine";
+import { getQuantKernel, requireResult } from "../quantEngine";
 import {
   answer,
   BadInputError,
@@ -29,7 +29,7 @@ export interface LeakageRates {
 }
 
 export function simulateLeakage(setup: LeakageSetup): LeakageRates {
-  const out = getQuantKernel().simulateLeakage(
+  const out = requireResult(getQuantKernel().simulateLeakage(
     setup.jockeys,
     setup.days,
     setup.races,
@@ -38,10 +38,7 @@ export function simulateLeakage(setup: LeakageSetup): LeakageRates {
     setup.priorWeight ?? 10,
     setup.repeats ?? 200,
     BigInt(setup.seed),
-  );
-  if (out.length < 4) {
-    throw new BadInputError("シミュレーション条件が許容範囲外です。");
-  }
+  ));
   return {
     all: out[0],
     sameDay: out[1],

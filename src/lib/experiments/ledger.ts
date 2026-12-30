@@ -65,15 +65,26 @@ export function overwriteAttempts(): OverwriteRow[] {
   ].map(([label, shown, sql]) => ({ label, sql: shown, simple: changed(simple, sql), final: changed(schema, sql) }));
 }
 
-/** 締切を過ぎた時刻と、時差の書き方が違う時刻を入れたときのエラー。 */
-export function rejectedTimes(): { late: string | null; offset: string | null; compare: number } {
+/** 締切を過ぎた時刻、時差の書き方が違う時刻、存在しない日付を入れたときのエラー。 */
+export function rejectedTimes(): {
+  late: string | null;
+  offset: string | null;
+  missing: string | null;
+  result: Array<string | null>;
+  compare: number;
+} {
   const db = new DatabaseSync(":memory:");
   db.exec(schema);
   const late = attempt(db, `INSERT INTO decisions VALUES ('a', ${VALUES.replace("T01:05", "T01:16")})`);
   const offset = attempt(db, `INSERT INTO decisions VALUES ('a', ${VALUES.replace("T01:05:00Z", "T10:05:00+09:00")})`);
+  const missing = attempt(db, `INSERT INTO decisions VALUES ('a', ${VALUES.replaceAll("2026-12-26", "2026-02-30")})`);
+  db.exec(`INSERT INTO decisions VALUES ('a', ${VALUES})`);
+  const result = ["2026-12-26T10:40:00+09:00", "2026-12-26 01:40:00", "yesterday"].map((at) =>
+    attempt(db, `INSERT INTO results VALUES ('a', 1, '${at}', 560, '速報')`),
+  );
   const { value } = db.prepare("SELECT '2026-12-26T10:05:00+09:00' < '2026-12-26T01:15:00Z' AS value").get() as { value: number };
   db.close();
-  return { late, offset, compare: value };
+  return { late, offset, missing, result, compare: value };
 }
 
 export interface ResultRow {

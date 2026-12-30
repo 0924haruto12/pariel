@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { renderChartHtml } from "../src/client/chart";
-import { buildQueryString } from "../src/lib/storage";
+import { calibrationDemo } from "../src/lib/demos/calibration";
+import { bootstrapRoiCiTs, erfc, solvePortfolioCvarTs } from "../src/lib/quantFallback";
+import { buildQueryString, buildShareQuery, isSharedSearch } from "../src/lib/storage";
 import { getDefaultRawInputs, getToolBySlug, runTool, TOOLS } from "../src/lib/tools";
 import { lineChart } from "../src/lib/types";
 import { BadInputError } from "../src/lib/types";
@@ -204,5 +206,87 @@ describe("tools", () => {
     expect(html).toContain("系列A");
     expect(html).toContain("系列B");
     expect(html).not.toContain("最大");
+  });
+
+  it("資金配分は、投資上限を半分にした後の金額にかける", () => {
+    const tool = getToolBySlug("portfolio-cvar")!;
+    const cost = (maxRace: string, risk: string) => {
+      const raw = { ...getDefaultRawInputs(tool), bank: "10000000", maxRace, risk };
+      return runTool(tool, raw).facts.find((f) => f.label === "合計購入額")!.value as number;
+    };
+    // 上限が効くときは、どの設定でも上限まで使う（100円未満の切り捨ての分だけ下回る）
+    for (const risk of ["1.0", "2.0"]) {
+      expect(cost("1", risk)).toBeLessThanOrEqual(100_000);
+      expect(cost("1", risk)).toBeGreaterThan(99_000);
+    }
+    // 慎重な設定のほうが多く賭けることはない
+    for (const maxRace of ["1", "2", "5", "20", "50"]) {
+      expect(cost(maxRace, "2.0")).toBeLessThanOrEqual(cost(maxRace, "1.0") + 500);
+      expect(cost(maxRace, "3.0")).toBeLessThanOrEqual(cost(maxRace, "2.0") + 500);
+    }
+  });
+
+  it("最適解がないデータを、収束したと表示しない", () => {
+    const tool = getToolBySlug("conditional-logit")!;
+    const base = getDefaultRawInputs(tool);
+    const separated = runTool(tool, { ...base, races: "5", seed: "3" });
+    expect(separated.summary).toContain("最適解がありません");
+    expect(separated.summary).not.toContain("収束しました");
+    expect(separated.facts[0].tone).toBe("bad");
+    // レース数が少なくても、最適解があれば今までどおり
+    const solved = runTool(tool, { ...base, races: "5", seed: "0" });
+    expect(solved.summary).toContain("収束しました");
+    expect(solved.facts[0].tone).toBe("ok");
+  });
+
+  it("小さなp値が桁落ちで0にならず、FWERは上界を超えない", () => {
+    const tool = getToolBySlug("best-of-n")!;
+    for (const seen of ["125", "160", "200", "240"]) {
+      const result = runTool(tool, { ...getDefaultRawInputs(tool), seen });
+      const z = result.facts.find((f) => f.label === "見つけた値の z")!.value as number;
+      const [naive, family, bonferroni] = result.tables[1].rows.map((r) => r[1] as number);
+      expect(naive / (erfc(z / Math.SQRT2) / 2)).toBeCloseTo(1, 12);
+      expect(family).toBeGreaterThan(0);
+      expect(family).toBeLessThanOrEqual(bonferroni);
+    }
+  });
+
+  it("払戻しが多すぎて画面が止まる入力は断る", () => {
+    const tool = getToolBySlug("roi-ci")!;
+    const paid = (count: number) => Array.from({ length: count }, () => "500").join(" ");
+    expect(() => runTool(tool, { n: "9000", paid: paid(1001), draws: "20000" })).toThrow(/1,000本/);
+    expect(runTool(tool, { n: "9000", paid: paid(1001), draws: "4000" }).facts.length).toBeGreaterThan(0);
+  });
+
+  it("範囲外の入力には空配列を返す", () => {
+    const one = new Uint32Array(1);
+    const paid = Float64Array.from([100]);
+    expect(solvePortfolioCvarTs(Float64Array.from([0.5, 0.5]), one, one, one, one, paid, 1000, 0.1, 0, 1, 1, 1)).toHaveLength(0);
+    expect(bootstrapRoiCiTs(0, paid, 100, 1n)).toHaveLength(0);
+    expect(bootstrapRoiCiTs(10, Float64Array.from([-1]), 100, 1n)).toHaveLength(0);
+  });
+
+  it("較正デモの説明は、入力した倍率をそのまま書く", () => {
+    const note = runTool(calibrationDemo, { ...getDefaultRawInputs(calibrationDemo), races: "50", times: "1.25" }).facts[0].note;
+    expect(note).toContain("1 ÷ 1.25 = 0.800");
+  });
+
+  it("初期値のままの共有URLも、共有されたものと分かる", () => {
+    for (const tool of TOOLS) {
+      const defaults = getDefaultRawInputs(tool);
+      const query = buildShareQuery(tool.inputs, defaults);
+      expect(query).not.toBe("");
+      expect(isSharedSearch(tool.inputs, `?${query}`)).toBe(true);
+      expect(isSharedSearch(tool.inputs, "")).toBe(false);
+      expect(tool.inputs.map((i) => i.queryKey ?? i.name)).not.toContain("defaults");
+    }
+  });
+
+  it("同じグラフを1ページに2回載せても、SVGのidは重ならない", () => {
+    const spec = lineChart("推移", [1, 2], [["系列A", [1, 2]]]);
+    const ids = [renderChartHtml(spec), renderChartHtml(spec, false, "note"), renderChartHtml(spec, true, "note")].map(
+      (html) => /id="(lc-grad-[^"]+)"/.exec(html)![1],
+    );
+    expect(new Set(ids).size).toBe(3);
   });
 });

@@ -27,11 +27,15 @@ jobs:
         run: |
           cargo test --manifest-path crates/pariel-core/Cargo.toml
           cargo clippy --manifest-path crates/pariel-core/Cargo.toml --all-targets -- -D warnings
-      - name: Build WASM
-        run: bash scripts/build-wasm.sh
-      - name: TypeScript & Astro checks
+      # The site ships the committed .wasm, so test that file before rebuilding it.
+      # A stale one fails the parity tests against the TypeScript mirror.
+      - name: TypeScript & Astro checks with the committed WASM
         run: |
           npm ci
           npm run typecheck
           npm test
           npm run build
+      - name: Rebuild WASM from source and test again
+        run: |
+          bash scripts/build-wasm.sh
+          npm test

@@ -1,6 +1,6 @@
 import { formatNumber } from "../format";
 import { readRunners, readTickets, ticketName } from "../parse";
-import { getQuantKernel } from "../quantEngine";
+import { getQuantKernel, requireResult } from "../quantEngine";
 import {
   answer,
   BadInputError,
@@ -85,7 +85,7 @@ export const portfolioCvarTool: ToolDef = {
       high: 50,
       step: "0.5",
       unit: "%",
-      note: "資金に対する割合です。1点あたりの上限は投資上限の60%に設定されます。",
+      note: "資金に対する割合です。1点あたりの上限は投資上限の60%に設定されます。η=1 では、配分を半分にした後の金額にかかります。",
     },
     {
       name: "errScale",
@@ -128,7 +128,7 @@ export const portfolioCvarTool: ToolDef = {
     formula:
       "min_{f ∈ C}  ½ Σ [(oᵢ pᵢ σ)² + ε] fᵢ²  −  Σ ω_s · U_η(1 − Σ fᵢ + Σ_{i ∈ H_s} oᵢ fᵢ)\nC = { 0 ≤ fᵢ ≤ 0.6·M,  Σ fᵢ ≤ M }",
     formulaNote:
-      "H_s は着順 s で的中する買い目集合、ω_s は Harville モデルによる着順確率、σ は勝率の相対誤差、M は投資上限です。ε = 1e-4 は解を安定させる正則化項で、CVaR は損失が大きい側から5%の平均損失を表します。",
+      "H_s は着順 s で的中する買い目集合、ω_s は Harville モデルによる着順確率、σ は勝率の相対誤差、M は投資上限です。η=1 では2倍の上限（最大85%）で解いてから配分を半分にするので、半分にした後の合計が M に収まります。ε = 1e-4 は解を安定させる正則化項で、CVaR は損失が大きい側から5%の平均損失を表します。",
     pitfalls: [
       "すべての買い目の期待値が100%以下なら、配分は0円（見送り）になります。",
       "複勝は 5 頭以上（8 頭以上は 3着以内、5〜7 頭は 2着以内）、ワイドは 4 頭以上（常に 3着以内）のレースで計算できます。",
@@ -201,7 +201,7 @@ export const portfolioCvarTool: ToolDef = {
     const [discB, discC] =
       parsed.harville === "flat" ? [0.85, 0.75] : [1.0, 1.0];
 
-    const out = getQuantKernel().solvePortfolioCvar(
+    const out = requireResult(getQuantKernel().solvePortfolioCvar(
       Float64Array.from(runners.map((r) => r.p)),
       kinds,
       h0,
@@ -214,7 +214,7 @@ export const portfolioCvarTool: ToolDef = {
       eta,
       discB,
       discC,
-    );
+    ));
 
     const cost = out[0];
     const roi = out[1];
@@ -352,7 +352,7 @@ export const portfolioCvarTool: ToolDef = {
       charts,
       [
         "同じ馬を含む買い目はまとめて外れるので、単独で計算した場合より配分が小さくなります。0円になる買い目もあります。",
-        "η=1 では、ケリー基準の配分を0.5倍にしています。オッズと勝率は説明用に作った数値です。",
+        "η=1 では、ケリー基準の配分を0.5倍にしています。投資上限は、0.5倍にした後の金額にかかります。オッズと勝率は説明用に作った数値です。",
       ],
     );
   },

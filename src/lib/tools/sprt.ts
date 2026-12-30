@@ -1,5 +1,5 @@
 import { formatNumber } from "../format";
-import { getQuantKernel } from "../quantEngine";
+import { getQuantKernel, requireResult } from "../quantEngine";
 import { normalCdf } from "../quantFallback";
 import { answer, BadInputError, fact, lineChart, table, type ToolDef } from "../types";
 
@@ -149,7 +149,7 @@ export const sprtTool: ToolDef = {
       );
     }
 
-    const out = getQuantKernel().sprtEval(n, hits, odds, bad, good, alpha, beta);
+    const out = requireResult(getQuantKernel().sprtEval(n, hits, odds, bad, good, alpha, beta));
     const score = out[0];
     const top = out[1];
     const bottom = out[2];

@@ -1,6 +1,6 @@
 import { formatNumber } from "../format";
 import { readRunners } from "../parse";
-import { getQuantKernel } from "../quantEngine";
+import { getQuantKernel, requireResult } from "../quantEngine";
 import { answer, barChart, fact, table, type ToolDef } from "../types";
 
 const DEFAULT_RUNNERS =
@@ -68,7 +68,7 @@ export const devigTool: ToolDef = {
     const odds = runners.map((r) => r.odds);
     const overround = odds.reduce((sum, o) => sum + 1 / o, 0);
 
-    const out = getQuantKernel().devigCompare(Float64Array.from(odds));
+    const out = requireResult(getQuantKernel().devigCompare(Float64Array.from(odds)));
     const k = out[0];
     const z = out[1];
     const c = out[2];

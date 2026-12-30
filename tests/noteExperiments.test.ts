@@ -1,6 +1,9 @@
 /** 技術ノートの本文が前提にしている結果を確かめる。計算を変えて本文と合わなくなったら、ここで失敗する。 */
 import { describe, expect, it } from "vitest";
 import { parityGaps } from "../src/lib/exhibits";
+import { GOLDEN_CASES } from "../src/lib/golden";
+import { compareGolden, relativeGap } from "../src/lib/goldenCheck";
+import { bestOfNEvalTs } from "../src/lib/quantFallback";
 import {
   PYTHON_ERFC,
   PYTHON_ROUND,
@@ -49,11 +52,23 @@ describe("01 時系列リーク", () => {
 });
 
 describe("02 数値照合", () => {
-  it("最大の誤差は、601個の和の目安より小さい", () => {
+  it("601個の和の目安を超える誤差は、移植元で桁落ちする1個だけ", () => {
     const unit = 2 ** -53;
     const bound = (601 * unit) / (1 - 601 * unit);
-    expect(Math.max(...withWasm(parityGaps))).toBeLessThan(bound);
-    expect(Math.max(...parityGaps())).toBeLessThan(bound);
+    const over = () =>
+      GOLDEN_CASES.flatMap((golden) => compareGolden(golden)).filter((c) => !(c.gap < bound)).map((c) => c.label);
+    expect(withWasm(over)).toEqual(["見つけた値が偶然で出る確率"]);
+    expect(over()).toEqual(["見つけた値が偶然で出る確率"]);
+    expect(Math.max(...parityGaps())).toBeLessThan(2e-12);
+  });
+
+  it("桁落ちした1個は、移植元よりこのサイトの値のほうが正確", () => {
+    // 同じ601点の和を40桁で計算した値（mpmath）
+    const exact = 0.0006667621020522964;
+    const golden = GOLDEN_CASES.filter((c) => c.tool === "best-of-n")[1];
+    expect(golden.inputs).toMatchObject({ rules: "40", n: "900", odds: "4.5", nullRoi: "77.5", alike: "0", seen: "101" });
+    expect(relativeGap(golden.facts["見つけた値が偶然で出る確率"], exact)).toBeGreaterThan(1.6e-12);
+    expect(relativeGap(bestOfNEvalTs(40, 900, 4.5, 0.775, 0, 1.01)[1], exact)).toBeLessThan(5e-15);
   });
 
   it("区間に分けた和は、順に足した和より誤差が小さい", () => {

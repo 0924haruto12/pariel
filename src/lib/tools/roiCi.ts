@@ -1,7 +1,10 @@
 import { formatNumber } from "../format";
 import { numbers } from "../parse";
-import { getQuantKernel } from "../quantEngine";
+import { getQuantKernel, requireResult } from "../quantEngine";
 import { answer, BadInputError, barChart, fact, table, type ToolDef } from "../types";
+
+/** 重みを引く回数（払戻しの本数 × リサンプリング回数）の上限。超えると、画面が数秒以上止まる。 */
+const MAX_WEIGHTS = 20_000_000;
 
 const DEFAULT_PAID = "520 380 1240 460 890 2310 410 660 3150 540 720 480";
 
@@ -36,7 +39,7 @@ export const roiCiTool: ToolDef = {
       type: "lines",
       rows: 4,
       default: DEFAULT_PAID,
-      note: "空白・カンマ・改行で区切ります（例：520 1240 3150）。",
+      note: "空白・カンマ・改行で区切ります（例：520 1240 3150）。リサンプリング20,000回では1,000本、10,000回では2,000本、4,000回では5,000本まで入力できます。",
     },
     {
       name: "draws",
@@ -90,13 +93,18 @@ export const roiCiTool: ToolDef = {
     if (paid.length > n) {
       throw new BadInputError("的中した点数が、買った点数より多くなっています。");
     }
+    if (paid.length * draws > MAX_WEIGHTS) {
+      throw new BadInputError(
+        `リサンプリング${formatNumber(draws, 0)}回では、的中した払戻しは${formatNumber(MAX_WEIGHTS / draws, 0)}本までにしてください。`,
+      );
+    }
 
-    const out = getQuantKernel().bootstrapRoiCi(
+    const out = requireResult(getQuantKernel().bootstrapRoiCi(
       n,
       Float64Array.from(paid),
       draws,
       1n,
-    );
+    ));
     const roi = out[0];
     const low95 = out[1];
     const high95 = out[2];

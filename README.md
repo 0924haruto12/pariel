@@ -13,7 +13,7 @@
     <img src="https://github.com/0924haruto12/pariel/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <img src="https://img.shields.io/badge/Rust-%23!%5Bforbid(unsafe__code)%5D-27272a?style=flat-square&labelColor=08080a&logo=rust&logoColor=f5f5f7" alt="Rust #![forbid(unsafe_code)]" />
-  <img src="https://img.shields.io/badge/WebAssembly-144KB-27272a?style=flat-square&labelColor=08080a&logo=webassembly&logoColor=f5f5f7" alt="WebAssembly 144KB" />
+  <img src="https://img.shields.io/badge/WebAssembly-145KB-27272a?style=flat-square&labelColor=08080a&logo=webassembly&logoColor=f5f5f7" alt="WebAssembly 145KB" />
   <img src="https://img.shields.io/badge/Astro-TypeScript-27272a?style=flat-square&labelColor=08080a&logo=astro&logoColor=f5f5f7" alt="Astro + TypeScript" />
   <img src="https://img.shields.io/badge/Golden_Parity-288%2F288-f0b44c?style=flat-square&labelColor=08080a" alt="Golden Parity 288/288" />
 </p>
@@ -33,9 +33,9 @@
 ```text
   crates/pariel-core (Rust, #![forbid(unsafe_code)])
          │
-         ├── cargo test / clippy -D warnings (10 unit tests + Python rounding cases)
+         ├── cargo test / clippy -D warnings (11 unit tests + Python rounding cases)
          │
-         └── wasm-bindgen ──► src/wasm/pariel_core_bg.wasm (144 KB)
+         └── wasm-bindgen ──► src/wasm/pariel_core_bg.wasm (145 KB)
                                         │
                                         ▼  same results within 1e-9
                               src/lib/quantFallback.ts (TypeScript SSG mirror)
@@ -43,7 +43,7 @@
                                         ▼
                               Astro static site (20 pages, client-side only)
                                         ▲
-                              112 Vitest tests (13 suites, 288/288 Python values)
+                              121 Vitest tests (13 suites, 288/288 Python values)
 ```
 
 - **Build-time excerpt checks:** `src/lib/excerpt.ts` extracts snippets directly from `crates/pariel-core/` and `src/lib/` during build and fails if an anchor drifts.
@@ -123,7 +123,7 @@ Static output is emitted to `dist/` with security headers in [`public/_headers`]
 
 ```text
 .
-├── .github/workflows/ci.yml   # Rust test/clippy + WASM build + TS/Vitest/Astro CI
+├── .github/workflows/ci.yml   # Rust test/clippy, TS/Vitest/Astro with the committed WASM, then a WASM rebuild + retest
 ├── crates/pariel-core/        # Pure Rust (#![forbid(unsafe_code)]) quant & ML core
 │   └── src/                   # bootstrap, devig, leakage, optim, paths, portfolio, stats, wasm
 ├── public/                    # _headers (CSP / WASM / caching), favicon, OG card
@@ -135,6 +135,6 @@ Static output is emitted to `dist/` with security headers in [`public/_headers`]
 │   ├── lib/                   # Parsers, parity checker, TS fallback, 7 WASM tools, note experiments & demos
 │   ├── pages/                 # Home, 8 notes, 7 tools, /system/, /about/, 404, SEO
 │   ├── snippets/              # Python excerpts and the SQLite ledger schema referenced in notes
-│   └── wasm/                  # Pre-built wasm-bindgen output (144 KB .wasm)
-└── tests/                     # 13 Vitest suites (112 tests: parse, format, leakage, exhibits, notes, parity, svg3d)
+│   └── wasm/                  # Pre-built wasm-bindgen output (145 KB .wasm)
+└── tests/                     # 13 Vitest suites (121 tests: parse, format, leakage, exhibits, notes, parity, svg3d)
 ```

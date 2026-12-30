@@ -20,13 +20,15 @@ SMALL_P = "1 1.8 50\n2 3.6 25\n3 7.2 15\n4 14.4 10"
 BETS = "単勝 2 4.6\n複勝 2 1.8\n馬連 1-2 6.8\nワイド 2-3 5.5\n三連複 1-2-3 13"
 PAID = "520 380 1240 460 890 2310 410 660 3150 540 720 480"
 
-# (PARIEL の slug, 移植元の道具名, PARIEL の入力, 入力名の対応)
+# (PARIEL の slug, 移植元の道具名, PARIEL の入力, 入力名の対応[, 移植元だけに渡す値])
+# 資金配分の η=1 では、移植元は投資上限を適用した後で配分を半分にし、PARIEL は半分にした後の配分に
+# 上限を適用する。そのため PARIEL の上限 2.5% と、移植元の上限 5% が同じ計算になる。
 CASES = [
     ("devig", "devig", {"runners": FIELD}, {}),
     ("devig", "devig", {"runners": "1 1.6\n2 4.4\n3 6.1\n4 18.5"}, {}),
     ("portfolio-cvar", "portfolio_cvar_kelly",
-     {"runners": FIELD_P, "bets": BETS, "bank": "100000", "maxRace": "5", "errScale": "10", "risk": "1.0", "harville": "standard"},
-     {"maxRace": "max_race", "errScale": "err_scale", "harville": None}),
+     {"runners": FIELD_P, "bets": BETS, "bank": "100000", "maxRace": "2.5", "errScale": "10", "risk": "1.0", "harville": "standard"},
+     {"maxRace": "max_race", "errScale": "err_scale", "harville": None}, {"max_race": "5"}),
     ("portfolio-cvar", "portfolio_cvar_kelly",
      {"runners": FIELD_P, "bets": BETS, "bank": "100000", "maxRace": "5", "errScale": "10", "risk": "2.0", "harville": "standard"},
      {"maxRace": "max_race", "errScale": "err_scale", "harville": None}),
@@ -79,8 +81,9 @@ def main():
 
     cases = []
     with tempfile.TemporaryDirectory() as folder:
-        for slug, name, inputs, renames in CASES:
+        for slug, name, inputs, renames, *source_only in CASES:
             values = {renames.get(k, k): v for k, v in inputs.items() if renames.get(k, k) is not None}
+            values.update(*source_only)
             out = toolbox.run(name, values, Context(Path(folder)))
             skip, allow, rename = EXCLUDED.get(slug, set()), ALLOWED.get(slug), RENAMED.get(slug, {})
             keep_label = lambda label: (allow is None or label in allow) and label not in skip

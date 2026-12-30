@@ -1,5 +1,5 @@
 import { formatNumber } from "../format";
-import { getQuantKernel } from "../quantEngine";
+import { getQuantKernel, requireResult } from "../quantEngine";
 import {
   answer,
   BadInputError,
@@ -8,6 +8,15 @@ import {
   table,
   type ToolDef,
 } from "../types";
+
+/**
+ * すべてのレースで勝ち馬を1番手にできるデータ（分離）では、係数を大きくするほど損失が0に近づき、最適解がない。
+ * 勾配も0に近づいて停止条件を満たすので、損失の合計で見分ける。分離していないデータでは、どの係数でも
+ * 勝ち馬の確率が1/2以下のレースが残り、損失の合計は ln 2 以上になる。
+ */
+function isSeparated(meanLoss: number, races: number): boolean {
+  return meanLoss * races < Math.LN2;
+}
 
 export const conditionalLogitTool: ToolDef = {
   slug: "conditional-logit",
@@ -143,7 +152,7 @@ export const conditionalLogitTool: ToolDef = {
       throw new BadInputError("特徴量相関 ρ は 99% 以下にしてください。");
     }
 
-    const out = getQuantKernel().fitConditionalLogitDemo(
+    const out = requireResult(getQuantKernel().fitConditionalLogitDemo(
       races,
       runners,
       corr,
@@ -151,10 +160,7 @@ export const conditionalLogitTool: ToolDef = {
       beta1,
       beta2,
       BigInt(seed),
-    );
-    if (out.length < 15) {
-      throw new BadInputError("入力値が許容範囲外です。");
-    }
+    ));
 
     const converged = out[0] >= 0.5;
     const iters = out[1];
@@ -165,6 +171,7 @@ export const conditionalLogitTool: ToolDef = {
     const condH = out[6];
     const betaHat = [out[7], out[8], out[9]];
     const se = [out[10], out[11], out[12]];
+    const separated = isSeparated(finalNll, races);
     const maxLm = out[13];
     const traceLen = Math.trunc(out[14]);
 
@@ -194,10 +201,12 @@ export const conditionalLogitTool: ToolDef = {
     const nllGain = nullNll - finalNll;
 
     return answer(
-      `${iters}回の反復で${converged ? "収束しました" : "収束しませんでした"}。最後の勾配は ${finalGradInf === 0 ? "0" : finalGradInf.toExponential(1)}、ヘッセ行列の条件数は ${formatNumber(condH, 2)} です。`,
+      separated
+        ? "このデータには最適解がありません。係数を大きくするほど当てはまりが良くなり続けるためです（データの分離）。レース数を増やすと起こりにくくなります。"
+        : `${iters}回の反復で${converged ? "収束しました" : "収束しませんでした"}。最後の勾配は ${finalGradInf === 0 ? "0" : finalGradInf.toExponential(1)}、ヘッセ行列の条件数は ${formatNumber(condH, 2)} です。`,
       [
-        fact("収束反復数", iters, "i", converged ? "‖∇L‖∞ < 1e-10 到達" : "上限到達", converged ? "ok" : "bad", "回"),
-        fact("最終勾配 ‖∇L‖∞", finalGradInf, "e", "停止条件 1e-10 未満", finalGradInf < 1e-10 ? "ok" : "bad"),
+        fact("収束反復数", iters, "i", separated ? "係数が発散（最適解なし）" : converged ? "‖∇L‖∞ < 1e-10 到達" : "停止条件に未到達", converged && !separated ? "ok" : "bad", "回"),
+        fact("最終勾配 ‖∇L‖∞", finalGradInf, "e", separated ? "係数が発散しても0に近づきます" : "停止条件 1e-10 未満", finalGradInf < 1e-10 && !separated ? "ok" : "bad"),
         fact("平均 NLL", finalNll, "f4", `一様な予測では ln(${runners}) = ${formatNumber(nullNll, 4)}`),
         fact("ヘッセ条件数 κ(H)", condH, "f2", maxLm > 0 ? `最大 LM λ = ${maxLm.toExponential(1)}` : "減衰不要（λ = 0）", condH > 50 ? "bad" : "ok"),
         fact("Brier スコア", brier, "f4", "1レースあたりの二乗誤差の和"),
@@ -215,7 +224,9 @@ export const conditionalLogitTool: ToolDef = {
           ],
           paramRows,
           "推定した係数と標準誤差",
-          "相関 ρ を0%と95%で比べると、β₀ と β₁ の標準誤差が大きく変化します。",
+          separated
+            ? "最適解がないため、推定値と標準誤差は計算を打ち切った時点の値で、意味を持ちません。"
+            : "相関 ρ を0%と95%で比べると、β₀ と β₁ の標準誤差が大きく変化します。",
         ),
         table(
           [

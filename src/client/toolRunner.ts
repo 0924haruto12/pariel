@@ -3,15 +3,18 @@ import { maxResultGap, TOLERANCE } from "../lib/goldenCheck";
 import { getQuantKernel, setQuantKernel, tsQuantKernel } from "../lib/quantEngine";
 import {
   buildQueryString,
+  buildShareQuery,
   clearToolInputs,
+  isSharedSearch,
   loadToolInputs,
   readQueryInputs,
   saveToolInputs,
 } from "../lib/storage";
 import { renderTableHtml } from "../lib/tableHtml";
 import { getDefaultRawInputs, getDemoBySlug, runTool } from "../lib/tools";
-import { BadInputError, type DemoDef, type RawInputs, type ToolResult, type ValueKind } from "../lib/types";
+import { BadInputError, type DemoDef, type RawInputs, type ToolResult } from "../lib/types";
 import { renderChartHtml } from "./chart";
+import { attachChartInspector } from "./chartInspect";
 import { initWasmEngine } from "./wasmLoader";
 
 function esc(value: string): string {
@@ -116,11 +119,12 @@ function hydrateWorkspace(root: HTMLElement): void {
   const saved = loadToolInputs(tool.slug);
   const fromQuery = readQueryInputs(tool.inputs, window.location.search);
   // 共有URLは初期値と同じ項目を省くので、端末に残る前回の入力とは混ぜない。
-  const shared = Object.keys(fromQuery).length > 0;
-  const initial: RawInputs = { ...defaults, ...(shared ? fromQuery : saved) };
+  const overrides = isSharedSearch(tool.inputs, window.location.search) ? fromQuery : saved;
+  const initial: RawInputs = { ...defaults, ...overrides };
   applyFormValues(form, tool, initial);
 
-  let lastResult: ToolResult | null = null;
+  // 書き出しで別の入力と組にならないように、結果は計算に使った入力と一緒に持つ
+  let last: { inputs: RawInputs; result: ToolResult } | null = null;
   let toastTimer = 0;
 
   const showToast = (msg: string) => {
@@ -134,9 +138,8 @@ function hydrateWorkspace(root: HTMLElement): void {
   };
 
   const currentShareUrl = (values: RawInputs): string => {
-    const qs = buildQueryString(tool.inputs, values);
     const base = `${window.location.origin}${window.location.pathname}`;
-    return qs ? `${base}?${qs}` : base;
+    return `${base}?${buildShareQuery(tool.inputs, values)}`;
   };
 
   const updateUrl = (qs: string) => {
@@ -158,7 +161,7 @@ function hydrateWorkspace(root: HTMLElement): void {
       const badge = tool.usesWasm
         ? `${getQuantKernel().engineName} · ${elapsed < 0.1 ? "<0.1" : elapsed.toFixed(1)} ms`
         : "";
-      lastResult = result;
+      last = { inputs: values, result };
       errorBox.hidden = true;
       errorBox.textContent = "";
       output.innerHTML = renderResultHtml(result, badge);
@@ -175,13 +178,13 @@ function hydrateWorkspace(root: HTMLElement): void {
   };
 
   // Keep SSR markup for default WASM views to avoid flashing a TypeScript badge before WASM loads.
-  const hasOverride =
-    Object.keys(fromQuery).length > 0 || Object.keys(saved).length > 0;
+  const hasOverride = Object.keys(overrides).length > 0;
   if (!tool.usesWasm || hasOverride) {
     compute(false);
   } else {
     try {
-      lastResult = runTool(tool, readFormValues(form, tool));
+      const inputs = readFormValues(form, tool);
+      last = { inputs, result: runTool(tool, inputs) };
     } catch {
       // Leave SSR output intact; WASM init callback will re-run compute.
     }
@@ -240,7 +243,8 @@ function hydrateWorkspace(root: HTMLElement): void {
         const p0 = performance.now();
         wasmRes = runTool(tool, values);
         const probeMs = Math.max(performance.now() - p0, 0.05);
-        batch = Math.max(5, Math.min(300, Math.round(30 / probeMs)));
+        // 1回に時間がかかる条件では、画面が長く止まらないように1回だけ測る
+        batch = probeMs > 200 ? 1 : Math.max(5, Math.min(300, Math.round(30 / probeMs)));
 
         const w0 = performance.now();
         for (let i = 0; i < batch; i++) runTool(tool, values);
@@ -300,9 +304,9 @@ function hydrateWorkspace(root: HTMLElement): void {
     const target = e.target;
     if (!(target instanceof HTMLElement)) return;
     const btn = target.closest<HTMLButtonElement>(".btn-csv");
-    if (!btn || !lastResult) return;
+    if (!btn || !last) return;
     const idx = Number(btn.dataset.tableIndex ?? "0");
-    const tbl = lastResult.tables[idx];
+    const tbl = last.result.tables[idx];
     if (!tbl) return;
     downloadFile(
       `pariel-${tool.slug}.csv`,
@@ -312,114 +316,7 @@ function hydrateWorkspace(root: HTMLElement): void {
     showToast("CSVを保存しました");
   });
 
-  // Zero-dependency crosshair coordinate inspector for SVG line charts
-  interface InspectData {
-    xLabels: string[];
-    xs: number[];
-    series: Array<{ name: string; values: Array<number | null> }>;
-    kind: ValueKind;
-    w: number;
-    h: number;
-    padLeft: number;
-    padRight: number;
-    padTop: number;
-    padBottom: number;
-    xMin: number;
-    xMax: number;
-    yMin: number;
-    yMax: number;
-  }
-  const inspectCache = new WeakMap<HTMLElement, InspectData>();
-  const clearCursor = (card: HTMLElement) => {
-    const cursor = card.querySelector<SVGGElement>("[data-cursor]");
-    const readout = card.querySelector<HTMLElement>("[data-chart-readout]");
-    if (cursor) cursor.setAttribute("hidden", "");
-    if (readout) readout.textContent = "";
-  };
-  output.addEventListener("pointermove", (e) => {
-    const target = e.target;
-    if (!(target instanceof Element)) return;
-    const svg = target.closest<SVGSVGElement>("svg.line-svg");
-    const card = svg?.closest<HTMLElement>(".chart-card[data-line-inspect]");
-    if (!svg || !card) return;
-    let info = inspectCache.get(card);
-    if (!info) {
-      try {
-        info = JSON.parse(card.dataset.lineInspect ?? "") as InspectData;
-        inspectCache.set(card, info);
-      } catch {
-        return;
-      }
-    }
-    const rect = svg.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    const svgX = ((e.clientX - rect.left) / rect.width) * info.w;
-    const plotW = info.w - info.padLeft - info.padRight;
-    if (plotW <= 0 || info.xs.length === 0) return;
-    const rawX = info.xMin + ((svgX - info.padLeft) / plotW) * (info.xMax - info.xMin);
-    let bestIdx = 0;
-    let bestDist = Infinity;
-    for (let i = 0; i < info.xs.length; i++) {
-      const dist = Math.abs(info.xs[i] - rawX);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestIdx = i;
-      }
-    }
-    const px = info.padLeft + ((info.xs[bestIdx] - info.xMin) / (info.xMax - info.xMin || 1)) * plotW;
-    const firstVal = info.series[0]?.values[bestIdx];
-    const cursor = svg.querySelector<SVGGElement>("[data-cursor]");
-    const line = cursor?.querySelector<SVGLineElement>("line.svg-cursor-line");
-    const dot = cursor?.querySelector<SVGCircleElement>("circle.svg-cursor-dot");
-    if (cursor && line) {
-      cursor.removeAttribute("hidden");
-      line.setAttribute("x1", px.toFixed(1));
-      line.setAttribute("x2", px.toFixed(1));
-      if (dot && typeof firstVal === "number" && Number.isFinite(firstVal)) {
-        const py =
-          info.padTop +
-          ((info.yMax - firstVal) / (info.yMax - info.yMin || 1)) *
-            (info.h - info.padTop - info.padBottom);
-        dot.setAttribute("cx", px.toFixed(1));
-        dot.setAttribute("cy", py.toFixed(1));
-        dot.removeAttribute("hidden");
-      } else if (dot) {
-        dot.setAttribute("hidden", "");
-      }
-    }
-    const readout = card.querySelector<HTMLElement>("[data-chart-readout]");
-    if (readout) {
-      const parts = info.series
-        .map((s) => {
-          const v = s.values[bestIdx];
-          return typeof v === "number" && Number.isFinite(v)
-            ? `${s.name} ${formatValue(v, info.kind)}`
-            : null;
-        })
-        .filter((p): p is string => p !== null);
-      readout.textContent = `${info.xLabels[bestIdx]} · ${parts.join(" / ")}`;
-    }
-  });
-  output.addEventListener(
-    "pointerleave",
-    (e) => {
-      const target = e.target;
-      if (target instanceof HTMLElement && target.matches(".chart-card[data-line-inspect]")) {
-        clearCursor(target);
-      }
-    },
-    true,
-  );
-  output.addEventListener("pointerout", (e) => {
-    const target = e.target;
-    if (!(target instanceof Element)) return;
-    const card = target.closest<HTMLElement>(".chart-card[data-line-inspect]");
-    if (!card) return;
-    const related = e.relatedTarget;
-    if (!(related instanceof Node) || !card.contains(related)) {
-      clearCursor(card);
-    }
-  });
+  attachChartInspector(output);
 
   copyBtn?.addEventListener("click", async () => {
     const values = readFormValues(form, tool);
@@ -434,14 +331,12 @@ function hydrateWorkspace(root: HTMLElement): void {
   });
 
   exportJsonBtn?.addEventListener("click", () => {
-    if (!lastResult) return;
-    const values = readFormValues(form, tool);
+    if (!last) return;
     const payload = JSON.stringify(
       {
         tool: tool.slug,
         engine: tool.usesWasm ? getQuantKernel().engineName : "TypeScript",
-        inputs: values,
-        result: lastResult,
+        ...last,
       },
       null,
       2,

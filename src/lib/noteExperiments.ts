@@ -384,7 +384,7 @@ export function peekingErrors(): PeekRow[] {
     let [low, high] = [0, 6];
     for (let i = 0; i < 60; i++) {
       const middle = (low + high) / 2;
-      if (1 - normalCdf(middle) > 0.05 / looks) low = middle;
+      if (normalCdf(-middle) > 0.05 / looks) low = middle;
       else high = middle;
     }
     return (low + high) / 2;

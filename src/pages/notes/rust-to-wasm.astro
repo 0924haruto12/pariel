@@ -23,7 +23,7 @@ const target = excerpt(cargo, "[target.", "wasm-bindgen =");
 const exported = `#[wasm_bindgen]\n${excerpt(bridge, "pub fn devig_compare", "devig::devig_compare(odds)")}\n}`;
 const copied = excerpt(bindings, "export function devig_compare(odds) {", "return v2;") + "\n}";
 const guard = excerpt(optim, "if !(5..=5000).contains(&races)", "return Vec::new();") + "\n}";
-const load = `${excerpt(loader, "let initPromise", "setQuantKernel({")}\n        // 8個の関数を登録する\n      });\n${indent(excerpt(loader, "return true;", "return initPromise;"))}\n}`;
+const load = `${excerpt(loader, "let initPromise", "setQuantKernel({")}\n        // 7個の関数を登録する\n      });\n${indent(excerpt(loader, "return true;", "return initPromise;"))}\n}`;
 const high = excerpt(random, "/** 32ビットどうしの積の上位32ビット。", "return a1 * b1") + "\n}";
 
 const wasm = inspectWasm();
@@ -128,9 +128,9 @@ const jp: Record<string, string> = {
       caption="最適化レベルとサイズ・所要時間"
       head={["設定", "サイズ", "資金配分（28頭）", "リークの実験"]}
       rows={[
-        ["z（最小）", "136.3KB", "2.64ミリ秒", "18.5ミリ秒"],
-        ["s（小さめ）", "139.5KB", "1.45ミリ秒", "11.8ミリ秒"],
-        ["3（速さ優先）", "144.0KB", "0.54ミリ秒", "8.6ミリ秒"],
+        ["z（最小）", "137.8KB", "2.64ミリ秒", "18.5ミリ秒"],
+        ["s（小さめ）", "140.9KB", "1.45ミリ秒", "11.8ミリ秒"],
+        ["3（速さ優先）", "145.1KB", "0.54ミリ秒", "8.6ミリ秒"],
       ]}
       note="name セクション削除後のサイズです。2026年12月30日に Node.js v24.21.0（Apple M5）で計測しました。"
     />

@@ -73,6 +73,25 @@ mod tests {
     }
 
     #[test]
+    fn race_limit_applies_after_halving() {
+        let p = [0.38, 0.21, 0.13, 0.09, 0.06, 0.05, 0.04, 0.04];
+        let total = |max_race: f64, eta: f64| -> f64 {
+            let out = portfolio::solve_portfolio_cvar(
+                &p, &[2u32, 5], &[0u32, 0], &[1u32, 1], &[0u32, 2], &[6.8, 13.0],
+                1_000_000.0, max_race, 0.10, eta, 1.0, 1.0,
+            );
+            out[8] + out[11]
+        };
+        // a tight limit is used in full, whatever the utility
+        for eta in [1.0, 2.0, 3.0] {
+            assert!((total(0.01, eta) - 0.01).abs() < 1e-9);
+        }
+        // without a binding limit, the more risk-averse utility never bets more
+        assert!(total(0.02, 1.0) >= total(0.02, 3.0) - 1e-9);
+        assert!(total(0.4, 1.0) >= total(0.4, 3.0) - 1e-9);
+    }
+
+    #[test]
     fn bootstrap_is_deterministic_and_bounded() {
         let paid = [3150.0, 2310.0, 1240.0, 890.0, 720.0, 660.0, 540.0, 520.0, 480.0, 460.0, 410.0, 380.0];
         let a = bootstrap::bootstrap_roi_ci(200, &paid, 4000, 1);
@@ -128,6 +147,11 @@ mod tests {
         assert!(bn[1] >= 0.0 && bn[1] <= 1.0);
         assert!(bn[3] < bn[9]); // monotonically grows with rules tried
 
+        // independent rules far in the tail: 1 - (1 - p)^200 is 200 p, not zero
+        let far = stats::best_of_n_eval(200, 300, 8.0, 0.8, 0.0, 2.0);
+        let p = stats::normal_cdf(-(2.0 - 0.8) / far[2]);
+        assert!(p > 0.0 && (far[1] / (200.0 * p) - 1.0).abs() < 1e-6);
+
         let sp = stats::sprt_eval(200, 48, 5.2, 0.8, 1.1, 0.05, 0.10);
         assert!(sp.len() >= 4 + 3 * 7);
         assert!(sp[1] > 0.0 && sp[2] < 0.0); // top > 0 > bottom
@@ -161,7 +185,12 @@ mod tests {
             1.0,
             1.0,
         );
-        assert_eq!(mismatched, vec![0.0; 7 + 2 * 3]);
+        assert!(mismatched.is_empty());
+
+        assert!(bootstrap::bootstrap_roi_ci(0, &[100.0], 100, 1).is_empty());
+        assert!(bootstrap::bootstrap_roi_ci(10, &[100.0], 0, 1).is_empty());
+        assert!(bootstrap::bootstrap_roi_ci(10, &[f64::NAN], 100, 1).is_empty());
+        assert!(bootstrap::bootstrap_roi_ci(10, &[-1.0], 100, 1).is_empty());
     }
 
     #[test]
