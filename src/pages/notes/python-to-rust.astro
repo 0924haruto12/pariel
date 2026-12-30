@@ -30,7 +30,10 @@ const byTool = withWasm(() => goldenTools.map((tool) => {
   const gaps = GOLDEN_CASES.filter((c) => c.tool === tool.slug).flatMap((c) => compareGolden(c).map((v) => v.gap));
   return { name: tool.shortTitle, gaps, same: gaps.filter((g) => g === 0).length, worst: Math.max(...gaps) };
 }));
-const worst = Math.max(...byTool.map((t) => t.worst));
+const allGaps = byTool.flatMap((t) => t.gaps);
+const worst = Math.max(...allGaps);
+// 目安を超えるのは、移植元の桁落ちによる1個だけ（tests/noteExperiments.test.ts で確かめる）
+const within = allGaps.filter((g) => g < bound);
 const tails = tailErrors();
 const noise = quantileNoise();
 const fixed = (v: number, digits: number) => v.toFixed(Math.max(digits, 1));
@@ -40,7 +43,7 @@ const fixed = (v: number, digits: number) => v.toFixed(Math.max(digits, 1));
   <section id="summary" class="case-section">
     <h2>要点</h2>
     <ul class="note-points">
-      <li>Python版で計算した{total}個の値と照合した結果、最大相対誤差は {scientific(worst)} でした。丸め誤差から見積もった目安 {scientific(bound)} より小さく、式の写し間違いが疑われる差はありません。</li>
+      <li>Python版で計算した{total}個の値と照合した結果、最大相対誤差は {scientific(worst)} でした。丸め誤差から見積もった目安 {scientific(bound)} を超えたのは{allGaps.length - within.length}個だけで、原因は移植元の桁落ちでした。式の写し間違いが疑われる差はありません。</li>
       <li>許容誤差 <code>1e-9</code> は丸め誤差より十分に大きく、実装ミスよりは十分に小さい境界として設定しています。</li>
       <li>計算式が同じでも、加算順序、桁落ち、丸め規則、数値の文字列表記、OSの数学ライブラリ差によって値が変わります。</li>
       <li>最も避けたいのは、実際には比較が走らずに通ってしまうテストです。Pythonの起動失敗や配列長の不一致も明確に失敗扱いにします。</li>
@@ -64,7 +67,10 @@ const fixed = (v: number, digits: number) => v.toFixed(Math.max(digits, 1));
     </p>
     <Tex block tex={String.raw`\left|\widehat{S}_n-S_n\right|\le\gamma_n\sum_{i=1}^{n}|x_i|,\qquad \gamma_n=\frac{nu}{1-nu}`} />
     <p>
-      照合対象の中で最も長い和は、確率の数値積分における601個の加算で、<Tex tex={String.raw`\gamma_{601}`} /> は {scientific(bound)} になります。べき乗や二分探索では誤差がさらに広がるため、厳密な上限ではなく桁の目安として扱います。実際に照合した{total}個の最大誤差は {scientific(worst)} であり、目安を下回りました。
+      照合対象の中で最も長い和は、確率の数値積分における601個の加算で、<Tex tex={String.raw`\gamma_{601}`} /> は {scientific(bound)} になります。べき乗や二分探索では誤差がさらに広がるため、厳密な上限ではなく桁の目安として扱います。実際に照合した{total}個のうち{within.length}個は、最大でも {scientific(Math.max(...within))} と目安を下回りました。
+    </p>
+    <p>
+      目安を超えた1個は、多数の条件を試したときに見つけた成績が偶然で出る確率で、差は {scientific(worst)} です。移植元は1に近い値を1から引いているため、<a href="#cancel">桁落ち</a>が起きます。40桁で計算した値と比べると、誤差は移植元が 1.7e-12、桁落ちを避けるように書き直したこのサイトの式が 1e-15 以下でした。
     </p>
     <NoteTable
       caption="Python版との差"
@@ -147,7 +153,7 @@ const fixed = (v: number, digits: number) => v.toFixed(Math.max(digits, 1));
       </div>
     </div>
     <p class="table-note">
-      誤差は相対誤差で10億分の1まで許容します。0の値は比率でずらしても0のままです。自動テストでも同じ関数を使って照合しており、Python版が存在しない<a href="/tools/conditional-logit/">条件付きロジット</a>と<a href="/tools/leakage/">時系列リーク</a>については、Rust版とTypeScript版の差が <code>1e-9</code> 以内であることを確かめています。
+      誤差は相対誤差で10億分の1まで許容します。0の値は比率でずらしても0のままです。自動テストでも同じ関数を使って照合しており、資金配分は、投資上限を適用する順序をPython版から変えました。Python版は上限を適用した後で配分を半分にするため、η=1 の例では、Python版の上限5%をこのサイトの2.5%と対応させています。Python版が存在しない<a href="/tools/conditional-logit/">条件付きロジット</a>と<a href="/tools/leakage/">時系列リーク</a>については、Rust版とTypeScript版の差が <code>1e-9</code> 以内であることを確かめています。
     </p>
     <Snippet
       code={relative}
@@ -181,8 +187,9 @@ const fixed = (v: number, digits: number) => v.toFixed(Math.max(digits, 1));
     </p>
     <NoteTable
       caption="Python の math.erfc と比べた相対誤差"
-      head={["x", "erfc(x)", "1 − erf(x) で計算", "連分数で計算"]}
+      head={["x", "erfc(x)", "1 − erf(x) で計算", "この実装"]}
       rows={tails.map((r) => [formatNumber(r.x, 1), scientific(r.value, 2), scientific(r.subtract), scientific(r.direct)])}
+      note="「この実装」は、xが1.2以下なら 1 − erf(x)、1.2を超えると連分数で計算します。"
     />
     <p>
       <Tex tex="x=5" /> で相対誤差が {percent(tails[5].subtract, 2)} に膨らみ、<Tex tex="x=6" /> では値そのものが意味を失います。そのため <Tex tex="x" /> が1.2を超えた領域は、連分数展開で裾の確率を直接計算しています。

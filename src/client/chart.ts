@@ -161,7 +161,7 @@ function renderBarChart(spec: BarChartSpec, compact: boolean): string {
   return `<svg class="bar-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(`${spec.title}。数値は表に掲載しています。`)}">${gridSvg}${fiducials}${rowsSvg}${refSvg}</svg>`;
 }
 
-function renderLineChart(spec: LineChartSpec, compact: boolean): { body: string; inspectAttr: string } {
+function renderLineChart(spec: LineChartSpec, compact: boolean, scope: string): { body: string; inspectAttr: string } {
   const w = compact ? 340 : 560;
   const h = compact ? 232 : 248;
   const maxXLabels = compact ? 4 : 6;
@@ -280,7 +280,7 @@ function renderLineChart(spec: LineChartSpec, compact: boolean): { body: string;
         })()
       : "";
 
-  const gradId = `lc-grad-${hashId(`${spec.title}|${spec.series.length}|${spec.x.length}|${compact}`)}`;
+  const gradId = `lc-grad-${hashId(`${scope}|${spec.title}|${spec.series.length}|${spec.x.length}|${compact}`)}`;
   const palette = [
     { color: "var(--accent-gold)", width: "2.2", dash: "" },
     { color: "var(--accent-blue)", width: "2.0", dash: "" },
@@ -364,11 +364,14 @@ function renderLineChart(spec: LineChartSpec, compact: boolean): { body: string;
   return { body, inspectAttr: ` data-line-inspect="${esc(inspectPayload)}"` };
 }
 
-/** compact はスマートフォン用。文字が縮まないように、狭い幅で描く。 */
-export function renderChartHtml(spec: ChartSpec, compact = false): string {
+/**
+ * compact はスマートフォン用。文字が縮まないように、狭い幅で描く。
+ * scope は置き場所の名前。同じグラフを1ページに2回載せても、SVGのidが重ならないようにする。
+ */
+export function renderChartHtml(spec: ChartSpec, compact = false, scope = "tool"): string {
   if (spec.type === "bar") {
     return `<section class="chart-card"><div class="chart-card-head"><h3 class="card-heading">${esc(spec.title)}</h3></div>${renderBarChart(spec, compact)}</section>`;
   }
-  const { body, inspectAttr } = renderLineChart(spec, compact);
+  const { body, inspectAttr } = renderLineChart(spec, compact, scope);
   return `<section class="chart-card"${inspectAttr}><div class="chart-card-head"><h3 class="card-heading">${esc(spec.title)}</h3><span class="chart-readout" data-chart-readout></span></div>${body}</section>`;
 }

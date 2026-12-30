@@ -7,6 +7,7 @@ import {
   solvePortfolioCvarTs,
   sprtEvalTs,
 } from "./quantFallback";
+import { BadInputError } from "./types";
 
 export interface QuantKernel {
   engineName: "Rust / WASM" | "TypeScript";
@@ -84,6 +85,14 @@ let activeKernel: QuantKernel = tsQuantKernel;
 
 export function getQuantKernel(): QuantKernel {
   return activeKernel;
+}
+
+/** どの計算も、範囲外の入力には空配列を返す。そのときは入力の見直しを求める。 */
+export function requireResult(out: Float64Array): Float64Array {
+  if (out.length === 0) {
+    throw new BadInputError("入力の組み合わせが、計算できる範囲を超えています。値を見直してください。");
+  }
+  return out;
 }
 
 export function setQuantKernel(kernel: QuantKernel): void {

@@ -103,13 +103,10 @@ pub fn best_of_n_eval(
     let mut chance = 0.0;
     for i in -300..=300 {
         let u = i as f64 / 50.0;
-        let below = normal_cdf((z - shared * u) / own);
-        let max_below = if below > 0.0 {
-            below.powf(rules as f64)
-        } else {
-            0.0
-        };
-        chance += (1.0 - max_below) * (-0.5 * u * u).exp() * inv_sqrt_2pi / 50.0;
+        // 1 - (1 - tail)^rules, written so that a tiny tail is not lost to cancellation
+        let tail = normal_cdf((shared * u - z) / own);
+        let any_above = -(rules as f64 * (-tail).ln_1p()).exp_m1();
+        chance += any_above * (-0.5 * u * u).exp() * inv_sqrt_2pi / 50.0;
     }
 
     let curve_ks = [1u32, 10, 50, 100, 500, 1000, 5000];

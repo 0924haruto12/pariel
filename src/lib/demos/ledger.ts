@@ -1,5 +1,5 @@
 import { append, entryHash, sampleLedger, tamper, verify, type Entry, type Tamper } from "../ledger";
-import { answer, fact, table, type DemoDef } from "../types";
+import { answer, BadInputError, fact, table, type DemoDef } from "../types";
 
 const short = (hash: string) => hash.slice(0, 8);
 
@@ -34,6 +34,9 @@ export const ledgerDemo: DemoDef = {
     const how = String(parsed.how) as Tamper;
     const at = Number(parsed.row) - 1;
     const original = sampleLedger();
+    if (how === "swap" && at === original.length - 1) {
+      throw new BadInputError(`最後の行には次の行がないので、入れ替えられません。${original.length - 1}行目までを選んでください。`);
+    }
     const savedHead = original[original.length - 1].hash;
     const ledger = tamper(original, how, at);
     const useHead = parsed.head === "yes";

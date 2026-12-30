@@ -49,7 +49,7 @@ export const calibrationDemo: DemoDef = {
     return answer(
       `スコアを ${formatNumber(beta, 2)} 倍に補正したところ、ログ損失は ${formatNumber(loss[0], 4)} から ${formatNumber(loss[1], 4)} になりました。予測確率が高いグループでは補正前の平均 ${percent(top.before)} に対し、実際の勝率は ${percent(top.observed)} です。`,
       [
-        fact("補正の倍率 β", beta, "f3", `理想の値は 1 ÷ ${formatNumber(times, 1)} = ${formatNumber(1 / times, 3)}`),
+        fact("補正の倍率 β", beta, "f3", `理想の値は 1 ÷ ${times} = ${formatNumber(1 / times, 3)}`),
         fact("ログ損失（補正前）", loss[0], "f4", `本当の確率なら ${formatNumber(loss[2], 4)}`),
         fact("ログ損失（補正後）", loss[1], "f4", "評価用レースで計算", loss[1] <= loss[0] ? "ok" : "bad"),
         fact("Brierスコア", brierScore(test, beta), "f4", `補正前は ${formatNumber(brierScore(test), 4)}`),

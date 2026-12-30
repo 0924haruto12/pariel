@@ -30,10 +30,13 @@ describe("07 追記専用の台帳", () => {
     expect(rows.map((r) => r.final)).toEqual([false, false, false, false, false, true]);
   });
 
-  it("締切を過ぎた判断と、書き方の違う時刻は入らない", () => {
-    const { late, offset, compare } = rejectedTimes();
+  it("締切を過ぎた判断と、書き方の違う時刻、存在しない日付は入らない", () => {
+    const { late, offset, missing, result, compare } = rejectedTimes();
     expect(late).toMatch(/taken_at < closes_at/);
-    expect(offset).toMatch(/GLOB/);
+    expect(offset).toMatch(/strftime.*taken_at/);
+    expect(missing).toMatch(/strftime.*taken_at/);
+    expect(result).toHaveLength(3);
+    for (const error of result) expect(error).toMatch(/strftime.*recorded_at/);
     expect(compare).toBe(0);
   });
 
@@ -77,5 +80,7 @@ describe("07 追記専用の台帳", () => {
     expect(verdict("rehash", "yes")).toBe("異常あり");
     expect(verdict("tail", "no", "1")).toBe("問題なし");
     expect(verdict("tail", "yes", "1")).toBe("異常あり");
+    expect(verdict("swap", "no", "7")).toBe("異常あり");
+    expect(() => verdict("swap", "no", "8")).toThrow(/最後の行/);
   });
 });

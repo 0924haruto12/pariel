@@ -1,5 +1,5 @@
 import { formatNumber } from "../format";
-import { getQuantKernel } from "../quantEngine";
+import { getQuantKernel, requireResult } from "../quantEngine";
 import { normalCdf } from "../quantFallback";
 import { answer, BadInputError, fact, lineChart, table, type ToolDef } from "../types";
 
@@ -125,20 +125,21 @@ export const bestOfNTool: ToolDef = {
       throw new BadInputError("このオッズでは、その回収率になりません。");
     }
 
-    const out = getQuantKernel().bestOfNEval(
+    const out = requireResult(getQuantKernel().bestOfNEval(
       rules,
       n,
       odds,
       nullRoi,
       alike,
       seen,
-    );
+    ));
     const top = out[0];
     const chance = out[1];
     const sd = out[2];
     const curveValues = CURVE_KS.map((_, i) => out[3 + i]);
     const zObs = sd > 0 ? (seen - nullRoi) / sd : 0;
-    const pNaive = Math.max(0, Math.min(1, 1 - normalCdf(zObs)));
+    // 1 - normalCdf(z) と書くと、z が大きいときに桁落ちで0になる
+    const pNaive = normalCdf(-zObs);
     const pBonferroni = Math.min(1, rules * pNaive);
 
     return answer(

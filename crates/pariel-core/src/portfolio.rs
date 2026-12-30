@@ -81,7 +81,7 @@ pub fn solve_portfolio_cvar(
         || h1.len() != n_tickets
         || h2.len() != n_tickets
     {
-        return vec![0.0; 7 + n_tickets * 3];
+        return Vec::new();
     }
     let place_paid: usize = if n_runners >= 8 {
         3
@@ -224,7 +224,12 @@ pub fn solve_portfolio_cvar(
         }
     }
 
-    let max_ticket = max_race * 0.6;
+    let eta = risk_aversion.max(1.0);
+    // Log utility bets half of the optimum. The race limit applies to the halved bet,
+    // so the optimum itself is searched under twice the limit.
+    let scale = if (eta - 1.0).abs() < 1e-9 { 0.5 } else { 1.0 };
+    let cap = (max_race / scale).min(0.85);
+    let max_ticket = cap * 0.6;
     let uppers: Vec<f64> = (0..n_tickets)
         .map(|i| {
             if max_race > 0.0 && probs[i] * ticket_odds[i] >= 1.0 {
@@ -244,7 +249,6 @@ pub fn solve_portfolio_cvar(
 
     let mut shares = vec![0.0; n_tickets];
     if uppers.iter().any(|&u| u > 0.0) {
-        let eta = risk_aversion.max(1.0);
         let pen: Vec<f64> = (0..n_tickets)
             .map(|i| {
                 let t = ticket_odds[i] * probs[i] * err_scale;
@@ -286,7 +290,6 @@ pub fn solve_portfolio_cvar(
         let mut f = vec![0.0; n_tickets];
         let (mut val, mut grad) = obj_and_grad(&f);
         let mut alpha = 1.0_f64;
-        let cap = max_race.min(0.85);
 
         let pg_norm = |cur_f: &[f64], cur_grad: &[f64]| -> f64 {
             let shifted: Vec<f64> = cur_f
@@ -362,12 +365,7 @@ pub fn solve_portfolio_cvar(
 
         for i in 0..n_tickets {
             if f[i] > 1e-6 {
-                shares[i] = f[i];
-            }
-        }
-        if (eta - 1.0).abs() < 1e-9 {
-            for s in &mut shares {
-                *s *= 0.5;
+                shares[i] = f[i] * scale;
             }
         }
     } else {

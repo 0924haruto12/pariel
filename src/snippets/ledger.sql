@@ -1,10 +1,11 @@
 -- 判断の記録。見送った判断も1行として残す
+-- 日時は、SQLite が読み直して同じ文字列に戻る形（UTC、秒まで）だけを受け付ける
 CREATE TABLE decisions (
   id          TEXT PRIMARY KEY,
   taken_at    TEXT NOT NULL
-    CHECK (taken_at GLOB '20[0-9][0-9]-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
+    CHECK (strftime('%Y-%m-%dT%H:%M:%SZ', taken_at) IS taken_at),
   closes_at   TEXT NOT NULL
-    CHECK (closes_at GLOB '20[0-9][0-9]-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
+    CHECK (strftime('%Y-%m-%dT%H:%M:%SZ', closes_at) IS closes_at),
   rule_sha256 TEXT NOT NULL CHECK (length(rule_sha256) = 64),
   page_sha256 TEXT NOT NULL CHECK (length(page_sha256) = 64),
   horse       INTEGER NOT NULL,
@@ -29,7 +30,8 @@ BEGIN SELECT RAISE(ABORT, '追記専用：同じIDの行があります'); END;
 CREATE TABLE results (
   decision_id TEXT NOT NULL REFERENCES decisions (id),
   revision    INTEGER NOT NULL CHECK (revision >= 1),
-  recorded_at TEXT NOT NULL,
+  recorded_at TEXT NOT NULL
+    CHECK (strftime('%Y-%m-%dT%H:%M:%SZ', recorded_at) IS recorded_at),
   paid        INTEGER NOT NULL CHECK (paid >= 0),
   source      TEXT NOT NULL,
   PRIMARY KEY (decision_id, revision)

@@ -43,10 +43,13 @@ fn quantile(ordered: &[f64], q: f64) -> f64 {
 /// Returns `[roi, low95, high95, prob_over_100, hist_min, hist_max, ...16 bin fractions,
 /// boot_mean, boot_sd, skewness, excess_kurtosis, norm_low95, norm_high95]`.
 pub fn bootstrap_roi_ci(n: u32, paid: &[f64], draws: u32, seed: u64) -> Vec<f64> {
-    let n_f = n.max(1) as f64;
+    if n == 0 || draws == 0 || paid.iter().any(|p| !p.is_finite() || *p < 0.0) {
+        return Vec::new();
+    }
+    let n_f = n as f64;
     let paid_sum: f64 = paid.iter().sum();
     let roi = paid_sum / (100.0 * n_f);
-    let draw_count = draws.max(1) as usize;
+    let draw_count = draws as usize;
     let mut rng = SplitMix64(seed);
     let limit = (-1.0_f64).exp();
     let denom = 100.0 * n_f;
