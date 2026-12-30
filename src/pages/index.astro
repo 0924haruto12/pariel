@@ -75,13 +75,6 @@ const samples: Record<
   },
 };
 
-// もとになった非公開システムの規模（2026-12-30 に集計。行数はテストを含む）
-const numbers = [
-  { value: "118,523", unit: "行", label: "Python" },
-  { value: "102,304", unit: "行", label: "Rust" },
-  { value: "402", unit: "個", label: "計算・調査ツール" },
-];
-
 const siteOrigin = Astro.site?.origin ?? "https://pariel.0924h.com";
 const description =
   "数理最適化・最尤推定・時系列リーク解析・統計検証の Rust / WebAssembly 実装と技術ノート。";
@@ -100,22 +93,6 @@ const jsonLd = {
   <Stage />
 
   <div class="container">
-    <section class="numbers-band" aria-labelledby="numbers-title">
-      <h2 id="numbers-title" class="numbers-title">もとになった予測・検証システムの規模（非公開）</h2>
-      <dl class="numbers">
-        {numbers.map((n) => (
-          <div class="metric-cell">
-            <dd>{n.value}<small>{n.unit}</small></dd>
-            <dt>{n.label}</dt>
-          </div>
-        ))}
-      </dl>
-      <div class="numbers-link">
-        <a href="/system/" class="skill-link">システムの構成と解いた課題 →</a>
-        <a href={`${REPO_URL}/tree/main/crates/pariel-core`} class="skill-link" target="_blank" rel="noopener noreferrer">公開しているRustのコード ↗</a>
-      </div>
-    </section>
-
     <section id="notes" class="note-index" aria-labelledby="notes-title">
       <div class="section-band-head">
         <h2 id="notes-title" class="big-title">技術ノート</h2>
@@ -173,7 +150,11 @@ const jsonLd = {
       </div>
     </section>
 
-    <section class="contact" aria-label="リンク">
+    <section id="contact" class="contact" aria-label="連絡先とリンク">
+      <a href={`mailto:${PROFILE.email}`}>
+        <strong>{PROFILE.email}</strong>
+        <span class="contact-arrow" aria-hidden="true">↗</span>
+      </a>
       {PROFILE.links.map((link) => (
         <a href={link.href} rel="me">
           <strong>{link.label}</strong>
