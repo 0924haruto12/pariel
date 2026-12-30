@@ -1,0 +1,56 @@
+---
+import { MEASURED } from "../../lib/experiments/wasm";
+
+const rows = MEASURED.map((m) => ({ label: m.label, share: m.wasm / m.ts })).sort((a, b) => a.share - b.share);
+const faster = rows.filter((r) => r.share < 1).length;
+
+const w = 540;
+const padL = 138;
+const padR = 62;
+const padT = 40;
+const pitch = 32;
+const barH = 15;
+const dx = 8;
+const dy = -6;
+const max = 1.5;
+const ruleY = padT + rows.length * pitch + 4;
+const h = ruleY + 26;
+const X = (v: number) => padL + (v / max) * (w - padL - padR - dx);
+const pct = (v: number) => `${Math.round(100 * v)}%`;
+---
+
+<p class="ex-figure"><strong>{faster}<small> / {rows.length}</small></strong><span>の計算で、WASMのほうがTypeScriptより速い</span></p>
+<svg
+  class="ex-svg-3d"
+  viewBox={`0 0 ${w} ${h}`}
+  role="img"
+  aria-label={`TypeScriptの所要時間を100%としたときの、WASMの所要時間。${rows.map((r) => `${r.label} ${pct(r.share)}`).join("、")}`}
+>
+  {[0, 0.5, 1, 1.5].map((t) => (
+    <g>
+      <line class={t === 1 ? "ex-ruler-zero" : "ex-ruler-grid"} x1={X(t)} x2={X(t)} y1={padT - 8} y2={ruleY} />
+      <text class="ex-ruler-text" x={X(t)} y={ruleY + 18} text-anchor="middle">{pct(t)}</text>
+    </g>
+  ))}
+  {rows.map((r, i) => {
+    const y = padT + i * pitch + 6;
+    const [x0, x1] = [X(0), X(r.share)];
+    return (
+      <g>
+        <rect class="ex-track" x={x0} y={y} width={X(max) - x0} height={barH} rx="1" />
+        <rect class="ex-shadow" x={x0 + 2} y={y + barH + 2} width={x1 - x0} height="3" />
+        <g class={`ex-mono ${r.share > 1 ? "is-bad" : "is-oot"}`}>
+          <rect class="ex-face-front" x={x0} y={y} width={x1 - x0} height={barH} />
+          <polygon class="ex-face-top" points={`${x0},${y} ${x0 + dx},${y + dy} ${x1 + dx},${y + dy} ${x1},${y}`} />
+          <polygon class="ex-face-side" points={`${x1},${y} ${x1 + dx},${y + dy} ${x1 + dx},${y + barH + dy} ${x1},${y + barH}`} />
+        </g>
+        <text class="ex-deck-lbl" x={padL - 10} y={y + barH - 3} text-anchor="end">{r.label}</text>
+        <text class={`ex-row-val ${r.share > 1 ? "is-bad" : ""}`} x={w - 4} y={y + barH - 3} text-anchor="end">{pct(r.share)}</text>
+      </g>
+    );
+  })}
+  <line class="ex-ref-edge" x1={X(1)} x2={X(1)} y1={padT - 8} y2={ruleY} />
+  <rect class="ex-badge-bg" x={X(1) - 66} y="6" width="132" height="20" rx="2" />
+  <text class="ex-ref-text" x={X(1)} y="20" text-anchor="middle">TypeScript 100%</text>
+</svg>
+<p class="ex-caption">TypeScript版の所要時間を100%としたときのWASM版の所要時間です。2026年12月30日に Node.js v24.21.0（Apple M5）で計測しました。</p>

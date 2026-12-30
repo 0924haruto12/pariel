@@ -1,0 +1,246 @@
+---
+import optim from "../../../crates/pariel-core/src/optim.rs?raw";
+import NoteRefs from "../../components/NoteRefs.astro";
+import NoteTable from "../../components/NoteTable.astro";
+import Snippet from "../../components/Snippet.astro";
+import Tex from "../../components/Tex.astro";
+import ToolWorkspace from "../../components/ToolWorkspace.astro";
+import NoteLayout from "../../layouts/NoteLayout.astro";
+import { excerpt } from "../../lib/excerpt";
+import {
+  binaryVersusConditional,
+  farStart,
+  lastStep,
+  marketBlend,
+  newtonTrace,
+  newtonVersusGradient,
+  overflowRows,
+  standardErrors,
+} from "../../lib/experiments/logit";
+import { formatNumber, percent, scientific } from "../../lib/format";
+import { REPO_URL } from "../../lib/profile";
+import { conditionalLogitTool } from "../../lib/tools/conditionalLogit";
+import { withWasm } from "../../lib/wasmAtBuild";
+
+const file = "crates/pariel-core/src/optim.rs";
+const href = `${REPO_URL}/blob/main/${file}`;
+const softmax = excerpt(optim, "let mut max_logit = f64::NEG_INFINITY;", "loss += log_sum_exp - logits[winner];");
+const curvature = excerpt(optim, "let mut mu = [0.0; D];", "hess[a][b] += pd * dx[b];") + "\n        }\n    }\n}";
+const damping = excerpt(optim, "for &lambda in &LM_DAMPINGS {", "return Some((step, lambda));") + "\n        }\n    }\n}";
+const search = excerpt(optim, "if next.grad_inf < GRADIENT_TOLERANCE {", "fallback = Some((next.grad_inf, candidate, next, scale));") + "\n}\nscale *= 0.5;";
+
+const binary = binaryVersusConditional();
+const [small, , large] = binary.bySize;
+const solvers = newtonVersusGradient();
+const strongest = solvers[solvers.length - 1];
+const trace = newtonTrace();
+const starts = farStart();
+const failed = starts.find((r) => r.plain === null)!;
+const last = lastStep();
+const errors = withWasm(standardErrors);
+const [independent, , correlated] = errors;
+const blend = marketBlend();
+const [own, market, both, truth] = blend;
+const times = (v: number | null) => (v === null ? "解けない" : `${v}回`);
+---
+
+<NoteLayout slug="conditional-logit">
+  <section id="summary" class="case-section">
+    <h2>要点</h2>
+    <ul class="note-points">
+      <li>1頭ずつ勝敗を予測する二値分類モデルでは、1レース内の勝率合計が1になりません。この例だと{small.runners}頭立てで平均 {formatNumber(small.sum, 2)}、{large.runners}頭立てでは {formatNumber(large.sum, 2)} になりました。</li>
+      <li>勾配は「モデルの平均 − 勝ち馬の特徴量」、ヘッセ行列は「特徴量の共分散」という簡潔な形で求まり、数式がそのままコードに対応します。</li>
+      <li>特徴量どうしの相関が{percent(strongest.corr, 0)}に達しても、ニュートン法なら{strongest.newton}回で収束する一方、勾配降下法では{formatNumber(strongest.gradient, 0)}回を要します。</li>
+      <li>初期値が最適解から遠いと素のニュートン法は発散しますが、ステップ幅を半分ずつ縮める直線探索を加えれば{failed.guarded}回で解けます。</li>
+    </ul>
+  </section>
+
+  <section id="problem" class="case-section">
+    <h2>1頭ずつ勝敗を予測すると起きる問題</h2>
+    <p>
+      競馬の予測では「この馬が勝つか負けるか」を1頭単位の二値分類（ロジスティック回帰や勾配ブースティングなど）で解きがちです。しかし実際のレースで勝つのは1頭だけであり、出走するほかの馬が強ければ同じ馬でも勝率は下がります。
+    </p>
+    <p>
+      6〜18頭立てが混在する合成レースを3,000件用意し、馬ごとのロジスティック回帰を学習させたあと、別の6,000レースで1レースあたりの予測勝率を合計した結果が下の表です。
+    </p>
+    <NoteTable
+      caption="二値分類モデルの勝率合計"
+      head={["頭数", "合計の平均", "下から5%", "上から5%"]}
+      rows={binary.bySize.map((r) => [`${r.runners}頭`, formatNumber(r.sum, 2), formatNumber(r.low, 2), formatNumber(r.high, 2)])}
+      note="確率として整合していれば、どの頭数でも合計は1になります。"
+    />
+    <p>
+      もちろん合計で割り戻せば和を1に揃えられますが、それでもレース単位で学習させたほうがわずかに優位です。勝ち馬に付けた確率の対数損失（小さいほど良い）は、正規化した二値分類が {formatNumber(binary.binaryLoss, 4)}、条件付きロジットが {formatNumber(binary.conditionalLoss, 4)} でした（差の標準誤差は {formatNumber(binary.gapError, 4)}）。
+    </p>
+  </section>
+
+  <section id="model" class="case-section">
+    <h2>モデル</h2>
+    <p>
+      レース <Tex tex="r" /> の馬 <Tex tex="i" /> の特徴量を <Tex tex="x_{ri}" />、係数を <Tex tex={String.raw`\beta`} /> とし、スコア <Tex tex={String.raw`x_{ri}^\top\beta`} /> の指数をレース内で正規化します。
+    </p>
+    <Tex block tex={String.raw`p_{ri}=\frac{\exp(x_{ri}^\top\beta)}{\sum_j\exp(x_{rj}^\top\beta)}`} />
+    <p>
+      これが条件付きロジットで、機械学習の分野ではレース内ソフトマックスとも呼ばれます。頭数が変わっても合計は必ず1です。実際の勝ち馬 <Tex tex="w_r" /> に割り当てる確率が大きくなるよう、次の負の対数尤度（損失）を最小化します。
+    </p>
+    <Tex block tex={String.raw`L(\beta)=\sum_r\Bigl(\ln\sum_j\exp(x_{rj}^\top\beta)-x_{r w_r}^\top\beta\Bigr)`} />
+    <p>
+      レース内で比率を取るため、全頭に同じ定数を足しても確率は変化しません。つまり距離や天候のように同一レース内で共通する特徴量を単独で入れても識別できず、使う場合は「距離 × その馬の過去出走距離」のように馬ごとに差が出る形へ加工する必要があります。
+    </p>
+  </section>
+
+  <section id="overflow" class="case-section">
+    <h2>指数関数のオーバーフローを防ぐ</h2>
+    <p>
+      倍精度浮動小数点数では <Tex tex={String.raw`e^{710}`} /> が無限大になります。スコアが大きくなると分子も分母もオーバーフローし、計算結果が <code>NaN</code> になってしまいます。あらかじめレース内の最大スコアを引いておけば指数の中身が0以下に収まり、比率自体は変わらないため厳密に同じ確率が得られます。
+    </p>
+    <NoteTable
+      caption="最も強い馬の確率（3頭立て、スコア差は1と3）"
+      head={["最大の強さ", "そのまま計算", "最大値を引く"]}
+      rows={overflowRows().map((r) => [`${r.top}`, Number.isFinite(r.plain) ? formatNumber(r.plain, 4) : "NaN", formatNumber(r.shifted, 4)])}
+    />
+    <Snippet code={softmax} lang="rust" source="pariel-core：確率と損失" href={href} file={file} />
+    <p>
+      損失側の対数計算では差し引いた最大値をあとから足し戻しています（log-sum-exp トリック）。最終的な解が常識的な数値に収まる場合でも、探索途中で一時的にスコアが跳ね上がることがあるため必須の処理です。
+    </p>
+  </section>
+
+  <section id="derivative" class="case-section">
+    <h2>勾配とヘッセ行列</h2>
+    <p>
+      損失を係数で偏微分し、モデル確率による特徴量の期待値を <Tex tex={String.raw`\mu_r=\sum_i p_{ri}x_{ri}`} /> と置くと、勾配は次の式になります。
+    </p>
+    <Tex block tex={String.raw`\nabla L=\sum_r\bigl(\mu_r-x_{r w_r}\bigr)`} />
+    <p>
+      予測平均から勝ち馬の値を引いた形です。最適解では勾配が0になるため、どの特徴量についても予測平均と勝ち馬の平均が一致します。さらにもう一度微分して得るヘッセ行列は、損失の曲がり具合（曲率）を表します。
+    </p>
+    <Tex block tex={String.raw`H=\sum_r\sum_i p_{ri}\,(x_{ri}-\mu_r)(x_{ri}-\mu_r)^\top`} />
+    <p>
+      各レースの特徴量共分散を足し合わせた構造なので、任意の方向 <Tex tex="v" /> に対する曲率 <Tex tex={String.raw`v^\top Hv`} /> は分散となり非負です。損失は凸関数で極小点は1つしかなく、どの初期値から始めても同じ解に収束します。
+    </p>
+    <Snippet code={curvature} lang="rust" source="pariel-core：勾配とヘッセ行列" href={href} file={file} />
+    <p>
+      レースごとに期待特徴量を計算したあと、平均との偏差ベクトルを掛け合わせて蓄積しています。確率はすでに計算済みなので、勾配とヘッセ行列を求めるための指数計算は増えません。また全頭共通の特徴量は偏差が常に0となるため、対応する行・列が0になって係数が一意に決まらなくなります。
+    </p>
+  </section>
+
+  <section id="newton" class="case-section">
+    <h2>ニュートン法で解く</h2>
+    <p>
+      現在地の周囲で損失を2次式として近似し、その最小点へ直接ステップします。
+    </p>
+    <Tex block tex={String.raw`\beta\leftarrow\beta-H^{-1}\nabla L`} />
+    <p>
+      特徴量3個、300レース、12頭立てのデータにおける反復経過が次の表です。
+    </p>
+    <NoteTable
+      caption="反復ごとの損失と勾配"
+      head={["反復", "1レースの損失", "勾配の最大成分"]}
+      rows={trace.map((r) => [`${r.iter}`, formatNumber(r.loss, 10), scientific(r.gradient)])}
+      note="最適解付近では1反復ごとに有効桁数がおよそ2倍になります（2次収束）。最終行は倍精度の丸め誤差に達しているため、これ以上は減りません。"
+    />
+    <p>
+      続いてヘッセ行列を使わない勾配降下法と比べてみます。特徴量どうしの相関が強くなると損失の谷は細長くなり、最も急な方向と緩やかな方向の曲率比（条件数）が跳ね上がります。
+    </p>
+    <NoteTable
+      caption="勾配が 1e-6 を下回るまでの反復回数"
+      head={["相関", "条件数", "ニュートン法", "勾配降下法"]}
+      rows={solvers.map((r) => [percent(r.corr, 0), formatNumber(r.condition, 1), `${r.newton}回`, `${formatNumber(r.gradient, 0)}回`])}
+      note="勾配降下法のステップ幅は、最適解での最大曲率の逆数に固定しています。"
+    />
+    <p>
+      勾配降下法の反復回数は条件数にほぼ比例して増えますが、ニュートン法はヘッセ行列で谷の歪みを補正するため相関の強さにほとんど影響されません。代わりに毎反復で連立方程式を解く必要があり、係数が数十個規模なら十分高速なものの、深層学習のようにパラメータが数百万個ある場合はヘッセ行列を保持できず使えません。
+    </p>
+  </section>
+
+  <section id="line-search" class="case-section">
+    <h2>進みすぎを防ぐ直線探索と減衰</h2>
+    <p>
+      2次近似が成り立つのは解の近傍だけです。遠い初期値から素のニュートン法を走らせると、予測確率が0や1に張り付いてヘッセ行列が0に近づき、逆行列を掛けた移動量が暴走します。3係数に同じ初期値を与えて比較しました。
+    </p>
+    <NoteTable
+      caption="初期値と収束までの反復回数"
+      head={["初期値", "1回目の到達値", "そのまま", "直線探索あり"]}
+      rows={starts.map((r) => [`${r.start}`, formatNumber(r.firstJump, 1), times(r.plain), times(r.guarded)])}
+      note="1回目の到達値は直線探索なしでの係数絶対値の最大値です。真の最適解はいずれも絶対値1.2以下に収まります。"
+    />
+    <p>
+      対策は2段構えです。1つ目は損失が十分に減るまでステップ幅を半分ずつ縮める直線探索（Armijo条件）で、凸性のおかげで必ず減少方向が見つかります。2つ目はヘッセ行列が特異に近づいたときの保険として対角成分に正の値を足す Levenberg–Marquardt（LM）減衰です。
+    </p>
+    <Snippet code={damping} lang="rust" source="pariel-core：対角に足す値を順に大きくする" href={href} file={file} />
+    <p>
+      ただし解のごく近傍ではArmijo条件が詰まることがあります。最終ステップで減るはずの損失は {scientific(last.gain)} しかありませんが、損失値自体は {formatNumber(last.loss, 1)} で倍精度の最小刻みが {scientific(last.spacing)} です。減少幅が丸め誤差を下回るため比較しても減ったと判定できず、ステップ幅をひたすら縮小してしまいます。
+    </p>
+    <Snippet code={search} lang="rust" source="pariel-core：ステップ採否の判定" href={href} file={file} />
+    <p>
+      そのため損失だけでなく勾配の大きさも確認します。勾配が目標値を切れば即座に採用し、損失差が潰れて判定できないときは試した候補の中で勾配最小の点を選びます。最適解では勾配が0へ収束するため、損失値と違って最後まで桁落ちしにくいのが利点です。
+    </p>
+  </section>
+
+  <section id="standard-error" class="case-section">
+    <h2>係数の標準誤差</h2>
+    <p>
+      ヘッセ行列は推定値の不確かさも表します。谷が急なら狭い範囲に定まり、緩やかならぶれやすくなります。モデル定式化が正しくサンプル数が十分大きければ、係数の分散共分散行列はヘッセ行列の逆行列に近づきます。
+    </p>
+    <Tex block tex={String.raw`\operatorname{SE}(\hat\beta_j)=\sqrt{(H^{-1})_{jj}}`} />
+    <p>
+      300レースのデータを1,000回生成して毎回推定し、理論式と実際のばらつきを照合しました。
+    </p>
+    <NoteTable
+      caption="1つ目の係数の標準誤差"
+      head={["相関", "式の値", "実際のばらつき", "95%区間が真の値を含む割合"]}
+      rows={errors.map((r) => [percent(r.corr, 0), formatNumber(r.formula, 4), formatNumber(r.actual, 4), percent(r.coverage)])}
+      note="相関は1つ目と2つ目の特徴量間の値です。"
+    />
+    <p>
+      相関が{percent(correlated.corr, 0)}になると標準誤差は {formatNumber(correlated.formula / independent.formula, 1)} 倍に膨らみます。2変数が似すぎているため、どちらの効果なのかを分離しにくくなるからです。無相関な3つ目の係数は {formatNumber(independent.other, 3)} から {formatNumber(correlated.other, 3)} とほぼ一定でした。予測だけが目的なら致命的ではありませんが、係数の大小だけを見て寄与度を解釈するのは危険です。
+    </p>
+  </section>
+
+  <section id="market" class="case-section">
+    <h2>オッズの情報を足す</h2>
+    <p>
+      自分のモデルの予測とオッズから得た市場確率を統合する際も、そのまま条件付きロジットが使えます。市場確率 <Tex tex={String.raw`\pi_i`} /> の対数と自分のスコア <Tex tex="s_i" /> の2特徴量を与えます。
+    </p>
+    <Tex block tex={String.raw`p_i\propto\exp(a\ln\pi_i+b\,s_i)=\pi_i^{\,a}\,e^{b s_i}`} />
+    <p>
+      馬の強さを3成分の和で表現した合成レースで、市場は第1・第2成分、自分のモデルは第2・第3成分だけを知っている設定を試しました。
+    </p>
+    <NoteTable
+      caption="使う情報と別データでの損失"
+      head={["使う情報", "a", "b", "1レースの損失"]}
+      rows={blend.map((r) => [r.label, r.market === null ? "—" : formatNumber(r.market, 2), r.own === null ? "—" : formatNumber(r.own, 2), formatNumber(r.loss, 4)])}
+      note="損失は学習に使っていない2万レースで評価しています。"
+    />
+    <p>
+      自分のモデル単独では市場に大きく見劣りします（{formatNumber(own.loss, 3)} 対 {formatNumber(market.loss, 3)}）が、両方を統合すると市場単独より {formatNumber(market.loss - both.loss, 3)} 改善します。そのとき <Tex tex="b" /> は単独時の {formatNumber(own.own!, 2)} から {formatNumber(both.own!, 2)} へ低下します。市場がすでに織り込んでいる第2成分が差し引かれるためで、ここで残る係数が0と区別できなければ市場を超える独自情報は持っていないと判断できます。真の確率での損失は {formatNumber(truth.loss, 3)} で、これが理論上の下限です。
+    </p>
+  </section>
+
+  <section id="demo" class="case-section">
+    <h2>デモ：係数を推定する</h2>
+    <p>
+      「特徴量相関」を95%以上に上げてみると、条件数と標準誤差が急増する一方で収束までの反復回数はほとんど変わらない様子を確認できます。
+    </p>
+    <ToolWorkspace tool={conditionalLogitTool} path="/notes/conditional-logit/" />
+  </section>
+
+  <section id="limits" class="case-section">
+    <h2>この計算の前提</h2>
+    <ul class="note-list">
+      <li><strong>2頭の勝率比が他馬に左右されない</strong>逃げ馬が1頭増えても残り2頭どうしの勝率比が変わらない前提（IIA仮定）です。展開の影響を扱うには、出走メンバー間の関係を表す特徴量が必要になります。</li>
+      <li><strong>完全分離が起きない</strong>ある特徴量が大きい馬が常に勝つデータでは係数が無限大へ発散し解が存在しません。レース数が少なく特徴量が多い場面で起こりやすく、L2正則化（係数の2乗へのペナルティ）で防げます。</li>
+      <li><strong>スコアが特徴量の線形和</strong>非線形な関係は特徴量側の変換で表現します。もとの予測システムでも、決定木モデルのスコアと市場確率をこのモデルで統合する手法を試しました。</li>
+      <li><strong>標準誤差はモデルが正しい前提の値</strong>同じ日のレースに共通要因が存在すると、実際の推定誤差はヘッセ行列から算出した値より大きくなります。</li>
+    </ul>
+  </section>
+
+  <NoteRefs items={[
+    { text: "Bolton, Chapman (1986). Searching for Positive Returns at the Track: A Multinomial Logit Model for Handicapping Horse Races. Management Science 32(8), 1040–1060.", doi: "10.1287/mnsc.32.8.1040" },
+    { text: "Benter (2008). Computer Based Horse Race Handicapping and Wagering Systems: A Report. World Scientific Handbook in Financial Economics Series, 183–198.", doi: "10.1142/9789812819192_0019" },
+    { text: "Blanchard, Higham, Higham (2020). Accurately computing the log-sum-exp and softmax functions. IMA Journal of Numerical Analysis 41(4), 2311–2330.", doi: "10.1093/imanum/draa038" },
+    { text: "Armijo (1966). Minimization of functions having Lipschitz continuous first partial derivatives. Pacific Journal of Mathematics 16(1), 1–3.", doi: "10.2140/pjm.1966.16.1" },
+    { text: "Marquardt (1963). An Algorithm for Least-Squares Estimation of Nonlinear Parameters. Journal of the Society for Industrial and Applied Mathematics 11(2), 431–441.", doi: "10.1137/0111030" },
+    { text: "Albert, Anderson (1984). On the existence of maximum likelihood estimates in logistic regression models. Biometrika 71(1), 1–10.", doi: "10.1093/biomet/71.1.1" },
+  ]} />
+</NoteLayout>

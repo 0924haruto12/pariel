@@ -1,0 +1,17 @@
+---
+import { renderChartHtml } from "../client/chart";
+import type { ChartSpec } from "../lib/types";
+
+interface Props {
+  spec: ChartSpec;
+  note?: string;
+}
+
+const { spec, note } = Astro.props;
+---
+
+<figure class="note-chart">
+  <div class="is-wide" set:html={renderChartHtml(spec)} />
+  <div class="is-narrow" set:html={renderChartHtml(spec, true)} />
+  {note && <figcaption class="table-note">{note}</figcaption>}
+</figure>

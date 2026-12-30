@@ -1,0 +1,38 @@
+---
+interface Props {
+  caption: string;
+  /** 先頭の列は左寄せ、ほかは右寄せ。文章の列は left に列番号を入れる */
+  head: string[];
+  rows: string[][];
+  left?: number[];
+  note?: string;
+}
+
+const { caption, head, rows, left = [0], note } = Astro.props;
+
+// 狭い画面では、長い文章の列だけを折り返す。最小の幅がないと、1文字ずつ縦に並ぶことがある
+const width = (text: string) => [...text].reduce((sum, c) => sum + (c <= "~" ? 0.6 : 1), 0);
+const columns = head.map((_, i) => {
+  if (!left.includes(i)) return { head: "align-right", cell: "align-right is-num" };
+  const cells = rows.map((row) => row[i]);
+  const limit = i === 0 ? 7 : 11;
+  if (Math.max(...cells.map(width)) <= limit) return { head: "align-left", cell: "align-left" };
+  const word = Math.max(...cells.flatMap((c) => (c.match(/[!-~]+/g) ?? [""]).map(width)));
+  return {
+    head: "align-left",
+    cell: "align-left is-wrap",
+    style: `--min: calc(${Math.min(11, Math.max(word, limit)).toFixed(1)} * 0.86rem + 24px)`,
+  };
+});
+---
+
+<figure class="note-table">
+  <figcaption>{caption}</figcaption>
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead><tr>{head.map((h, i) => <th class={columns[i].head} style={columns[i].style}>{h}</th>)}</tr></thead>
+      <tbody>{rows.map((row) => <tr>{row.map((cell, i) => <td class={columns[i].cell}>{cell}</td>)}</tr>)}</tbody>
+    </table>
+  </div>
+  {note && <p class="table-note">{note}</p>}
+</figure>

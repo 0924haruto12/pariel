@@ -39,36 +39,44 @@ const hosts = [
 
 const problems = [
   {
-    problem: "予測した時点では知り得ない情報が、学習に混ざる",
-    answer: "特徴量はレース当日より前の情報だけで作ります。当日以降の結果が入らないことをテストで確認しています。",
+    problem: "予測時点で知り得ない情報が学習に混ざる",
+    answer: "特徴量はレース当日より前の情報だけで作っており、当日以降の結果が入り込まないことをテストで確認しています。",
     href: "/notes/no-future-leak/",
     link: noteLink("no-future-leak"),
   },
   {
-    problem: "結果を見てから、都合のよい条件に変えてしまう",
-    answer: "判断ルールと評価計画を先に固定します。変更するときは古い版を残し、新しい版として追加します。",
+    problem: "結果を見てから都合のよい条件に変えてしまう",
+    answer: "判断ルールと評価計画を先に固定し、変更するときは古いバージョンを残したまま新しいバージョンとして追加します。",
+    href: "/notes/append-only-ledger/",
+    link: noteLink("append-only-ledger"),
   },
   {
-    problem: "たくさん試した中の、偶然よかった条件を選んでしまう",
-    answer: "試した条件の数を記録し、偶然でもどこまで良く見えるかを計算して比べます。",
+    problem: "たくさん試した中から偶然よかった条件を選んでしまう",
+    answer: "試した条件の数をすべて記録し、偶然だけでどこまで良く見えるかを計算して比べます。",
     href: "/notes/luck-or-skill/#demo",
     link: noteLink("luck-or-skill"),
   },
   {
-    problem: "少ない的中や大きな払戻しに、成績が左右される",
-    answer: "データを引き直して回収率の幅を出します。大きな当たりを除いた値も並べます。",
+    problem: "少ない的中や大きな払戻しに成績が左右される",
+    answer: "リサンプリングで回収率の信頼区間を出し、高額の当たりを除いた値もあわせて確認します。",
     href: "/notes/luck-or-skill/#code",
     link: noteLink("luck-or-skill"),
   },
   {
+    problem: "予測した確率と実際に起きる割合がずれる",
+    answer: "ログ損失と信頼度図でずれを測り、学習に使っていないデータで求めた倍率を使って補正します。",
+    href: "/notes/probability-calibration/",
+    link: noteLink("probability-calibration"),
+  },
+  {
     problem: "Python から Rust への移植時に計算結果がずれる",
-    answer: "同じ入力で両方を動かし、結果を1つずつ比べます。判断ルールの数値は、1兆分の1の誤差まで許容します。",
+    answer: "同じ入力で両方を動かして結果を1つずつ比べます。判断ルールの数値では、1兆分の1までの誤差しか許容していません。",
     href: "/notes/python-to-rust/",
     link: noteLink("python-to-rust"),
   },
   {
-    problem: "外部サービスからの取得が、途中で止まる",
-    answer: "取得間隔と再試行の上限を決め、中断した箇所から再開します。不完全なデータは学習に使いません。",
+    problem: "外部サービスからの取得が途中で止まる",
+    answer: "取得間隔と再試行の上限を決め、中断した箇所から再開できるようにしています。不完全なデータは学習に使いません。",
   },
 ];
 ---
@@ -111,7 +119,7 @@ const problems = [
 
     <section id="architecture" class="case-section">
       <h2>構成</h2>
-      <p>発走前の判断を台帳に残し、結果が出た後に検証します。データの収集と分析は別のマシンで動かします。</p>
+      <p>発走前の判断を台帳に残し、結果が出たあとに検証します。データの収集と分析は別のマシンで動かしています。</p>
       <div class="flow">
         {hosts.map((host) => (
           <section class="flow-host">
@@ -131,7 +139,7 @@ const problems = [
 
     <section id="problems" class="case-section">
       <h2>解いた課題</h2>
-      <p>予測システムは、作り方を誤ると成績が実際より良く見えます。それを防ぐ対策と、運用で必要になった対策です。</p>
+      <p>予測システムは作り方を誤ると成績が実際より良く見えます。そうした誤りを防ぐ対策と、運用を続けるうえで必要になった対策をまとめました。</p>
       <div class="problem-list">
         {problems.map((item) => (
           <article class="problem">
@@ -148,14 +156,14 @@ const problems = [
     <section class="case-section">
       <h2>成績を載せていない理由</h2>
       <p>
-        実際のレースデータで計算した成績は、データ提供元の利用条件に配慮して掲載していません。このサイトは技術を紹介するもので、予測で利益が出ると示すものではありません。
+        実際のレースデータで計算した成績はデータ提供元の利用条件に配慮して掲載していません。このサイトは技術を紹介するためのものであり、予測によって利益が出ると示すものではありません。
       </p>
     </section>
 
     <section class="case-section">
       <h2>公開しているコード</h2>
       <p>
-        このサイトの{TOOLS.length}個のツールのうち{portedCount}個は、予測システムで使っているPythonの計算をRustへ移植したものです。移植元で計算した{goldenValueCount().toLocaleString("ja-JP")}個の値と照合しています。残りの{TOOLS.length - portedCount}個（条件付きロジット、時系列リーク）は、説明のために新しく書きました。
+        このサイトの{TOOLS.length}個のツールのうち{portedCount}個は、予測システムで使っているPythonの計算をRustへ移植したもので、移植元で計算した{goldenValueCount().toLocaleString("ja-JP")}個の値と照合しています。残りの{TOOLS.length - portedCount}個（条件付きロジット、時系列リーク）は説明用に新しく書きました。
       </p>
       <div class="skill-links">
         <a href={REPO_URL} class="skill-link" target="_blank" rel="noopener noreferrer">0924haruto12/pariel（GitHub） ↗</a>

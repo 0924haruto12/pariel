@@ -8,5 +8,6 @@ WASM_PATH="${ROOT_DIR}/crates/pariel-core/target/wasm32-unknown-unknown/release/
 
 cargo build --manifest-path "${MANIFEST}" --target wasm32-unknown-unknown --release
 mkdir -p "${OUT_DIR}"
-wasm-bindgen --target web --out-dir "${OUT_DIR}" "${WASM_PATH}"
+# 関数名の一覧はデバッグにしか使わないので、配信するファイルからは除く
+wasm-bindgen --target web --remove-name-section --remove-producers-section --out-dir "${OUT_DIR}" "${WASM_PATH}"
 ls -lh "${OUT_DIR}/pariel_core_bg.wasm"

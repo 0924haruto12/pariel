@@ -1,50 +1,212 @@
 ---
+import leakage from "../../../crates/pariel-core/src/leakage.rs?raw";
+import NoteChart from "../../components/NoteChart.astro";
+import NoteRefs from "../../components/NoteRefs.astro";
+import NoteTable from "../../components/NoteTable.astro";
 import Snippet from "../../components/Snippet.astro";
+import Tex from "../../components/Tex.astro";
 import ToolWorkspace from "../../components/ToolWorkspace.astro";
 import NoteLayout from "../../layouts/NoteLayout.astro";
 import { leakageDemo } from "../../lib/demos/leakage";
+import { excerpt } from "../../lib/excerpt";
+import { formatNumber, percent } from "../../lib/format";
+import { leakByHistory, leakShift, missingFlagLeak } from "../../lib/noteExperiments";
+import { REPO_URL } from "../../lib/profile";
 import priorRates from "../../snippets/prior_rates.py?raw";
+import rewriteTest from "../../snippets/rewrite_result_test.py?raw";
 import priorRatesTest from "../../snippets/test_prior_rates.py?raw";
+
+const history = leakByHistory();
+const base = history[1];
+const last = history[history.length - 1];
+const [wrong, right] = missingFlagLeak();
+const rateBefore = excerpt(leakage, "let rate_before =", "};");
+const scores = excerpt(leakage, "let scores = [", "];");
 ---
 
 <NoteLayout slug="no-future-leak">
-  <section class="case-section">
-    <h2>何が問題か</h2>
+  <section id="summary" class="case-section">
+    <h2>要点</h2>
+    <ul class="note-points">
+      <li>全員の実力が同じでも、自分の結果を含む勝率で選ぶと的中率は {percent(base.all)} に見えます（正しい値は {percent(1 / 12)}。12頭立て、1人あたり{formatNumber(base.starts, 0)}走）。</li>
+      <li>「当日まで」の集計は全期間の集計よりさらに高い {percent(base.sameDay)} になります。集計期間が短いほど1勝の重みが大きくなるためです。</li>
+      <li>集計期間を区切るだけでは不十分で、欠損フラグ、平滑化の全体平均、前走の騎手成績といった経路からも未来の結果が入り込みます。</li>
+      <li>結果を書き換えてもその日までの特徴量が変わらないことをテストすれば、原因を事前に列挙できなくてもリークを検出できます。</li>
+    </ul>
+  </section>
+
+  <section id="problem" class="case-section">
+    <h2>なぜ過去成績の集計でリークが起きるのか</h2>
     <p>
-      「騎手の勝率」を全期間で集計すると、その値には、これから当てるレースの結果も入ります。勝った騎手の勝率は、その1勝の分だけ高くなっています。
+      騎手の勝率を全期間で集計すると、その値にはこれから予測するレース自身の結果まで含まれてしまいます。勝った騎手の勝率は1勝分だけ高くなり、モデルはその差を手がかりにしてしまうため、検証成績だけが見かけ上よくなります。本番では結果がまだ出ていないので、同じ精度は再現できません。
     </p>
     <p>
-      モデルはこの差を手がかりにします。検証では高い成績が出ますが、本番ではまだ結果が出ていないので、同じ成績にはなりません。
+      予測に使ってよいのは予測時点で手に入る情報に限られます。開催日 <Tex tex="d" /> のレースで使う騎手 <Tex tex="j" /> の勝率は次の式で計算します。
+    </p>
+    <Tex block tex={String.raw`\hat q_j(d)=\frac{W_j(<d)+\alpha m}{N_j(<d)+\alpha}`} />
+    <p>
+      ここで <Tex tex={String.raw`W_j(<d)`} /> と <Tex tex={String.raw`N_j(<d)`} /> は <Tex tex="d" /> より前の日の勝ち数と出走数、<Tex tex="m" /> は全体平均、<Tex tex={String.raw`\alpha`} /> は平均へ寄せる強さです。出走数の少ない騎手は1勝で勝率が大きくぶれるため、<Tex tex={String.raw`\alpha`} /> 走分の平均成績を足して平滑化します。
+    </p>
+    <p>
+      厄介なのは、<Tex tex={String.raw`<d`} /> を <Tex tex={String.raw`\le d`} /> や全期間に誤って変えてもエラーは一切出ず、見かけの成績だけが上がってしまう点です。
+    </p>
+  </section>
+
+  <section id="size" class="case-section">
+    <h2>リークの大きさを計算する</h2>
+    <p>
+      全員の実力が同じ <Tex tex="N" /> 頭立てのレースを考えます。勝つ確率はどの馬も <Tex tex="p=1/N" /> です。騎手がそれまでに <Tex tex="n" /> 走しており、その中に予測対象のレースが含まれるとします。残りの <Tex tex="n-1" /> 走の勝ち数は勝った騎手も負けた騎手も同じ二項分布に従うため、違いは勝った騎手だけ1勝多いことだけです。
+    </p>
+    <p>この1勝を勝ち数のばらつき（標準偏差）で割ると、有利さの大きさが分かります。</p>
+    <Tex block tex={String.raw`\delta=\frac{1}{\sqrt{(n-1)\,p\,(1-p)}}`} />
+    <p>
+      12頭立てで {formatNumber(base.starts, 0)} 走なら <Tex tex={String.raw`\delta`} /> は {formatNumber(leakShift(base.starts, 12), 2)} になります。勝ち馬の騎手だけが標準偏差の {formatNumber(leakShift(base.starts, 12), 2)} 倍だけ有利な位置で比較される計算です。<Tex tex="n" /> が増えれば <Tex tex={String.raw`1/\sqrt n`} /> で小さくなるものの、0にはなりません。
+    </p>
+    <p>
+      理論上の的中率も求められます。勝った騎手の勝率が <Tex tex="s" /> になる確率を <Tex tex="g(s)" />、負けた騎手の勝率が <Tex tex="s" /> 未満になる確率を <Tex tex="F(s^-)" />、<Tex tex="s" /> 以下になる確率を <Tex tex="F(s)" /> とし、同点は人数で分け合うとすると、1位に選ばれる確率は次の和になります。
+    </p>
+    <Tex block tex={String.raw`P(\text{hit})=\sum_s g(s)\,\frac{F(s)^N-F(s^-)^N}{N\,\bigl(F(s)-F(s^-)\bigr)}`} />
+    <p>開催日数を変えながら、この式と架空レースを200回ずつ生成したシミュレーション結果を並べます。</p>
+    <NoteTable
+      caption="実力差がないときの的中率（正しい値は 8.3%）"
+      head={["開催日数", "1人の出走数", "全期間：式", "全期間：実験", "当日まで：式", "当日まで：実験", "前日まで：実験"]}
+      rows={history.map((r) => [
+        `${r.days}日`, formatNumber(r.starts, 0), percent(r.allTheory), percent(r.all),
+        percent(r.sameDayTheory), percent(r.sameDay), percent(r.prior),
+      ])}
+      note="騎手120人、1日12レース、12頭立て、α=10。各設定で後半の開催日だけを予測しています。式は騎手どうしを独立とみなすため、実験とは少しずれます。"
+    />
+    <NoteChart
+      spec={{
+        type: "line",
+        title: "開催日数と見かけの的中率",
+        x: history.map((r) => `${r.days}日`),
+        series: [
+          { name: "当日まで", values: history.map((r) => r.sameDay) },
+          { name: "全期間", values: history.map((r) => r.all) },
+        ],
+        xName: "開催日数",
+        kind: "p",
+        mark: 1 / 12,
+        markName: "正しい値",
+        bands: [],
+      }}
+    />
+    <p>
+      「当日まで」の集計は未来の日を1日も見ていないので一見安全に思えますが、集計対象の走数が少ない分だけ <Tex tex={String.raw`\delta`} /> が大きくなり、リークはかえって悪化します。{last.days}日分を集計しても的中率はまだ {percent(last.sameDay)} にとどまり、データ量を増やすだけでは解決しません。
     </p>
   </section>
 
   <section id="code" class="case-section">
-    <h2>コード：その日の分を引く</h2>
+    <h2>実装：その日の分を引く</h2>
     <p>
-      開催日ごとに出走数と勝ち数をまとめ、累計からその日の分を引きます。残るのは前日までの成績だけです。同じ日の別のレースも除くので、1日のどのレースでも同じ条件で計算できます。
+      開催日ごとに出走数と勝ち数を先に合計し、累計から当日分を差し引くことで、残るのは前日までの成績だけになります。同じ日の別レースも除外されるため、1日のどのレースでも条件をそろえて計算できます。
     </p>
     <Snippet code={priorRates} lang="python" source="予測システム：騎手や調教師などの過去成績" />
     <p>
-      出走の少ない騎手は、1勝しただけで勝率が大きく動きます。そこで <code>mean * weight</code> を足し、全体の平均へ寄せています。
+      最初に日単位でまとめるのは、行の並び順に依存しないようにするためです。行のまま累計して1行ずらす方法（<code>shift(1)</code>）だと同じ日の1レース目の結果が2レース目に混入し、1日に複数回騎乗する騎手ではそのまま「当日まで」のリークになります。
+    </p>
+    <p>
+      Rust版のデモでも開催日ごとに累計テーブルを保持しており、<code>day</code> 行目にはその日が始まる前の累計が入っています。
+    </p>
+    <Snippet
+      code={`${rateBefore}\n\n// 全期間、当日まで、前日まで、本当の実力\n${scores}`}
+      lang="rust"
+      source="pariel-core：参照する行だけを変える"
+      href={`${REPO_URL}/blob/main/crates/pariel-core/src/leakage.rs`}
+      file="crates/pariel-core/src/leakage.rs"
+    />
+    <p>
+      正しい集計とリークありの集計の違いは、読む行が <code>day</code> か <code>day + 1</code> かという1文字の差にすぎません。コードレビューだけで見抜くのは難しいため、後述のテストで自動的に検出します。
     </p>
   </section>
 
-  <section class="case-section">
-    <h2>テスト：同じ日の結果が入らないことを確かめる</h2>
+  <section id="cases" class="case-section">
+    <h2>見落としやすいリークの例</h2>
+    <p>集計期間を正しく区切っても、別の経路から結果が入り込むことがあります。開発中に実際に対処した事例を並べます。</p>
+
+    <h3>欠損フラグから結果が漏れる</h3>
     <p>
-      1月1日に2回、1月8日に1回出走した例です。過去の出走数は、1月1日の2回がどちらも0、1月8日が2になります。キーのない行は欠損のままにします。
+      以前、過去成績テーブルを着順が数値の行だけで作ったことがありました。競走中止や失格の馬には数値の着順が付かないためその日の行が作られず、元のデータへ結合した際に完走しなかった馬だけが「記録なし」になってしまいます。過去情報に見える欠損フラグが、実際にはそのレースの結果そのものを表していたケースです。
+    </p>
+    <p>
+      架空データでこの状況を再現してみます。父馬が本当に不明な馬を2%、完走しない馬を3%とし、「血統の記録なし」のフラグだけで予測がどれだけ改善するかを測りました。
+    </p>
+    <NoteTable
+      caption="「記録なし」のフラグだけを使ったモデル（12頭、4万レース）"
+      head={["過去成績テーブルの作り方", "フラグが付いた馬", "うち完走せず", "フラグありの勝率", "対数損失の改善"]}
+      rows={[wrong, right].map((r) => [
+        r.label, percent(r.flagged), percent(r.unfinished), percent(r.winRate), formatNumber(r.gain, 5),
+      ])}
+      note="対数損失は、勝ち馬に付けた確率の対数の符号を反転して平均した値です。改善幅は全頭を同じ確率にした場合との差を表します。"
+    />
+    <p>
+      本来は意味を持たないはずのフラグなのに、対数損失が {formatNumber(wrong.gain, 4)} も改善してしまいます。対策は2点です。完走しなかった馬も出走数として数え、さらに予測対象の馬には必ず行を作ることで、特徴量の有無がそのレースの結果に左右されないようにします。
+    </p>
+
+    <h3>平滑化の平均を全期間から取る</h3>
+    <p>
+      <Tex tex={String.raw`\hat q_j(d)`} /> の <Tex tex="m" /> を全期間平均にすると、将来の結果が全員の値に入り込みます。全員に同じ定数が足されるため予測への直接の影響は小さいものの、データを1日分追加するたびに過去の特徴量がすべて変わってしまいます。こうなると後述の書き換えテストが毎回失敗し、本当のリークと見分けがつかなくなるため、<Tex tex="m" /> は固定の定数にしました。
+    </p>
+
+    <h3>別行からコピーした成績の時点ずれ</h3>
+    <p>
+      「前走で騎乗した騎手の勝率」を前走の行からそのままコピーすると、その騎手が前走以降に挙げた成績が抜けてしまいます。かといって当日の行から引くと、当日その騎手が乗っていないときに行が存在しません。そこで騎手と当日の日付で引き直し、当日より前の最後の累計を参照する形にしました。
+    </p>
+
+    <h3>同じ日に複数回出走する場合</h3>
+    <p>
+      「1つ前のレースの値」を行順で取得すると、同じ日の前のレースの結果が入ってしまいます。1つ前の行が同じ開催日なら欠損扱いにします。
+    </p>
+
+    <h3>移動ウィンドウの右端</h3>
+    <p>
+      「直近60日」のような集計では、右端の当日を含めない設定が必須です。pandas の <code>rolling</code> は時間指定だと右端を含むのが初期設定なので、<code>closed="left"</code> を明示します。
+    </p>
+
+    <h3>オッズの取得時刻</h3>
+    <p>
+      オッズは発走直前まで変動します。確定オッズで検証してしまうと、購入判断の時点ではまだ見えていない値を使うことになります。取得時刻を一緒に記録し、判断時刻より後のオッズは参照しません。
+    </p>
+  </section>
+
+  <section id="tests" class="case-section">
+    <h2>テスト：結果を書き換えて確かめる</h2>
+    <p>
+      まずは手計算できる小さな例を単体テストで確認します。1月1日に2回、1月8日に1回出走したケースなら、過去の出走数は1月1日の2回がどちらも0、1月8日が2になるはずです。キーが存在しない行は欠損のままにします。
     </p>
     <Snippet code={priorRatesTest} lang="python" source="予測システム：単体テスト" />
+    <p>
+      ただ、例示テストで見つけられるのは実装者が想定できたリークだけです。そこで特徴量の作り方によらない性質もテストします。ある日の結果を書き換えて特徴量を作り直したとき、その日以前の値が1つでも変われば、どこかで結果を参照している証拠です。
+    </p>
+    <Snippet code={rewriteTest} lang="python" source="説明用に書いたコード（このまま動きます）" />
+    <p>
+      最後の1行も欠かせません。書き換えた日以降の特徴量すら変わらないなら、変更が計算経路に届いていないからです。たとえば列名のタイプミスで書き換えが空振りしたままテストが通る事態を防げます。<code>- daily</code> を外して当日分を含めると、このテストは即座に失敗します。
+    </p>
+    <p>
+      実際の予測システムでは着順だけでなく走破時計、上がり、通過順まで書き換えて全特徴量列を比較しています。さらにオッズと人気を書き換える同型のテストも用意し、当日オッズが特徴量へ混入していないことを確認しています。
+    </p>
   </section>
 
   <section id="demo" class="case-section">
-    <h2>デモ：実力差がなくても当たって見える</h2>
+    <h2>デモ：条件を変えて測る</h2>
     <p>
-      全員の実力が同じ架空のレースを作り、勝率が最も高い騎手を選び続けます。どう選んでも、的中率は頭数分の1になるはずです。集計の方法を変えて比べます。
+      全員の実力が同じ合成レースを生成し、勝率が最も高い騎手を選び続けます。本来どの選び方でも的中率は頭数分の1になるはずです。実力差を付けた場合に、リークありの集計が真の実力による選択（オラクル）まで上回るかどうかも試してみてください。
     </p>
     <ToolWorkspace tool={leakageDemo} path="/notes/no-future-leak/" />
-    <div class="skill-links">
-      <a href="/tools/leakage/" class="skill-link">単独ツールページで WASM vs JS 計測を試す</a>
-    </div>
   </section>
+
+  <section id="limits" class="case-section">
+    <h2>この方法で防げないもの</h2>
+    <ul class="note-list">
+      <li><strong>後から修正されたデータ</strong>過去の記録が後日訂正されると、当時は見えなかった値で学習することになります。防ぐには取得時点のデータを上書きせず保存しておく必要があります。</li>
+      <li><strong>人が結果を見て選んだ特徴量</strong>特徴量計算にリークがなくても、テスト期間の成績を見て採用を決めれば、結果の情報が特徴量選択に紛れ込みます。この問題は<a href="/notes/luck-or-skill/">03 多重検定と逐次検定</a>で扱います。</li>
+      <li><strong>書き換え後の偶然の一致</strong>書き換えテストは値の変化の有無しか見ていないため、書き換えても偶然同じ値になるとリークを見逃します。書き換える日とレースを変えて検証する必要があります。</li>
+    </ul>
+  </section>
+
+  <NoteRefs items={[
+    { text: "Kaufman, Rosset, Perlich, Stitelman (2012). Leakage in data mining: Formulation, detection, and avoidance. ACM Transactions on Knowledge Discovery from Data 6(4).", doi: "10.1145/2382577.2382579" },
+    { text: "Chen, Kuo, Liu, Poon, Towey, Tse, Zhou (2018). Metamorphic Testing: A Review of Challenges and Opportunities. ACM Computing Surveys 51(1).", doi: "10.1145/3143561" },
+  ]} />
 </NoteLayout>

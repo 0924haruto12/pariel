@@ -1,0 +1,20 @@
+---
+interface Props {
+  /** 論文は doi、仕様や公式文書は url で示す */
+  items: Array<{ text: string; doi: string } | { text: string; url: string }>;
+}
+---
+
+<section id="references" class="case-section">
+  <h2>参考文献</h2>
+  <ol class="note-refs">
+    {Astro.props.items.map((item) => (
+      <li>
+        {item.text}{" "}
+        {"doi" in item
+          ? <a href={`https://doi.org/${item.doi}`} target="_blank" rel="noopener noreferrer">doi:{item.doi}</a>
+          : <a href={item.url} target="_blank" rel="noopener noreferrer">{item.url.replace("https://", "")}</a>}
+      </li>
+    ))}
+  </ol>
+</section>

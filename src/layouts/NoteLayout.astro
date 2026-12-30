@@ -1,4 +1,5 @@
 ---
+import "katex/dist/katex-swap.min.css";
 import Exhibit from "../components/Exhibit.astro";
 import { NOTES, getNote } from "../lib/notes";
 import { PROFILE } from "../lib/profile";
@@ -14,6 +15,12 @@ const at = NOTES.indexOf(note);
 const previous = NOTES[at - 1];
 const next = NOTES[at + 1];
 const path = `/notes/${note.slug}/`;
+
+// 本文の見出しから目次を作る
+const body = await Astro.slots.render("default");
+const sections = [...body.matchAll(/<section id="([^"]+)"[^>]*>\s*<h2[^>]*>(.*?)<\/h2>/gs)].map(
+  ([, id, title]) => ({ id, title: title.replace(/<[^>]+>/g, "") }),
+);
 ---
 
 <BaseLayout
@@ -45,7 +52,15 @@ const path = `/notes/${note.slug}/`;
 
     <div class="note-exhibit"><Exhibit slug={note.slug} /></div>
 
-    <slot />
+    <div class="note-columns">
+      <nav class="note-toc" aria-label="目次">
+        <p>目次</p>
+        <ol>{sections.map(({ id, title }) => <li><a href={`#${id}`} set:html={title} /></li>)}</ol>
+      </nav>
+      <div class="note-body">
+        <Fragment set:html={body} />
+      </div>
+    </div>
 
     {note.tools.length > 0 && (
       <section class="case-section">

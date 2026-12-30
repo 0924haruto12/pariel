@@ -457,23 +457,45 @@ export function solvePortfolioCvarTs(
   return out;
 }
 
-const MASK64 = 0xffffffffffffffffn;
 const TWO_53 = 9007199254740992;
 
+/** 32ビットどうしの積の上位32ビット。Math.imul は下位32ビットしか返さない。 */
+function mulHigh(a: number, b: number): number {
+  const a0 = a & 0xffff;
+  const a1 = a >>> 16;
+  const b0 = b & 0xffff;
+  const b1 = b >>> 16;
+  const middle = a1 * b0 + ((a0 * b0) >>> 16);
+  const lower = a0 * b1 + (middle & 0xffff);
+  return a1 * b1 + Math.floor(middle / 65536) + (lower >>> 16);
+}
+
+/** 64ビットの状態を、32ビットの整数2つで持つ。BigInt で書くより10倍ほど速い。 */
 class SplitMix64 {
-  private state: bigint;
+  private high: number;
+  private low: number;
   constructor(seed: bigint) {
-    this.state = seed & MASK64;
-  }
-  nextU64(): bigint {
-    this.state = (this.state + 0x9e3779b97f4a7c15n) & MASK64;
-    let z = this.state;
-    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK64;
-    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK64;
-    return (z ^ (z >> 31n)) & MASK64;
+    this.high = Number((seed >> 32n) & 0xffffffffn) | 0;
+    this.low = Number(seed & 0xffffffffn) | 0;
   }
   nextF64(): number {
-    return Number(this.nextU64() >> 11n) / TWO_53;
+    const sum = (this.low >>> 0) + 0x7f4a7c15;
+    this.high = (this.high + 0x9e3779b9 + (sum > 0xffffffff ? 1 : 0)) | 0;
+    this.low = sum | 0;
+    // z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
+    let low = this.low ^ ((this.low >>> 30) | (this.high << 2));
+    let high = this.high ^ (this.high >>> 30);
+    high = (mulHigh(low, 0x1ce4e5b9) + Math.imul(high, 0x1ce4e5b9) + Math.imul(low, 0xbf58476d)) | 0;
+    low = Math.imul(low, 0x1ce4e5b9);
+    // z = (z ^ (z >> 27)) * 0x94d049bb133111eb
+    let mixed = low ^ ((low >>> 27) | (high << 5));
+    high ^= high >>> 27;
+    high = (mulHigh(mixed, 0x133111eb) + Math.imul(high, 0x133111eb) + Math.imul(mixed, 0x94d049bb)) | 0;
+    low = Math.imul(mixed, 0x133111eb);
+    // z ^= z >> 31。上位53ビットを 0 以上 1 未満の小数にする
+    mixed = low ^ ((low >>> 31) | (high << 1));
+    high ^= high >>> 31;
+    return ((high >>> 0) * 0x200000 + (mixed >>> 11)) / TWO_53;
   }
   nextNormal(): number {
     const u1 = Math.max(1e-15, 1 - this.nextF64());

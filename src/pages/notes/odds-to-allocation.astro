@@ -1,64 +1,307 @@
 ---
 import devig from "../../../crates/pariel-core/src/devig.rs?raw";
 import portfolio from "../../../crates/pariel-core/src/portfolio.rs?raw";
+import NoteChart from "../../components/NoteChart.astro";
+import NoteRefs from "../../components/NoteRefs.astro";
+import NoteTable from "../../components/NoteTable.astro";
 import Snippet from "../../components/Snippet.astro";
+import Tex from "../../components/Tex.astro";
 import ToolWorkspace from "../../components/ToolWorkspace.astro";
 import NoteLayout from "../../layouts/NoteLayout.astro";
 import { excerpt } from "../../lib/excerpt";
+import { formatNumber, percent, scientific } from "../../lib/format";
+import { devigExample, harvilleRows, kellyCheck, sizingUnderError, soloVersusJoint } from "../../lib/noteExperiments";
 import { REPO_URL } from "../../lib/profile";
+import { getDefaultRawInputs, runTool } from "../../lib/tools";
 import { portfolioCvarTool } from "../../lib/tools/portfolioCvar";
 
+const file = "crates/pariel-core/src/portfolio.rs";
+const href = `${REPO_URL}/blob/main/${file}`;
 const shin = excerpt(devig, "let (z, shin) =", "(z_sol, scaled(") + "\n};";
+const bisect = excerpt(devig, "fn solve<F>", "low = middle;") + "\n        }\n    }\n    0.5 * (low + high)\n}";
 const objective = excerpt(portfolio, "let obj_and_grad =", "(val, grad)") + "\n};";
+const projection = excerpt(portfolio, "let mut lo = 0.0;", "(x - hi_b).clamp(0.0, u))");
+const stepLength = excerpt(portfolio, "let mut sy = 0.0;", "ss += si * si;") + "\n}\n// …\n" +
+  excerpt(portfolio, "alpha = if sy > 1e-16", "(alpha * 2.0).min(1e3)") + "\n};";
+const cvar = excerpt(portfolio, "losses.sort_by", "acc_p += ch;") + "\n}";
+
+const vig = devigExample();
+const longest = vig.rows[vig.rows.length - 1];
+const places = harvilleRows();
+const sizing = soloVersusJoint();
+const [solo, joint, soloHalf, jointHalf] = sizing.rows;
+const errors = sizingUnderError();
+const result = runTool(portfolioCvarTool, getDefaultRawInputs(portfolioCvarTool));
+const trace = result.charts.find((c) => c.type === "line")!;
+const iterations = result.facts.find((f) => f.label === "反復回数")!.value as number;
+const growth = (v: number) => `${formatNumber(100 * v, 3)}%`;
 ---
 
 <NoteLayout slug="odds-to-allocation">
-  <section class="case-section">
-    <h2>何が問題か</h2>
+  <section id="summary" class="case-section">
+    <h2>要点</h2>
+    <ul class="note-points">
+      <li>控除率を同じ割合で割り戻すと人気薄の勝率が高めに出ます。オッズ{formatNumber(longest.odds, 0)}倍の馬では、比例法の {percent(longest.plain, 2)} に対してShin法は {percent(longest.shin, 2)} でした。</li>
+      <li>買い目ごとにケリー基準を計算して単純に足し上げると、この例では最適額の {formatNumber(solo.total / joint.total, 1)} 倍を賭けてしまい、期待対数成長率がマイナスになります。</li>
+      <li>着順{sizing.orders}通りは当たる買い目の組ごとにまとめると {sizing.states} 通りに圧縮でき、最適化は {iterations} 回の反復で収束します。</li>
+      <li>勝率の推定誤差が2割あるときは、ペナルティ項を足すよりも賭け金を半分に抑えるほうがはるかに有効です。</li>
+    </ul>
+  </section>
+
+  <section id="problem" class="case-section">
+    <h2>勝率への変換と配分計算で起きる2つの問題</h2>
     <p>
-      オッズの逆数を足すと、控除率があるため1を超えます。確率として使うには、超えた分を除きます。同じ割合で割ると、人気のない馬の確率を高く見積もりやすくなります。
+      オッズの逆数を足し合わせると控除率の分だけ1を超えるため、確率として扱うには超過分を取り除く必要があります。ただし一律に同じ割合で割ると、人気のない馬の勝率が高めに見積もられがちです。
     </p>
     <p>
-      確率が決まっても、買い目ごとに賭け金を計算して足すと、賭けすぎになります。同じ馬を含む買い目は、まとめて外れるためです。
+      さらに勝率が決まったあとも、買い目ごとに賭け金を計算して足し合わせると過剰投資になります。同じ馬を含む買い目はまとめて外れるからです。以下ではオッズから勝率への変換、着順確率の列挙、同時的中を考慮した配分最適化までを順に扱います。
     </p>
   </section>
 
-  <section class="case-section">
-    <h2>コード：控除率を除く</h2>
+  <section id="devig" class="case-section">
+    <h2>オッズから控除率を除く</h2>
     <p>
-      比例、べき乗、Shin、オッズ比の4つの方法を実装し、結果を比べられるようにしました。次はShinの方法です。勝ち馬を知って買う人の割合 <code>z</code> を仮定し、確率の合計が1になる値を二分法で探します。
+      オッズ <Tex tex="o_i" /> の逆数を <Tex tex={String.raw`\pi_i=1/o_i`} />、その合計を <Tex tex={String.raw`B=\sum_i\pi_i`} /> と置きます。<Tex tex="B" /> は1を上回り、超過分が控除率に対応します。合計を1に戻す手法はいくつかあり、超過分をどの馬から多く引くかが異なります。
+    </p>
+    <NoteTable
+      caption="4つの方法"
+      head={["方法", "確率の式", "仮定"]}
+      left={[0, 1, 2]}
+      rows={[
+        ["比例", "πᵢ / B", "どの馬も同じ割合で上乗せされている"],
+        ["べき乗", "πᵢ の k 乗", "人気薄ほど割合で見た上乗せが大きい"],
+        ["Shin", "下の式", "内部情報を持つ買い手（インサイダー）が割合 z だけいる"],
+        ["オッズ比", "πᵢ / (c + πᵢ − c πᵢ)", "上乗せ前後でオッズ比 p/(1−p) が全頭同じ倍率 c だけ異なる"],
+      ]}
+    />
+    <p>
+      Shin法は内部情報を持つ買い手（インサイダー）の存在を見込んで、オッズを提示する側が穴馬のオッズを低めに抑えるというモデルから導かれます。勝率は次の式で与えられます。
+    </p>
+    <Tex block tex={String.raw`p_i(z)=\frac{\sqrt{z^2+4(1-z)\,\pi_i^2/B}-z}{2(1-z)}`} />
+    <p>
+      べき乗法の <Tex tex="k" />、Shin法の <Tex tex="z" />、オッズ比法の <Tex tex="c" /> はいずれも「確率の合計が1になる」という条件から決まります。合計値が各パラメータについて単調に変化するため、二分法で確実に解けます。
     </p>
     <Snippet
       code={shin}
       lang="rust"
-      source="pariel-core：Shinの方法"
+      source="pariel-core：Shin法"
       href={`${REPO_URL}/blob/main/crates/pariel-core/src/devig.rs`}
       file="crates/pariel-core/src/devig.rs"
     />
+    <Snippet
+      code={bisect}
+      lang="rust"
+      source="pariel-core：3手法で共通の二分法"
+      href={`${REPO_URL}/blob/main/crates/pariel-core/src/devig.rs`}
+      file="crates/pariel-core/src/devig.rs"
+    />
+    <p>
+      終了条件にはあえて許容誤差を使っていません。中点が両端のいずれかと一致すれば倍精度でそれ以上分割できないので終了する設計で、単調増加か単調減少かは最初に両端を比べて判定します。
+    </p>
+    <NoteTable
+      caption={`控除率を除いた確率（逆数の合計 ${formatNumber(vig.total, 3)}）`}
+      head={["オッズ", "逆数", "比例", "べき乗", "Shin", "オッズ比"]}
+      rows={vig.rows.map((r) => [
+        `${formatNumber(r.odds, 1)}倍`, percent(r.raw, 2), percent(r.plain, 2), percent(r.power, 2), percent(r.shin, 2), percent(r.ratio, 2),
+      ])}
+      note={`k = ${formatNumber(vig.k, 3)}、z = ${formatNumber(vig.z, 4)}、c = ${formatNumber(vig.c, 3)}。オッズは説明用に作成した値です。`}
+    />
+    <p>
+      1番人気では差が3ポイント程度ですが、オッズ{formatNumber(longest.odds, 0)}倍の馬になると比例法はShin法の {formatNumber(longest.plain / longest.shin, 1)} 倍に達します。人気薄の期待値はわずかな確率差でも大きく揺れるため、どの手法が適しているかは過去レースの勝ち馬に付けた確率の対数損失で比較して決めます。
+    </p>
     <div class="skill-links">
       <a href="/tools/devig/" class="skill-link">4つの方法を比べる</a>
     </div>
   </section>
 
-  <section id="code" class="case-section">
-    <h2>コード：買い目をまとめて最適化する</h2>
+  <section id="order" class="case-section">
+    <h2>勝率から着順の確率を求める</h2>
     <p>
-      3着までの着順をすべて数え上げ、どの買い目が同時に当たるかを確率とともにまとめます。それぞれの場合の資金の増減から、期待効用を最大にする配分を探します。確率の推定には誤差があるので、<code>pen</code> で罰則をかけ、賭け金を抑えます。
+      複勝やワイドの計算には3着までの着順確率が要ります。Harvilleモデルでは1着馬を除いた残りの馬の間で勝率比を保ったまま2着を決め、3着も同様に割り当てます。
     </p>
-    <Snippet
-      code={objective}
-      lang="rust"
-      source="pariel-core：目的関数と勾配"
-      href={`${REPO_URL}/blob/main/crates/pariel-core/src/portfolio.rs`}
-      file="crates/pariel-core/src/portfolio.rs"
+    <Tex block tex={String.raw`P(i,j,k)=p_i\cdot\frac{p_j}{1-p_i}\cdot\frac{p_k}{1-p_i-p_j}`} />
+    <p>
+      ただ、このモデルでは強い馬の2・3着確率が高めに出すぎることが知られています。上位人気が勝てない展開では不利や不調で大きく順位を落とすケースが多いためと説明されます。そこで2・3着の計算にだけ勝率をべき乗し、差を縮める補正（Lo–Bacon-Shone型の減衰）を加えることがあります。
+    </p>
+    <Tex block tex={String.raw`P(i,j,k)=p_i\cdot\frac{p_j^{\,b}}{\sum_{l\ne i}p_l^{\,b}}\cdot\frac{p_k^{\,c}}{\sum_{l\ne i,j}p_l^{\,c}}`} />
+    <NoteTable
+      caption="3着までに入る確率"
+      head={["馬番", "勝率", "Harville", "補正あり", "差"]}
+      rows={[0, 1, 2, 4, 7].map((i) => places[i]).map((r) => [
+        `${r.no}番`, percent(r.win, 0), percent(r.standard), percent(r.flat),
+        `${formatNumber(100 * (r.flat - r.standard), 1, "exceptZero")}pt`,
+      ])}
+      note="補正パラメータ b=0.85、c=0.75 は説明用の値です。実運用では過去の着順データから推定します。"
     />
+    <p>
+      1番人気の複勝確率は {formatNumber(100 * (places[0].standard - places[0].flat), 1)} ポイント下がり、逆に穴馬は上がります。複勝の期待値はこの程度の差で100%をまたぐので、補正の有無で買い判断が変わる場面も少なくありません。
+    </p>
+  </section>
+
+  <section id="states" class="case-section">
+    <h2>着順を当たる買い目の組にまとめる</h2>
+    <p>
+      <Tex tex="N" /> 頭の3着までの着順は <Tex tex="N(N-1)(N-2)" /> 通りあり、8頭なら336通り、18頭なら4,896通りにのぼります。しかし資金の増減を決めるのは「どの買い目が的中したか」という集合だけなので、的中する買い目の組が同じ着順は確率を合算して1状態にまとめられます。
+    </p>
+    <p>
+      このノートの例では {sizing.orders} 通りが {sizing.states} 通りまで圧縮されます。最適化ループでは同じ総和を何度も評価するため、前処理で一度まとめておけば計算時間を大幅に削れます。キーには的中買い目番号を昇順に並べた配列を使い、順序付きの <code>BTreeMap</code> へ格納することで加算順序を固定し、ビット単位の再現性を保っています。
+    </p>
+    <p>
+      この集約には近似が一切入っていません。同時的中を相関係数で近似する手法とは異なり、「馬連が当たればワイドも必ず当たる」といった厳密な包含関係がそのまま残ります。
+    </p>
+  </section>
+
+  <section id="kelly" class="case-section">
+    <h2>ケリー基準と単独計算を足してはいけない理由</h2>
+    <p>
+      資金の対数期待値を最大化する賭け方がケリー基準です。買い目が1点だけなら、資金に対する最適比率は次の閉じた式で求まります。
+    </p>
+    <Tex block tex={String.raw`f^*=\frac{p\,o-1}{o-1}`} />
+    <p>
+      ただしこの式は「ほかに1点も賭けていない」前提に基づきます。5点の買い目それぞれに単独の式を適用して足し上げた場合と、5点をまとめて最適化した場合を比較しました。
+    </p>
+    <NoteTable
+      caption="賭け方による違い（推定誤差のペナルティなし、上限なし）"
+      head={["計算の仕方", "賭け金の合計", "期待対数成長率", "最悪5%の平均損失"]}
+      rows={sizing.rows.map((r) => [r.label, percent(r.total), growth(r.growth), percent(r.cvar)])}
+      note="割合は資金に対する値です。勝率とオッズは説明用の仮データで、下のデモの初期値と一致します。"
+    />
+    <p>
+      5点すべてに2番の馬が含まれているため、2番が4着以下になると全滅します。単独計算をそのまま足すとそのとき資金の {percent(solo.total)} を失い、個々の期待値が100%を超えているにもかかわらず期待成長率はマイナスに沈みます。まとめて最適化すると賭け金合計は {percent(joint.total)} まで抑えられ、成長率も {growth(joint.growth)} を確保できます。
+    </p>
+    <p>
+      単独計算の合計を半分にすれば成長率は {growth(soloHalf.growth)} まで回復しますが、これは偶然合計額が最適値に近づいた結果にすぎません。同時最適の半分（{growth(jointHalf.growth)}）より高く見えても損失は2倍以上あり、買い目の点数や重なり方が変われば「半分にする」だけでは足りなくなります。
+    </p>
+  </section>
+
+  <section id="code" class="case-section">
+    <h2>目的関数と勾配</h2>
+    <p>
+      状態 <Tex tex="s" /> の発生確率を <Tex tex={String.raw`\omega_s`} />、的中買い目の集合を <Tex tex="H_s" />、買い目 <Tex tex="i" /> の投資比率を <Tex tex="f_i" /> と置きます。レース後の資金倍率は賭け金を引いて払戻しを足した値です。
+    </p>
+    <Tex block tex={String.raw`W_s(f)=1-\sum_i f_i+\sum_{i\in H_s}o_i f_i`} />
+    <p>
+      効用 <Tex tex="U" /> の期待値から推定誤差のペナルティを引いた値を最大化します。実装では符号を反転させて最小化問題として解いています。
+    </p>
+    <Tex block tex={String.raw`g(f)=\frac12\sum_i c_i f_i^2-\sum_s\omega_s U_\eta\bigl(W_s(f)\bigr),\qquad U_\eta(W)=\begin{cases}\ln W&\eta=1\\[2pt]\dfrac{W^{1-\eta}-1}{1-\eta}&\eta\ne1\end{cases}`} />
+    <p><Tex tex="f_i" /> で偏微分すると次の勾配が得られます。</p>
+    <Tex block tex={String.raw`\frac{\partial g}{\partial f_i}=c_i f_i+\sum_s\omega_s W_s^{-\eta}\bigl(1-o_i\,\mathbf 1[i\in H_s]\bigr)`} />
+    <p>
+      定数1を足す項は全買い目に共通なので、的中した買い目からだけ <Tex tex="o_i" /> を差し引けば計算が済みます。計算量は状態数と各状態あたりの的中数だけで決まり、関数値と勾配は同じ <Tex tex="W_s" /> を共有するため1つの関数内で同時に算出しています。
+    </p>
+    <Snippet code={objective} lang="rust" source="pariel-core：目的関数と勾配" href={href} file={file} />
+    <p>
+      <Tex tex="W_s" /> は <Tex tex="f" /> の1次式で <Tex tex={String.raw`-U_\eta`} /> は凸関数、そこに2次の正則化項を足した <Tex tex="g" /> も凸関数となるため最小値はただ1つです。どの初期値から始めても同じ解に収束するので初期値は0に固定し、資金が0以下になる配分には大きな値を返して直線探索から自然に弾いています。
+    </p>
+  </section>
+
+  <section id="projection" class="case-section">
+    <h2>上限を守る：制約への射影</h2>
+    <p>
+      実務上は1点ごとの上限 <Tex tex="u_i" /> と1レース合計の上限 <Tex tex="M" /> を設けます。負の勾配方向へ進んだ点 <Tex tex="y" /> が許容範囲を出た場合は、範囲内で最も近い点へ射影して戻します。
+    </p>
+    <Tex block tex={String.raw`\min_x\tfrac12\lVert x-y\rVert^2\quad\text{s.t.}\quad 0\le x_i\le u_i,\;\sum_i x_i\le M`} />
+    <p>
+      合計制約のラグランジュ乗数を <Tex tex={String.raw`\lambda\ge0`} /> とすると、解は買い目ごとに独立して求まります。
+    </p>
+    <Tex block tex={String.raw`x_i=\min\bigl(\max(y_i-\lambda,0),u_i\bigr)`} />
+    <p>
+      合計値は <Tex tex={String.raw`\lambda`} /> に対して単調非増加なので、合計がちょうど <Tex tex="M" /> になる <Tex tex={String.raw`\lambda`} /> を二分法で探索します。52回反復すると区間幅が <Tex tex="2^{-52}" /> となり倍精度の分解能に届きます。
+    </p>
+    <Snippet code={projection} lang="rust" source="pariel-core：合計が上限になる λ を探す" href={href} file={file} />
+    <p>
+      最後に <code>lo</code> ではなく <code>hi_b</code> を採るのは、そちらが合計が上限を超えない側だからです。逆にすると丸め誤差の分だけ制約をわずかに上回ることがあります。
+    </p>
+  </section>
+
+  <section id="spg" class="case-section">
+    <h2>射影勾配法で解く</h2>
+    <p>
+      勾配と射影がそろえば、「負の勾配方向へ進み、制約領域へ射影する」反復で解けます。収束速度を左右するのはステップ幅の決め方です。直前の移動量 <Tex tex="s" /> と勾配変化 <Tex tex="y" /> から曲率を見積もる Barzilai–Borwein 法を使います。
+    </p>
+    <Tex block tex={String.raw`\alpha=\frac{s^\top s}{s^\top y}`} />
+    <Snippet code={stepLength} lang="rust" source="pariel-core：ステップ幅の決め方" href={href} file={file} />
+    <p>
+      2階微分は不要で、内積2回の計算だけで済みます。推定したステップ幅が大きすぎたときは、目的関数が十分に下がるまで半分ずつ縮める直線探索（Armijo条件）で抑えます。収束判定には射影勾配の大きさを使い、負の勾配方向へ1進んで射影しても座標が動かなければ最適解とみなします。
+    </p>
+    <NoteChart spec={trace} note="直前1回の変化からステップ幅を見積もるため、射影勾配は途中で一時的に増えることがあります。目的関数値は毎回減少しています。" />
+    <p>買い目が1点だけならケリー基準の閉じた式と一致するはずなので、数値解と突き合わせておきます。</p>
+    <NoteTable
+      caption="買い目が1点のときの式と数値解（どちらもケリー基準の半分）"
+      head={["勝率", "オッズ", "式", "数値解", "差"]}
+      rows={kellyCheck().map((r) => [
+        percent(r.p, 0), `${formatNumber(r.odds, 0)}倍`, percent(r.formula, 4), percent(r.solver, 4), scientific(Math.abs(r.formula - r.solver)),
+      ])}
+      note="わずかに残る差のほとんどは、解の安定化のために加えた 1e-4 の2次項によるものです。"
+    />
+  </section>
+
+  <section id="error" class="case-section">
+    <h2>勝率の見積もりが外れる場合</h2>
+    <p>
+      ここまでは真の勝率が既知という前提でした。実際には推定値を使うため、各買い目の確率が独立に相対誤差 <Tex tex={String.raw`\sigma`} /> だけずれる状況を考えます。期待払戻しのずれとその分散は次のとおりです。
+    </p>
+    <Tex block tex={String.raw`\Delta=\sum_i f_i\,o_i\,p_i\,\sigma\,\xi_i,\qquad \operatorname{Var}(\Delta)=\sum_i(o_i p_i\sigma)^2 f_i^2`} />
+    <p>
+      資金倍率が1付近であれば、対数効用は分散の半分だけ下がります。目的関数の <Tex tex={String.raw`c_i=(o_i p_i\sigma)^2`} /> はこの低下分をペナルティ項として織り込んだものです。
+    </p>
+    <p>
+      このペナルティがどの程度役立つかを検証するため、真の勝率に相対20%のノイズを乗せた推定値を400通り作り、それに基づく配分の成長率を真の勝率で評価しました。
+    </p>
+    <NoteTable
+      caption="見積もりが2割ずれるときの賭け金の抑え方と成長率"
+      head={["抑え方", "賭け金の合計", "成長率の平均", "成長率の下から5%"]}
+      rows={errors.map((r) => [r.label, percent(r.total), growth(r.growth), growth(r.worst)])}
+      note="ペナルティは σ=0.2 で設定しています。成長率は1レースあたりの期待対数成長率です。"
+    />
+    <p>
+      最適配分をそのまま使うと平均でも資金が目減りし、ペナルティを加えても {growth(errors[1].growth)} と大差ありません。1レースあたりの結果そのものの分散に対して、推定誤差の分散が小さすぎるためです。
+    </p>
+    <p>
+      損失の主因は分散ではなく選択バイアスです。最適化処理は期待値が高く見える買い目を優先して選びますが、選ばれやすいのは確率を高めに見積もりすぎた買い目です。実際、賭け金の合計も勝率が正しい場合の {percent(joint.total)} から {percent(errors[0].total)} へ膨らんでおり、2次のペナルティ項だけではこの偏りを解消できません。配分を半分に抑えると平均成長率がプラスへ転じ、4分の1ではさらに改善しました。ツール側ではペナルティを残したうえで、対数効用のときは配分を半分にしています。
+    </p>
+  </section>
+
+  <section id="cvar" class="case-section">
+    <h2>悪い場合の損失を測る</h2>
+    <p>
+      期待成長率だけでは不調時に資金がどれだけ減るのか見えにくいため、損失の大きい側から確率5%までの平均損失（CVaR）もあわせて算出します。
+    </p>
+    <Tex block tex={String.raw`\mathrm{CVaR}_{5\%}=\frac{1}{0.05}\Bigl(\sum_{s<s^*}\omega_s L_s+\bigl(0.05-\sum_{s<s^*}\omega_s\bigr)L_{s^*}\Bigr)`} />
+    <p>
+      損失 <Tex tex="L_s" /> を大きい順に並べます。状態数が少ないため確率5%の境界はたいてい1つの状態の途中に来るので、その状態については不足分の確率だけを按分して足します。
+    </p>
+    <Snippet code={cvar} lang="rust" source="pariel-core：最悪5%の平均損失" href={href} file={file} />
+    <p>
+      競馬では全滅確率が5%を大きく超えるのが一般的であり、その場合CVaRは賭け金の全額と一致します。全額を下回るのは、起こりうる着順の大部分を買い目でカバーしているときだけです。
+    </p>
   </section>
 
   <section id="demo" class="case-section">
     <h2>デモ：買い目の配分を計算する</h2>
     <p>
-      入力例は説明用に作った数値です。「単独0.5ケリー」と「同時最適割合」の列を比べると、まとめて計算したときに賭け金がどれだけ減るかが分かります。差には、誤差の罰則と投資上限の影響も含まれます。
+      初期入力は説明用に作った値です。「単独0.5ケリー」と「同時最適割合」を比べると、同時的中を考慮したときに配分比率がどれだけ抑えられるかが分かります（差には推定誤差のペナルティと投資上限の影響も含まれます）。
     </p>
     <ToolWorkspace tool={portfolioCvarTool} path="/notes/odds-to-allocation/" />
   </section>
+
+  <section id="limits" class="case-section">
+    <h2>この計算の前提</h2>
+    <ul class="note-list">
+      <li><strong>自分の投票でオッズが動かない</strong>パリミュチュエル方式では購入額が大きいほど自分自身のオッズが低下します。発売額の小さい券種では無視できない要因です。</li>
+      <li><strong>オッズが確定している</strong>判断時点から締切までのオッズ変動は織り込んでいません。期待値の余裕がこの変動幅を下回る買い目では利益が残りません。</li>
+      <li><strong>推定誤差が買い目間で独立</strong>同じ馬を含む買い目どうしでは同じ方向に確率を外しやすくなります。独立を仮定したペナルティは実際よりリスクを小さく見積もります。</li>
+      <li><strong>100円単位に切り捨てる</strong>資金が少ないと小額の配分は0円に切り捨てられ、計算上の最適比率からずれます。</li>
+    </ul>
+  </section>
+
+  <NoteRefs items={[
+    { text: "Shin (1993). Measuring the Incidence of Insider Trading in a Market for State-Contingent Claims. The Economic Journal 103(420), 1141.", doi: "10.2307/2234240" },
+    { text: "Harville (1973). Assigning Probabilities to the Outcomes of Multi-Entry Competitions. Journal of the American Statistical Association 68(342), 312–316.", doi: "10.1080/01621459.1973.10482425" },
+    { text: "Lo, Bacon-Shone (1994). A Comparison Between Two Models for Predicting Ordering Probabilities in Multiple-Entry Competitions. The Statistician 43(2), 317.", doi: "10.2307/2348347" },
+    { text: "Kelly (1956). A New Interpretation of Information Rate. Bell System Technical Journal 35(4), 917–926.", doi: "10.1002/j.1538-7305.1956.tb03809.x" },
+    { text: "Barzilai, Borwein (1988). Two-Point Step Size Gradient Methods. IMA Journal of Numerical Analysis 8(1), 141–148.", doi: "10.1093/imanum/8.1.141" },
+    { text: "Birgin, Martínez, Raydan (2000). Nonmonotone Spectral Projected Gradient Methods on Convex Sets. SIAM Journal on Optimization 10(4), 1196–1211.", doi: "10.1137/s1052623497330963" },
+    { text: "Rockafellar, Uryasev (2000). Optimization of conditional value-at-risk. The Journal of Risk 2(3), 21–41.", doi: "10.21314/jor.2000.038" },
+  ]} />
 </NoteLayout>

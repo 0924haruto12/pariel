@@ -19,25 +19,25 @@ import { REPO_URL } from "../lib/profile";
     <article class="prose-card">
       <h1>PARIELについて</h1>
       <p>
-        PARIEL（パリエル）は、競馬の予測・検証システムを開発して身につけた技術を、<a href="/#notes">技術ノート</a>とブラウザで動く<a href="/tools/">ツール</a>で紹介するサイトです。ソースコードは <a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub（0924haruto12/pariel） ↗</a> で公開しています。
+        PARIEL（パリエル）は競馬の予測・検証システムを開発して身につけた技術を、<a href="/#notes">技術ノート</a>とブラウザで動く<a href="/tools/">ツール</a>で紹介するサイトです。ソースコードは <a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub（0924haruto12/pariel） ↗</a> で公開しています。
       </p>
 
       <h2>作り方</h2>
       <p>
-        ツールの計算はRustで書き、WebAssemblyにしてブラウザの中で動かします。計算のためにサーバーと通信することはなく、外部のデータも取得しません。
+        ツールの計算はRustで書き、WebAssemblyにしてブラウザ上で動かします。計算のためにサーバーと通信することはなく、外部のデータも取得しません。
       </p>
       <ul>
-        <li><strong>結果の照合:</strong> 予測システムのPython版で計算した{goldenValueCount().toLocaleString("ja-JP")}個の値と、Rust版の結果を自動テストで比べています（相対誤差 <code>1e-9</code> 以内）。最初に表示する結果はTypeScript版で計算しているので、Rust版との差が <code>1e-9</code> 以内であることも確かめています。</li>
-        <li><strong>コードの抜粋:</strong> RustとTypeScriptのコードは、サイトを作るたびに公開中のソースから抜き出します。該当する範囲が見つからなければ、サイトの作成を止めます。</li>
-        <li><strong>乱数:</strong> シードを固定しているので、同じ入力なら同じ結果になります。</li>
+        <li><strong>結果の照合:</strong> 予測システムのPython版で計算した{goldenValueCount().toLocaleString("ja-JP")}個の値とRust版の結果を自動テストで比べています（相対誤差 <code>1e-9</code> 以内）。初期表示はTypeScript版で計算しているため、Rust版との差が <code>1e-9</code> 以内であることも確かめています。</li>
+        <li><strong>コードの抜粋:</strong> RustとTypeScriptのコードはビルドのたびに公開中のソースから抜き出します。該当する範囲が見つからない場合はビルドを失敗させます。</li>
+        <li><strong>乱数:</strong> シードを固定しているため、同じ入力なら同じ結果になります。</li>
       </ul>
 
       <h2>プライバシーについて</h2>
       <p>
-        計算はブラウザの中だけで行います。最後に入力した値と表示テーマ（ダーク／ライト）は、お使いのブラウザの <code>localStorage</code> に保存します。入力した値は、各ツールの「初期値」ボタンで消せます。
+        計算はブラウザ内だけで完結します。最後に入力した値と表示テーマ（ダーク／ライト）はお使いのブラウザの <code>localStorage</code> に保存され、入力した値は各ツールの「初期値」ボタンで消せます。
       </p>
       <p>
-        初期値から変えた値は、ページのURLにも入ります。そのURLを再読み込みしたり、ほかの人が開いたりすると、値はURLの一部としてサーバーに届きます。知られたくない値は入力しないでください。
+        初期値から変えた値はページのURLにも入るため、そのURLを再読み込みしたりほかの人が開いたりすると、URLの一部としてサーバーに届きます。知られたくない値は入力しないでください。
       </p>
 
       <h2>免責事項</h2>

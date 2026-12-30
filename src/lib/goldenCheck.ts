@@ -19,7 +19,7 @@ export function relativeGap(actual: CellValue | undefined, expected: number): nu
  * Rust版とTypeScript版の差。1より大きい値は相対誤差、それ以外は差の絶対値で測る。
  * 収束の残差のように0に近い値を相対誤差で比べると、丸め誤差だけで大きな差に見えるため。
  */
-function engineGap(a: number, b: number): number {
+export function engineGap(a: number, b: number): number {
   return a === b ? 0 : Math.abs(a - b) / Math.max(1, Math.abs(b));
 }
 

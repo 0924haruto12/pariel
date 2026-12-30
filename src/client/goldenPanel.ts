@@ -37,7 +37,7 @@ function check(panel: HTMLElement, summary: HTMLElement, shift: number): void {
   summary.textContent =
     failed === 0
       ? `${total}個すべて一致しました（${elapsed.toFixed(0)}ミリ秒）。`
-      : `${total}個のうち${failed}個が、許容範囲を超えてずれています。`;
+      : `${total}個中${failed}個が許容範囲を超えてずれています。`;
 }
 
 if (panel && summary && shift) {

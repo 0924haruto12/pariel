@@ -1,0 +1,71 @@
+---
+import { beforeAfter } from "../../lib/experiments/calibration";
+
+const { groups } = beforeAfter();
+const top = groups[groups.length - 1];
+
+const w = 540;
+const h = 290;
+const padL = 54;
+const padR = 30;
+const padT = 24;
+const padB = 50;
+const dx = 12;
+const dy = -9;
+const max = 0.45;
+const xRight = w - padR - dx;
+const yBot = h - padB;
+const X = (p: number) => padL + (p / max) * (xRight - padL);
+const Y = (p: number) => yBot - (p / max) * (yBot - padT);
+const line = (of: (g: (typeof groups)[number]) => number) =>
+  groups.map((g, i) => `${i ? "L" : "M"}${X(of(g)).toFixed(1)} ${Y(g.observed).toFixed(1)}`).join("");
+const before = line((g) => g.before);
+const after = line((g) => g.after);
+const gap = `${before}L${X(top.before).toFixed(1)} ${Y(top.before).toFixed(1)}L${padL} ${yBot}Z`;
+const ticks = [0, 0.1, 0.2, 0.3, 0.4];
+const [px, py] = [X(top.before), Y(top.observed)];
+---
+
+<p class="ex-figure">
+  <strong class="is-coral">{(100 * top.before).toFixed(0)}<small>%</small></strong>
+  <span>と予測した馬の、実際の勝率は {(100 * top.observed).toFixed(0)}%</span>
+</p>
+<svg
+  class="ex-svg-3d"
+  viewBox={`0 0 ${w} ${h}`}
+  role="img"
+  aria-label={`予測した確率と実際の勝率。補正前は、${(100 * top.before).toFixed(1)}%の予測に対して実際は${(100 * top.observed).toFixed(1)}%。補正後は、ほぼ一致する`}
+>
+  <path class="svg-depth-wall" d={`M${padL} ${padT}L${padL + dx} ${padT + dy}V${yBot + dy}L${padL} ${yBot}Z`} />
+  <path class="svg-depth-wall" d={`M${padL} ${yBot}L${padL + dx} ${yBot + dy}H${xRight + dx}L${xRight} ${yBot}Z`} />
+  <path class="ex-box-back" d={`M${padL + dx} ${padT + dy}H${xRight + dx}V${yBot + dy}H${padL + dx}Z`} />
+
+  {ticks.map((t) => (
+    <g>
+      <line class="ex-ruler-grid" x1={padL + dx} x2={xRight + dx} y1={Y(t) + dy} y2={Y(t) + dy} />
+      <line class="ex-ruler-grid" x1={padL} x2={padL + dx} y1={Y(t)} y2={Y(t) + dy} />
+      <text class="ex-ruler-text" x={padL - 8} y={Y(t) + 4} text-anchor="end">{Math.round(100 * t)}%</text>
+      <line class="ex-ruler-grid" x1={X(t)} x2={X(t) + dx} y1={yBot} y2={yBot + dy} />
+      <text class="ex-ruler-text" x={X(t)} y={yBot + 19} text-anchor="middle">{Math.round(100 * t)}%</text>
+    </g>
+  ))}
+  <text class="ex-ruler-text" x={xRight} y={h - 6} text-anchor="end">予測した確率 →</text>
+  <text class="ex-ruler-text" x={padL + dx + 8} y={padT + 6}>↑ 実際の勝率</text>
+
+  <path class="ex-gap" d={gap} />
+  <line class="ex-ref-edge" x1={X(0)} y1={Y(0)} x2={X(max)} y2={Y(max)} />
+  <path class="ex-curve-bad" d={before} />
+  {groups.map((g) => <circle class="ex-dot-bad" cx={X(g.before)} cy={Y(g.observed)} r="3.4" />)}
+  <path class="s3d-peak-halo" d={after} />
+  <path class="s3d-peak" d={after} />
+  {groups.map((g) => <circle class="s3d-peak-dot" cx={X(g.after)} cy={Y(g.observed)} r="3.4" />)}
+
+  <line class="ex-drop-bad" x1={px} x2={px} y1={Y(top.before)} y2={py} />
+  <circle class="ex-ring-bad" cx={px} cy={py} r="8" />
+</svg>
+<div class="ex-legend">
+  <span><i class="is-bad"></i>補正前</span>
+  <span><i class="is-shared"></i>補正後</span>
+  <span>斜めの線：予測と実際が同じ</span>
+</div>
+<p class="ex-caption">過信した（極端に振れた）予測の例です。合成した2万レースの馬を予測の低い順に10グループに分け、各グループの平均を並べています。</p>

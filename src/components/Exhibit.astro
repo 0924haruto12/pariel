@@ -1,8 +1,12 @@
 ---
+import Calibration from "./exhibits/Calibration.astro";
 import Leak from "./exhibits/Leak.astro";
+import Ledger from "./exhibits/Ledger.astro";
+import Logit from "./exhibits/Logit.astro";
 import Luck from "./exhibits/Luck.astro";
 import Orders from "./exhibits/Orders.astro";
 import Parity from "./exhibits/Parity.astro";
+import Wasm from "./exhibits/Wasm.astro";
 
 interface Props {
   slug: string;
@@ -16,4 +20,8 @@ const { slug } = Astro.props;
   {slug === "python-to-rust" && <Parity />}
   {slug === "luck-or-skill" && <Luck />}
   {slug === "odds-to-allocation" && <Orders />}
+  {slug === "conditional-logit" && <Logit />}
+  {slug === "probability-calibration" && <Calibration />}
+  {slug === "append-only-ledger" && <Ledger />}
+  {slug === "rust-to-wasm" && <Wasm />}
 </div>

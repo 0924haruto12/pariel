@@ -25,6 +25,13 @@ const CONTOUR_HEIGHTS = [0.02, 0.09, 0.22, 0.42];
  * 300レース × 12頭の合成データを使い、3つ目の係数は0に固定する。
  */
 export function buildLogitSurface(): LogitSurface {
+  cached ??= computeSurface();
+  return cached;
+}
+
+let cached: LogitSurface | undefined;
+
+function computeSurface(): LogitSurface {
   const runners = 12;
   const { x, winners } = conditionalLogitSample(300, runners, 0.6, [1.1, -0.45, 0], 42n);
   const evaluate = (b0: number, b1: number) =>
