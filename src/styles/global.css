@@ -1754,15 +1754,29 @@ main {
     margin-left: 6px;
   }
 
+  .header-inner {
+    gap: 8px;
+  }
+
+  /* メニューを3つとも出すため、狭い画面のヘッダーではロゴマークだけにする */
+  .brand-wordmark {
+    display: none;
+  }
+
   .nav-link {
-    padding: 6px 8px;
+    padding: 6px;
     font-size: 0.8rem;
     white-space: nowrap;
   }
 
-  /* 狭い画面ではトップとフッターのリンクを使う */
-  .nav-link-last {
-    display: none;
+  .nav-link + .icon-link {
+    margin-left: 6px;
+  }
+}
+
+@media (max-width: 340px) {
+  .nav-link {
+    padding: 6px 3px;
   }
 }
 
@@ -2462,69 +2476,6 @@ main {
   .stage-foot {
     order: 2;
   }
-}
-
-.numbers-band {
-  border-bottom: 1px solid var(--border);
-}
-
-.numbers-title {
-  margin: 0;
-  padding-top: 30px;
-  font-size: 0.92rem;
-  font-weight: 500;
-  color: var(--text-secondary);
-}
-
-.numbers {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.metric-cell {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  padding: 20px 20px 28px 0;
-}
-
-.metric-cell + .metric-cell {
-  padding-left: 24px;
-  border-left: 1px solid var(--border);
-}
-
-.numbers dd {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: clamp(2rem, 3.6vw, 3.1rem);
-  font-weight: 400;
-  line-height: 1.05;
-  letter-spacing: -0.055em;
-  font-variant-numeric: tabular-nums;
-}
-
-.numbers dd small {
-  margin-left: 0.25em;
-  font-family: var(--font-sans);
-  font-size: 0.32em;
-  letter-spacing: 0;
-  color: var(--text-secondary);
-}
-
-.numbers dt {
-  margin-top: 8px;
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-}
-
-.numbers-link {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 26px;
-  margin: 0;
-  padding: 18px 0 22px;
 }
 
 .section-band-head {
@@ -3230,6 +3181,7 @@ main {
 }
 
 .contact {
+  scroll-margin-top: 60px;
   display: grid;
   border-top: 1px solid var(--border);
 }
@@ -3246,10 +3198,12 @@ main {
 }
 
 .contact strong {
-  font-size: clamp(1.9rem, 5.4vw, 4rem);
+  min-width: 0;
+  font-size: clamp(1.6rem, 5.4vw, 4rem);
   font-weight: 700;
   line-height: 1.08;
   letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
 }
 
 .contact-arrow {
@@ -3274,22 +3228,6 @@ main {
 }
 
 @media (max-width: 599px) {
-  .metric-cell {
-    padding: 16px 8px 20px 0;
-  }
-
-  .metric-cell + .metric-cell {
-    padding-left: 12px;
-  }
-
-  .numbers dd {
-    font-size: 1.45rem;
-  }
-
-  .numbers dd small {
-    font-size: 0.46em;
-  }
-
   .exhibit {
     padding: 20px 18px 18px;
   }
@@ -3299,7 +3237,6 @@ main {
 .stage-foot p,
 .case-head p,
 .note-text p,
-.numbers dt,
 .ex-caption {
   word-break: auto-phrase;
 }

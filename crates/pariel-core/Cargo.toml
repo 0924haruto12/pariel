@@ -3,6 +3,7 @@ name = "pariel-core"
 version = "0.2.0"
 edition = "2021"
 description = "Client-side quantitative verification and portfolio optimization core compiled to WebAssembly."
+license = "MIT"
 repository = "https://github.com/0924haruto12/pariel"
 keywords = ["wasm", "statistics", "optimization", "kelly", "monte-carlo"]
 categories = ["mathematics", "wasm"]

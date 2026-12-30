@@ -89,7 +89,7 @@ const currentPath = Astro.url.pathname;
           </a>
           <a
             href="/system/"
-            class="nav-link nav-link-last"
+            class="nav-link"
             aria-current={currentPath === "/system/" ? "page" : undefined}
           >
             システム
@@ -142,6 +142,7 @@ const currentPath = Astro.url.pathname;
             <a href="/tools/">ツール一覧</a>
             <a href="/system/">開発したシステム</a>
             {PROFILE.links.map((l) => <a href={l.href} rel="me">{l.label}</a>)}
+            <a href={`mailto:${PROFILE.email}`}>{PROFILE.email}</a>
             <a href="/about/">このサイト・プライバシー・免責</a>
           </div>
         </div>

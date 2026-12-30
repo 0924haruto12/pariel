@@ -9,6 +9,10 @@
 </p>
 
 <p align="center">
+  <a href="https://pariel.0924h.com/"><strong>pariel.0924h.com</strong></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/0924haruto12/pariel/actions/workflows/ci.yml">
     <img src="https://github.com/0924haruto12/pariel/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
@@ -138,3 +142,7 @@ Static output is emitted to `dist/` with security headers in [`public/_headers`]
 │   └── wasm/                  # Pre-built wasm-bindgen output (145 KB .wasm)
 └── tests/                     # 13 Vitest suites (121 tests: parse, format, leakage, exhibits, notes, parity, svg3d)
 ```
+
+## License
+
+PARIEL's source code, text, and figures are released under the [MIT License](./LICENSE). Bundled third-party fonts and libraries keep their own licenses; see [`THIRD-PARTY-LICENSES.txt`](./public/THIRD-PARTY-LICENSES.txt).
