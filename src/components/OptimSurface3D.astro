@@ -13,7 +13,7 @@ const px = (v: number) => v.toFixed(1);
     class="optim-svg"
     viewBox="0 0 560 330"
     role="img"
-    aria-label={`条件付きロジットの損失の面と、ニュートン法が${surface.iterations}回の反復で最小点へ進んだ経路`}
+    aria-label={`条件付きロジットの損失曲面と、ニュートン法が${surface.iterations}回の反復で最小点へ収束する経路`}
     data-optim-3d
     data-surface={JSON.stringify(surface)}
     data-camera={JSON.stringify(camera)}
@@ -44,7 +44,7 @@ const px = (v: number) => v.toFixed(1);
     </g>
   </svg>
   <figcaption class="optim-caption">
-    条件付きロジットの損失を、ニュートン法が{surface.iterations}回の反復で下った経路。合成データで実際に計算しています。
+    条件付きロジットの損失曲面を、ニュートン法が{surface.iterations}回の反復で最小点まで下る経路です。合成データで実際に計算しています。
   </figcaption>
 </figure>
 

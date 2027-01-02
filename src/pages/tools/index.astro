@@ -10,7 +10,7 @@ const verification = TOOLS.filter((t) => t.group === "verification");
 
 <BaseLayout
   title="ツール一覧｜PARIEL"
-  description={`ブラウザの中で動く、最適化・最尤推定・統計検証のツール${TOOLS.length}個の一覧です。計算はRust / WebAssemblyで行います。`}
+  description={`ブラウザ上で動く最適化・最尤推定・統計検証のツール${TOOLS.length}個の一覧です。計算はRust / WebAssemblyで実行します。`}
   canonicalPath="/tools/"
 >
   <div class="container case">
@@ -23,7 +23,7 @@ const verification = TOOLS.filter((t) => t.group === "verification");
       <div>
         <h1>ツール一覧</h1>
         <p>
-          Rustクレートの <code>pariel-core</code> をWebAssemblyに変換した{TOOLS.length}個のツールです。各画面に計算式、実装の抜粋、注意点を載せています。理論や背景は<a href="/#notes" class="skill-link-inline">技術ノート</a>で扱っています。
+          Rustクレート <code>pariel-core</code> をWebAssemblyへコンパイルした{TOOLS.length}個のツールです。各ページに計算式・実装の抜粋・注意点を載せています。理論や背景は<a href="/#notes" class="skill-link-inline">技術ノート</a>で解説しています。
         </p>
       </div>
       <OptimSurface3D />

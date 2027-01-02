@@ -110,7 +110,7 @@ const currentPath = Astro.url.pathname;
             type="button"
             class="theme-toggle"
             data-theme-toggle
-            aria-label="表示テーマを切り替え"
+            aria-label="表示テーマを切り替える"
             title="ライト / ダーク切替"
           >
             <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -143,7 +143,7 @@ const currentPath = Astro.url.pathname;
             <a href="/system/">開発したシステム</a>
             {PROFILE.links.map((l) => <a href={l.href} rel="me">{l.label}</a>)}
             <a href={`mailto:${PROFILE.email}`}>{PROFILE.email}</a>
-            <a href="/about/">このサイト・プライバシー・免責</a>
+            <a href="/about/">PARIELについて・プライバシー・免責</a>
           </div>
         </div>
         <p class="footer-disclaimer">

@@ -58,7 +58,7 @@ const problems = [
   },
   {
     problem: "少ない的中や大きな払戻しに成績が左右される",
-    answer: "リサンプリングで回収率の信頼区間を出し、高額の当たりを除いた値もあわせて確認します。",
+    answer: "リサンプリングで回収率の信頼区間を算出し、高額の当たりを除いた値もあわせて確認します。",
     href: "/notes/luck-or-skill/#code",
     link: noteLink("luck-or-skill"),
   },
@@ -69,8 +69,8 @@ const problems = [
     link: noteLink("probability-calibration"),
   },
   {
-    problem: "Python から Rust への移植時に計算結果がずれる",
-    answer: "同じ入力で両方を動かして結果を1つずつ比べます。判断ルールの数値では、1兆分の1までの誤差しか許容していません。",
+    problem: "PythonからRustへの移植時に計算結果がずれる",
+    answer: "同じ入力で両方を動かし、結果を1つずつ突き合わせます。判断ルールの数値では1兆分の1までの誤差しか許容していません。",
     href: "/notes/python-to-rust/",
     link: noteLink("python-to-rust"),
   },
@@ -113,7 +113,7 @@ const problems = [
 
     <dl class="case-facts">
       <div><dt>技術</dt><dd>Python、Rust、XGBoost、SQLite、Parquet、GitHub Actions</dd></div>
-      <div><dt>公開部分</dt><dd>計算の一部を、{TOOLS.length}個のツールとしてこのサイトで公開</dd></div>
+      <div><dt>公開部分</dt><dd>計算の一部を{TOOLS.length}個のツールとしてこのサイトで公開</dd></div>
     </dl>
 
     <section id="architecture" class="case-section">
@@ -155,7 +155,7 @@ const problems = [
     <section class="case-section">
       <h2>成績を載せていない理由</h2>
       <p>
-        実際のレースデータで計算した成績はデータ提供元の利用条件に配慮して掲載していません。このサイトは技術を紹介するためのものであり、予測によって利益が出ると示すものではありません。
+        実際のレースデータで計算した成績は、データ提供元の利用条件に配慮して掲載していません。このサイトは技術を紹介するためのものであり、予測で利益が出ることを示すものではありません。
       </p>
     </section>
 

@@ -4,7 +4,7 @@ import type { RawInputs } from "./types";
 export interface GoldenCase {
   /** PARIEL の slug */
   tool: string;
-  /** 移植元での道具名 */
+  /** 移植元でのツール名 */
   source: string;
   inputs: RawInputs;
   facts: Record<string, number>;

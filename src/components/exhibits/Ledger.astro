@@ -42,13 +42,13 @@ const links = blocks.slice(1).map((to, i) => {
 
 <p class="ex-figure">
   <strong class="is-coral">{broken + 1}<small>行目</small></strong>
-  <span>のオッズを書き換えるとハッシュが合わなくなる</span>
+  <span>オッズを書き換えるとハッシュが一致しなくなる</span>
 </p>
 <svg
   class="ex-svg-3d"
   viewBox={`0 0 ${w} ${h}`}
   role="img"
-  aria-label={`${ledger.length}行の台帳をハッシュでつないだ図。${broken + 1}行目で、保存されたハッシュと計算し直したハッシュが合わない`}
+  aria-label={`${ledger.length}行の台帳をハッシュで連結した図。${broken + 1}行目で保存値と再計算したハッシュが一致しない`}
 >
   {links.map((l) => (
     <g class={`ex-link is-${l.state}`}>
@@ -67,7 +67,7 @@ const links = blocks.slice(1).map((to, i) => {
     </g>
   ))}
   <text class="ex-block-again" x={blocks[broken].x + boxW - 24} y={blocks[broken].y + boxH + 24} text-anchor="end">
-    計算し直すと {blocks[broken].again}
+    再計算すると {blocks[broken].again}
   </text>
 </svg>
 <div class="ex-legend">

@@ -26,9 +26,9 @@ export const calibrationDemo: DemoDef = {
       high: 4,
       step: "0.1",
       unit: "倍",
-      note: "1が本当の確率です。1より大きいと過信した予測、小さいと控えめすぎる予測になります。",
+      note: "1.0が本当の確率です。1より大きいと過信した予測、小さいと控えめすぎる予測になります。",
     },
-    { name: "races", label: "レース数（補正用と評価用、それぞれ）", type: "integer", default: "2000", low: 50, high: 5000, unit: "R" },
+    { name: "races", label: "レース数（補正用・評価用の各件数）", type: "integer", default: "2000", low: 50, high: 5000, unit: "R" },
     { name: "runners", label: "1レースの頭数", type: "integer", default: "12", low: 4, high: 18, unit: "頭" },
     { name: "groups", label: "グループ数（信頼度図の分割数）", type: "integer", default: "10", low: 4, high: 20, unit: "組" },
     { name: "seed", label: "乱数シード", type: "integer", default: "1", low: 0, high: 1_000_000 },
@@ -54,7 +54,7 @@ export const calibrationDemo: DemoDef = {
         fact("ログ損失（補正後）", loss[1], "f4", "評価用レースで計算", loss[1] <= loss[0] ? "ok" : "bad"),
         fact("Brierスコア", brierScore(test, beta), "f4", `補正前は ${formatNumber(brierScore(test), 4)}`),
         fact("予測と実際の差（補正前）", error[0], "p", "グループごとの差の平均（ECE）"),
-        fact("予測と実際の差（補正後）", error[1], "p", "0にはなりません（本文を参照）"),
+        fact("予測と実際の差（補正後）", error[1], "p", "有限標本のため0にはなりません（本文を参照）"),
       ],
       [
         table(

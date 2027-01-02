@@ -28,13 +28,13 @@ const [px, py] = [X(top.before), Y(top.observed)];
 
 <p class="ex-figure">
   <strong class="is-coral">{(100 * top.before).toFixed(0)}<small>%</small></strong>
-  <span>と予測した馬の、実際の勝率は {(100 * top.observed).toFixed(0)}%</span>
+  <span>と予測した馬の実際の勝率は {(100 * top.observed).toFixed(0)}%</span>
 </p>
 <svg
   class="ex-svg-3d"
   viewBox={`0 0 ${w} ${h}`}
   role="img"
-  aria-label={`予測した確率と実際の勝率。補正前は、${(100 * top.before).toFixed(1)}%の予測に対して実際は${(100 * top.observed).toFixed(1)}%。補正後は、ほぼ一致する`}
+  aria-label={`予測した確率と実際の勝率。補正前は${(100 * top.before).toFixed(1)}%の予測に対して実際は${(100 * top.observed).toFixed(1)}%、補正後はほぼ一致する`}
 >
   <path class="svg-depth-wall" d={`M${padL} ${padT}L${padL + dx} ${padT + dy}V${yBot + dy}L${padL} ${yBot}Z`} />
   <path class="svg-depth-wall" d={`M${padL} ${yBot}L${padL + dx} ${yBot + dy}H${xRight + dx}L${xRight} ${yBot}Z`} />
@@ -66,6 +66,6 @@ const [px, py] = [X(top.before), Y(top.observed)];
 <div class="ex-legend">
   <span><i class="is-bad"></i>補正前</span>
   <span><i class="is-shared"></i>補正後</span>
-  <span>斜めの線：予測と実際が同じ</span>
+  <span>対角線：予測と実際が一致</span>
 </div>
 <p class="ex-caption">過信した（極端に振れた）予測の例です。合成した2万レースの馬を予測の低い順に10グループに分け、各グループの平均を並べています。</p>

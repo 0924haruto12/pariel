@@ -192,7 +192,7 @@ export function tamperCases(): TamperRow[] {
     ["行の中身だけを書き換える", "edit"],
     ["途中の行を削除する", "drop"],
     ["行の順番を入れ替える", "swap"],
-    ["書き換えて後ろのハッシュも再計算する", "rehash"],
+    ["書き換えて後続のハッシュも再計算する", "rehash"],
     ["末尾の行を削除する", "tail"],
   ];
   return cases.map(([label, how]) => {

@@ -91,7 +91,7 @@ export const roiCiTool: ToolDef = {
       (a, b) => b - a,
     );
     if (paid.length > n) {
-      throw new BadInputError("的中した点数が、買った点数より多くなっています。");
+      throw new BadInputError("的中した点数が買った点数より多くなっています。");
     }
     if (paid.length * draws > MAX_WEIGHTS) {
       throw new BadInputError(
@@ -132,7 +132,7 @@ export const roiCiTool: ToolDef = {
       const removed = paid.slice(0, k).reduce((s, v) => s + v, 0);
       const rest = totalPaid - removed;
       return [
-        k === 0 ? "全部" : `大きいほうから${k}本を除く`,
+        k === 0 ? "すべて" : `高額の上位${k}本を除く`,
         rest / (100 * (n - k)),
         totalPaid > 0 ? removed / totalPaid : 0,
       ];
@@ -161,10 +161,10 @@ export const roiCiTool: ToolDef = {
           "s",
           "パーセンタイル法",
         ),
-        fact("100%を超えた割合", over, "p", "リサンプリングした回収率のうち"),
+        fact("100%を超えた割合", over, "p", "全リサンプリング試行のうちの割合"),
         fact("歪度 γ₁", skewness, "f3", "正なら右側の裾が長い"),
         fact("超過尖度 γ₂", excessKurtosis, "f3", "正規分布は0、正なら裾が厚い"),
-        fact("払戻しの集中度 HHI", hhi, "f3", `実質の的中数 1/HHI = ${hhi > 0 ? formatNumber(1 / hhi, 1) : "—"}`),
+        fact("払戻しの集中度 HHI", hhi, "f3", `実質的な的中数 1/HHI = ${hhi > 0 ? formatNumber(1 / hhi, 1) : "—"}`),
       ],
       [
         table(
@@ -174,7 +174,7 @@ export const roiCiTool: ToolDef = {
             ["除いた払戻しの割合", "p"],
           ],
           depRows,
-          "大きな当たりへの依存度",
+          "高額的中への依存度",
         ),
         table(
           [
@@ -207,7 +207,7 @@ export const roiCiTool: ToolDef = {
       [
         `リサンプリング回数は ${formatNumber(draws, 0)}回です。`,
         "的中数が20本未満では信頼区間が実際より狭く出ます。",
-        "「除いた場合」の表は高額の当たりがなかった場合の回収率です。",
+        "「高額的中への依存度」の表は、高額の当たりがなかった場合の回収率を示しています。",
       ],
     );
   },

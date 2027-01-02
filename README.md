@@ -28,8 +28,8 @@
 
 - **ブラウザ内で計算:** 計算のためにサーバーと通信することはなく、外部データも取得しません。入力値はページのURLにも反映されます。馬券購入や自動投票の機能はありません。
 - **結果の照合:** 予測システムのPython版で計算した288個の値とRust版の結果を相対誤差 `1e-9` 以内で比較し、Rust版（WASM）とTypeScript版の結果の差が `1e-9` 以内であることも確かめています。
-- **コードの抜粋:** サイトに載せるRustとTypeScriptのコードはビルドのたびにこのリポジトリのソースから抜き出しており、アンカーが見つからない場合はビルドを失敗させます。
-- **ノートの数値:** 技術ノートの表と図の数値は `src/lib/noteExperiments.ts` と `src/lib/experiments/` の実験をビルド時に再計算して差し込んでいます。本文の結論と計算結果の整合は `tests/` の `noteExperiments` と `*Note` テストで検証しています。所要時間のみ、計測日と環境を添えた固定値です。
+- **コードの抜粋:** サイトに載せるRustとTypeScriptのコードはビルドのたびにこのリポジトリのソースから抜き出しており、アンカーが見つからない場合はビルドをエラーで停止させます。
+- **ノートの数値:** 技術ノートの表と図の数値は `src/lib/noteExperiments.ts` と `src/lib/experiments/` の実験をビルド時に再計算して差し込んでいます。本文の結論と計算結果の整合性は `tests/` の `noteExperiments` と `*Note` テストで検証しています。所要時間のみ、計測日と環境を添えた固定値です。
 - **再現性:** 乱数のシードは固定しているため（ツールは `SplitMix64`、ノートの実験は主に `sfc32`）、同じ入力なら同じ結果になります。
 
 ## Architecture
@@ -63,7 +63,7 @@
 | # | Note | Path | Focus |
 |---|---|---|---|
 | 01 | 時系列リークの防止 | `/notes/no-future-leak/` | リーク量の理論式と実験・欠損フラグからの混入・結果を書き換えるテスト |
-| 02 | Python と Rust の数値照合 | `/notes/python-to-rust/` | 許容誤差の設計・加算順序・桁落ち・丸め規則と表記・乱数・照合デモ |
+| 02 | PythonとRustの数値照合 | `/notes/python-to-rust/` | 許容誤差の設計・加算順序・桁落ち・丸め規則と表記・乱数・照合デモ |
 | 03 | 多重検定と逐次検定 | `/notes/luck-or-skill/` | 必要点数・開催日ブートストラップ・最高値の期待値・途中確認の影響・SPRT |
 | 04 | 控除率の除去と資金配分 | `/notes/odds-to-allocation/` | 控除率除去の4手法・Harville・ケリー基準・射影勾配法・推定誤差・CVaR |
 | 05 | 条件付きロジットとニュートン法 | `/notes/conditional-logit/` | 勾配とヘッセ行列・オーバーフロー対策・勾配降下法との比較・直線探索・標準誤差・市場確率との統合 |
@@ -78,7 +78,7 @@
 | Tool | Path | Algorithm | Source |
 |---|---|---|---|
 | 条件付きロジットの最尤推定 | `/tools/conditional-logit/` | Analytic gradient & 3×3 Hessian, LM-damped Newton, Armijo + ULP fallback | [`optim.rs`](./crates/pariel-core/src/optim.rs) |
-| 同時的中を考えた資金配分 | `/tools/portfolio-cvar/` | Harville $O(N^3)$ joint hit enumeration + SPG on CRRA utility with an estimation-error penalty, 95% CVaR | [`portfolio.rs`](./crates/pariel-core/src/portfolio.rs) |
+| 同時的中を考慮した資金配分 | `/tools/portfolio-cvar/` | Harville $O(N^3)$ joint hit enumeration + SPG on CRRA utility with an estimation-error penalty, 95% CVaR | [`portfolio.rs`](./crates/pariel-core/src/portfolio.rs) |
 | オッズから控除率を除く4つの方法 | `/tools/devig/` | Proportional / Power / Shin (1993) / Odds Ratio bisection + KL / TV metrics | [`devig.rs`](./crates/pariel-core/src/devig.rs) |
 
 #### 統計検証・リーク解析

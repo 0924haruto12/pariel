@@ -94,11 +94,11 @@ function parseFiniteFloat(raw: string): number {
 function positive(token: string, what: string, line: string): number {
   const match = POS_RE.exec(token);
   if (!match) {
-    throw new BadInputError(`${what}を読めません：「${line.trim().slice(0, 40)}」`);
+    throw new BadInputError(`${what}を読み取れません：「${line.trim().slice(0, 40)}」`);
   }
   const value = Number(match[1]);
   if (!Number.isFinite(value) || value <= 0) {
-    throw new BadInputError(`${what}を読めません：「${line.trim().slice(0, 40)}」`);
+    throw new BadInputError(`${what}を読み取れません：「${line.trim().slice(0, 40)}」`);
   }
   return value;
 }
@@ -115,15 +115,15 @@ export function numbers(
     const cleaned = token.replace(/[%倍円]+$/, "");
     const value = parseFiniteFloat(cleaned);
     if (!Number.isFinite(value)) {
-      throw new BadInputError(`${what}を読めません：「${token.slice(0, 20)}」`);
+      throw new BadInputError(`${what}を読み取れません：「${token.slice(0, 20)}」`);
     }
     if ((low !== null && value < low) || (high !== null && value > high)) {
-      throw new BadInputError(`${what}が範囲の外です：「${token.slice(0, 20)}」`);
+      throw new BadInputError(`${what}が許容範囲外です：「${token.slice(0, 20)}」`);
     }
     found.push(value);
   }
   if (found.length === 0) {
-    throw new BadInputError(`${what}を1つ以上入れてください。`);
+    throw new BadInputError(`${what}を1つ以上入力してください。`);
   }
   return found;
 }
@@ -143,17 +143,17 @@ export function readRunners(raw: string, needChance: boolean): RunnerInput[] {
     }
     if (parts.length < 2) {
       throw new BadInputError(
-        `馬番とオッズを並べてください：「${line.trim().slice(0, 40)}」`,
+        `馬番とオッズを並べて入力してください：「${line.trim().slice(0, 40)}」`,
       );
     }
     const no = positive(parts[0], "馬番", line);
     const odds = positive(parts[1], "オッズ", line);
     if (!Number.isInteger(no) || no < 1 || no > 28) {
-      throw new BadInputError(`馬番を読めません：「${line.trim().slice(0, 40)}」`);
+      throw new BadInputError(`馬番を読み取れません：「${line.trim().slice(0, 40)}」`);
     }
     if (odds < 1) {
       throw new BadInputError(
-        `オッズは1.0倍以上で入れてください：「${line.trim().slice(0, 40)}」`,
+        `オッズは1.0倍以上で入力してください：「${line.trim().slice(0, 40)}」`,
       );
     }
     const chance = parts.length > 2 ? positive(parts[2], "勝率", line) / 100 : null;
@@ -162,16 +162,16 @@ export function readRunners(raw: string, needChance: boolean): RunnerInput[] {
   }
 
   if (found.length < 2) {
-    throw new BadInputError("出走馬を2頭以上入れてください。");
+    throw new BadInputError("出走馬を2頭以上入力してください。");
   }
   if (found.length > 28 || new Set(found.map((r) => r.no)).size !== found.length) {
-    throw new BadInputError("同じ馬番が2回あるか、頭数が多すぎます。");
+    throw new BadInputError("馬番が重複しているか、頭数が上限（28頭）を超えています。");
   }
   if ((typed !== 0 && typed !== found.length) || (needChance && typed === 0)) {
     throw new BadInputError(
       needChance
-        ? "勝率は、全部の馬に入れてください。"
-        : "勝率は、全部の馬に入れるか、全部省いてください。",
+        ? "勝率はすべての馬に入力してください。"
+        : "勝率はすべての馬に入力するか、すべて省略してください。",
     );
   }
 
@@ -183,7 +183,7 @@ export function readRunners(raw: string, needChance: boolean): RunnerInput[] {
     typed > 0 ? found.reduce((sum, r) => sum + (r.p ?? 0), 0) : 1.0;
   if (typed > 0 && (probTotal < 0.8 || probTotal > 1.2)) {
     throw new BadInputError(
-      `勝率の合計が ${Math.round(100 * probTotal)}% です。全部の馬の合計が100%になるように入れてください。`,
+      `勝率の合計が ${Math.round(100 * probTotal)}% です。全頭の合計が100%前後（80〜120%）になるよう入力してください。`,
     );
   }
 
@@ -207,7 +207,7 @@ export function readTickets(raw: string, needOdds = true): TicketInput[] {
     const kind = KIND_WORDS[parts[0]];
     if (!kind || parts.length < (needOdds ? 3 : 2)) {
       throw new BadInputError(
-        `「券種 組み合わせ${needOdds ? " オッズ" : ""} 金額」の順に入れてください：「${line.trim().slice(0, 40)}」`,
+        `「券種 組み合わせ${needOdds ? " オッズ" : ""} 金額」の順で入力してください：「${line.trim().slice(0, 40)}」`,
       );
     }
     const matches = parts[1].match(DIGITS_RE) ?? [];
@@ -221,14 +221,14 @@ export function readTickets(raw: string, needOdds = true): TicketInput[] {
       horses.some((h) => h > maxNo)
     ) {
       throw new BadInputError(
-        `組み合わせを読めません：「${line.trim().slice(0, 40)}」`,
+        `組み合わせを読み取れません：「${line.trim().slice(0, 40)}」`,
       );
     }
     horses = ORDERED.has(kind) ? horses : [...horses].sort((a, b) => a - b);
     const odds = needOdds ? positive(parts[2], "オッズ", line) : 1.0;
     if (needOdds && odds < 1) {
       throw new BadInputError(
-        `オッズは1.0倍以上で入れてください：「${line.trim().slice(0, 40)}」`,
+        `オッズは1.0倍以上で入力してください：「${line.trim().slice(0, 40)}」`,
       );
     }
     const moneyParts = parts.slice(needOdds ? 3 : 2);
@@ -237,7 +237,7 @@ export function readTickets(raw: string, needOdds = true): TicketInput[] {
     found.push({ kind, horses, odds, stake });
   }
   if (found.length === 0) {
-    throw new BadInputError("買い目を1つ以上入れてください。");
+    throw new BadInputError("買い目を1つ以上入力してください。");
   }
   if (found.length > 400) {
     throw new BadInputError("買い目は400点までにしてください。");
@@ -254,7 +254,7 @@ function readNumberValue(raw: string, spec: NumberFieldSpec): number {
   const cleaned = normalizeText(raw).replaceAll(",", "").trim().replace(/%$/, "");
   const value = parseFiniteFloat(cleaned);
   if (!Number.isFinite(value)) {
-    throw new BadInputError(`「${spec.label}」は数字で入れてください。`);
+    throw new BadInputError(`「${spec.label}」は数値で入力してください。`);
   }
   const unit = spec.unit ?? "";
   if (spec.low !== undefined && value < spec.low) {
@@ -283,7 +283,7 @@ export function readField(
   if (!raw) {
     if (spec.optional) return null;
     if (spec.type !== "choice") {
-      throw new BadInputError(`「${spec.label}」を入れてください。`);
+      throw new BadInputError(`「${spec.label}」を入力してください。`);
     }
   }
   if (spec.type === "number") {
@@ -295,7 +295,7 @@ export function readField(
   if (spec.type === "integer") {
     const value = readNumberValue(raw, spec);
     if (!Number.isInteger(value)) {
-      throw new BadInputError(`「${spec.label}」は整数で入れてください。`);
+      throw new BadInputError(`「${spec.label}」は整数で入力してください。`);
     }
     return value;
   }
@@ -303,7 +303,7 @@ export function readField(
     const allowed = new Set(spec.options.map(([value]) => value));
     const chosen = raw || spec.default;
     if (!allowed.has(chosen)) {
-      throw new BadInputError(`「${spec.label}」の選び方が正しくありません。`);
+      throw new BadInputError(`「${spec.label}」の選択値が正しくありません。`);
     }
     return chosen;
   }

@@ -11,7 +11,7 @@ export interface Entry {
 /** 最初の行の「1つ前」に使う、決まった値。 */
 export const GENESIS = "0".repeat(64);
 
-/** 項目ごとに、UTF-8での長さを先に書いてつなぐ。項目の切れ目がずれても、同じ文字列にならない。 */
+/** 各項目の先頭にUTF-8のバイト長を付けて連結する。境界がずれても同じ文字列にならない。 */
 export function encode(fields: string[]): string {
   return fields.map((f) => `${new TextEncoder().encode(f).length}:${f}`).join("");
 }
@@ -73,7 +73,7 @@ export function tamper(ledger: Entry[], how: Tamper, at: number): Entry[] {
 
 const ODDS_FIELD = 4;
 
-/** デモと実験に使う、作り物の8件の判断。 */
+/** デモと実験に使う、サンプルの8件の判断。 */
 export const SAMPLE_ROWS: string[][] = [
   ["2026-12-26T01:05:00Z", "1R", "3番", "0.21", "5.6", "選ぶ"],
   ["2026-12-26T01:35:00Z", "2R", "7番", "0.09", "8.8", "見送る"],
