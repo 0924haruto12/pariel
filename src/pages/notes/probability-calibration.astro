@@ -82,7 +82,7 @@ const edge = blend[1].loss - both.loss;
       note="ログ損失とBrierスコアは小さいほど良好です。"
     />
     <p>
-      上3つの予測は順位が同一のため的中率も一致していますが、極端な予測は予測1位に平均 {percent(over.claimed)} を割り当てており、実際の勝率 {percent(over.hit)} から大きく乖離しています。一方でログ損失とBrierスコアはいずれも真の確率で最小値を取りました。
+      最初の3つの予測は順位が同一のため的中率も一致していますが、極端な予測は予測1位に平均 {percent(over.claimed)} を割り当てており、実際の勝率 {percent(over.hit)} から大きく乖離しています。一方でログ損失とBrierスコアはいずれも真の確率で最小値を取りました。
     </p>
   </section>
 
@@ -104,7 +104,7 @@ const edge = blend[1].loss - both.loss;
     </p>
     <Tex block tex={String.raw`\mathbb E[\ln W]=\bigl(\text{市場のログ損失}\bigr)-\bigl(\text{予測のログ損失}\bigr)+\ln(1-t)`} />
     <p>
-      控除率20%だと最後の項は {formatNumber(Math.log(0.8), 3)} になるため、全頭に賭けて増やすにはログ損失で市場を1レースあたり {formatNumber(-Math.log(0.8), 3)} 以上も上回らなければなりません。<a href="/notes/conditional-logit/#market">ノート05の合成例</a>で市場に自前モデルを足した際の改善幅が {formatNumber(edge, 3)} だったことを考えると、全頭買いではなく有利な馬に絞る必要がある理由が見えてきます。
+      控除率20%だと最後の項は {formatNumber(Math.log(0.8), 3)} になるため、全頭に賭けて資金を増やすにはログ損失で市場を1レースあたり {formatNumber(-Math.log(0.8), 3)} 以上も上回らなければなりません。<a href="/notes/conditional-logit/#market">ノート05の合成例</a>で市場に自前モデルを足した際の改善幅が {formatNumber(edge, 3)} だったことを考えると、全頭買いではなく有利な馬に絞る必要がある理由が見えてきます。
     </p>
     <p>
       ただし確率を0とした馬が勝つとログ損失は無限大に発散します。二乗誤差に基づくBrierスコアなら上限が2で極端な外れ値に強い反面、人気薄の確率が2倍ずれても値がほとんど動かないという弱点があります。
@@ -131,7 +131,7 @@ const edge = blend[1].loss - both.loss;
     </p>
     <Snippet code={bins} lang="typescript" source="PARIEL：頭数が同じになるように分ける" href={href} file={file} />
     <p>
-      確率幅を10%刻みで区切るやり方だと、大半の馬が10%未満に集中する競馬データでは高確率側のビンがスカスカになります。ここでは等頻度分割で全グループの頭数を揃えました。
+      確率幅を10%刻みで区切るやり方だと、大半の馬が10%未満に集中する競馬データでは高確率側のビンはデータ数が極端に少なくなります。ここでは等頻度分割で全グループの頭数を揃えました。
     </p>
   </section>
 
@@ -166,7 +166,7 @@ const edge = blend[1].loss - both.loss;
     </p>
     <Snippet code={fit} lang="typescript" source="PARIEL：倍率をニュートン法で求める" href={href} file={file} />
     <p>
-      極端さを1.6倍にした予測へ適用すると <Tex tex={String.raw`\beta`} /> は {formatNumber(example.beta, 3)}（理論値は 1/1.6 = 0.625）となり、ログ損失は {formatNumber(example.loss[0], 4)} から {formatNumber(example.loss[1], 4)} へ、ECEも {percent(example.error[0], 2)} から {percent(example.error[1], 2)} へ改善しました。
+      スコアを1.6倍に広げた予測へ適用すると <Tex tex={String.raw`\beta`} /> は {formatNumber(example.beta, 3)}（理論値は 1/1.6 = 0.625）となり、ログ損失は {formatNumber(example.loss[0], 4)} から {formatNumber(example.loss[1], 4)} へ、ECEも {percent(example.error[0], 2)} から {percent(example.error[1], 2)} へ改善しました。
     </p>
   </section>
 
@@ -202,12 +202,12 @@ const edge = blend[1].loss - both.loss;
       note={`片側5%、検出力80%で算出。1レースの損失そのものの標準偏差は ${formatNumber(paired[0].single, 3)} です。`}
     />
     <p>
-      差が微小なほど同一レースで比べる効果は大きく、1.1倍の違いなら必要なレース数が {formatNumber(paired[0].needSeparate / paired[0].needPaired, 0)} 分の1まで減ります。別期間で測った値どうしを見比べても小さな改善は見抜けないため、差の標準誤差は<a href="/notes/luck-or-skill/#code">開催日単位のリサンプリング</a>で算出します。
+      差が微小なほど同一レースで比べる効果は大きく、倍率の差が1.1倍と小さい場合、必要なレース数は {formatNumber(paired[0].needSeparate / paired[0].needPaired, 0)} 分の1まで減ります。別期間で測った値どうしを見比べても小さな改善は見抜けないため、差の標準誤差は<a href="/notes/luck-or-skill/#code">開催日単位のリサンプリング</a>で算出します。
     </p>
   </section>
 
   <section id="selection" class="case-section">
-    <h2>選んだ馬ではずれが出る</h2>
+    <h2>選んだ馬では確率がずれる</h2>
     <p>
       全体として確率が合っていても、一部を抽出した瞬間に較正が崩れることがあります。期待値の高い馬を選ぶ行為は「自分の確率が市場より高い馬」を拾うことに等しいため、市場が織り込んでいて自前モデルが知らない事情があるほど、過大評価した馬ばかりを選んでしまいます。
     </p>
@@ -236,7 +236,7 @@ const edge = blend[1].loss - both.loss;
       note="市場確率も入れたモデルの結果を係数の小さい順に並べています。"
     />
     <p>
-      自前スコアの係数が大きめに推定されたときほど市場との違いを強く主張するため、買う馬が増えて予測回収率も上がる一方、実際の回収率は低下します。係数 {formatNumber(lowest.own, 2)} では実際が予測を上回り、{formatNumber(highest.own, 2)} では逆転しました。つまり差の向きは主に係数の推定誤差で決まっており、1回の学習で出た期待値はこれくらい動く前提で扱う必要があります。
+      自前スコアの係数が大きめに推定されたときほど市場との違いを強く主張するため、買う馬が増えて予測回収率も上がる一方、実際の回収率は低下します。係数 {formatNumber(lowest.own, 2)} では実際が予測を上回り、{formatNumber(highest.own, 2)} では逆転しました。つまり差の向きは主に係数の推定誤差で決まっており、1回の学習で出た期待値はこの程度はぶれる前提で扱う必要があります。
     </p>
     <p>
       こうした理由から、較正の確認は全体集計だけでなく、実際に購入判断した対象だけに絞っても行います。

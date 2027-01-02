@@ -48,7 +48,7 @@ const jp: Record<string, string> = {
     <h2>要点</h2>
     <ul class="note-points">
       <li>8つの計算をまとめたバイナリは {kb(wasm.size)}、Brotli圧縮後は {kb(wasm.brotli)} です。最適化設定を見直しデバッグ用の関数名情報を削る前は 208.3KB ありました。</li>
-      <li>最初の計測で乱数計算がTypeScriptの70倍速く見えたのは、TypeScript側の実装のせいでした。書き直すと差は {formatNumber(paths.ts / paths.wasm, 1)} 倍まで縮まりました。</li>
+      <li>最初の計測で乱数計算がTypeScriptの70倍速く見えたのは、TypeScript側の実装方法に原因がありました。書き直すと差は {formatNumber(paths.ts / paths.wasm, 1)} 倍まで縮まりました。</li>
       <li>{MEASURED.length}個のうち{slower.length}個はTypeScriptのほうが高速です。どちらもべき乗計算を多用する処理でした。</li>
       <li>WASMを読み込めない環境ではTypeScript版へ切り替わります。{values}個の値のうち{same}個が完全一致し、残りの差も {scientific(Math.max(...engines.map((r) => r.gap)))} 以下に収まっています。</li>
     </ul>
@@ -72,7 +72,7 @@ const jp: Record<string, string> = {
     <Snippet code={exported} lang="rust" source="pariel-core：エクスポート関数" {...link("crates/pariel-core/src/wasm.rs")} />
     <Snippet code={target} lang="toml" source="pariel-core：WASMビルド時だけ使う依存クレート" {...link("crates/pariel-core/Cargo.toml")} />
     <p>
-      バインディング用の <code>wasm-bindgen</code> はWASMターゲットでビルドするときだけ有効になります。計算のテストは通常のRustバイナリとして走るためブラウザが要らず、デバッガーやプロファイラもそのまま使えます。
+      バインディング用の <code>wasm-bindgen</code> はWASMターゲットでビルドするときだけ有効になります。計算のテストは通常のRustバイナリとして走るためブラウザが不要で、デバッガーやプロファイラもそのまま使えます。
     </p>
   </section>
 
@@ -99,7 +99,7 @@ const jp: Record<string, string> = {
       WASMの線形メモリは不足すると自動で拡張されますが、使い終わっても縮小しません。32ビット浮動小数点数を約200万個（8MB）返す計算を実行したところ、メモリサイズは {mb(memory.before)} から {mb(memory.after)} へ増え、領域を解放したあとも {mb(memory.after)} のままでした。
     </p>
     <p>
-      拡張時にはもう1つ厄介な仕様があります。それ以前にメモリを参照していたTypedArrayがすべて切り離されて（detached）無効になる点です。計算前に確保していた {formatNumber(memory.before, 0)} バイトの配列は、拡張後に長さが {memory.oldLength} へ変わり、エラーが出ないまま要素を読むと <code>undefined</code> が返ります。先のグルーコードが戻り値の読み出し時にビューを作り直し、すぐ <code>slice</code> でコピーしているのはそのためです。
+      拡張時にはもう1つ厄介な仕様があります。それ以前にメモリを参照していたTypedArrayがすべて切り離されて（detached）無効になる点です。計算前に確保していた {formatNumber(memory.before, 0)} バイトの配列は、拡張後に長さが {memory.oldLength} へ変わり、エラーも出ず、要素を読むと <code>undefined</code> が返ります。先のグルーコードが戻り値の読み出し時にビューを作り直し、すぐ <code>slice</code> でコピーしているのはそのためです。
     </p>
   </section>
 
@@ -122,7 +122,7 @@ const jp: Record<string, string> = {
       全体の{percent(code.size / wasm.size, 0)}は関数本体です。以前のバイナリには別に68.7KBの <code>name</code> セクション（全体の3分の1）が含まれていましたが、スタックトレース表示用のデバッグ関数名情報で実行時には不要なため、配信版から削りました。
     </p>
     <p>
-      最適化レベルも比較しました。当初はサイズ優先（<code>s</code>）にしていたものの、速度優先（<code>3</code>）へ変えてもファイル増加は3%に収まります。
+      最適化レベルも比較しました。当初はサイズ優先（<code>s</code>）にしていたものの、速度優先（<code>3</code>）へ変えてもファイルサイズの増加は3%に収まります。
     </p>
     <NoteTable
       caption="最適化レベルとサイズ・所要時間"
@@ -160,14 +160,14 @@ const jp: Record<string, string> = {
       note="CSP（Content Security Policy）は、ページ内で実行を許可するスクリプト種別をサーバーがブラウザへ伝える仕組みです。"
     />
     <p>
-      MIMEタイプが正しく設定されていれば、ブラウザは受信と並行してコンパイルを進めます（<code>instantiateStreaming</code>）。誤設定でも一応動くため見落としがちなので注意が必要です。ファイル名には内容ハッシュを埋め込み、キャッシュ有効期限を1年間に指定しているため、更新時に古いファイルが残る心配もありません。
+      MIMEタイプが正しく設定されていれば、ブラウザは受信と並行してコンパイルを進めます（<code>instantiateStreaming</code>）。誤設定でも一見問題なく動くため、見落としやすい点に注意が必要です。ファイル名には内容ハッシュを埋め込み、キャッシュ有効期限を1年間に指定しているため、更新時に古いファイルが残る心配もありません。
     </p>
   </section>
 
   <section id="same" class="case-section">
     <h2>2つの実装の結果をそろえる</h2>
     <p>
-      初期表示はTypeScript、読み込み後はWASMへ切り替わるため、値が異なると画面上の数字が途中で変わってしまいます。そこで7ツールすべての初期入力を両実装で実行し、1項目ずつ比較しています。
+      初期表示はTypeScript、読み込み後はWASMへ切り替わるため、値が異なると画面上の数字が途中で変わってしまいます。そこで7つのツールすべての初期入力を両実装で実行し、1項目ずつ比較しています。
     </p>
     <NoteTable
       caption="WASMとTypeScriptの結果の差"
@@ -194,7 +194,7 @@ const jp: Record<string, string> = {
     <p>
       速度比は処理によって大きく異なります。1倍を下回る2つ（控除率の除去・最高値の期待値）はいずれもべき乗計算が支配的です。べき乗単体で測るとWASMが1回30ナノ秒、JavaScriptが10ナノ秒とブラウザの数学関数のほうが高速だったため、WASMへ移してもメリットが出ませんでした。
     </p>
-    <h3>70倍の差は整数の書き方が原因だった</h3>
+    <h3>70倍の差は64ビット整数の実装が原因だった</h3>
     <p>
       当初の計測では損益経路のシミュレーションで70倍もの差がついていましたが、原因はTypeScript側の実装にありました。乱数生成器（SplitMix64）は64ビット整数の乗算を必要とするため、53ビット精度しかない通常の数値ではなく <code>BigInt</code> で書いていたのです。<code>BigInt</code> は任意精度整数であり、演算のたびに新しいオブジェクトが確保されます。
     </p>
@@ -213,21 +213,21 @@ const jp: Record<string, string> = {
       note="3パターンとも生成される乱数列はビット単位で完全一致します。"
     />
     <p>
-      なお残った差は、WASMが64ビット乗算を1命令で処理できる点によるものです。言語間のベンチマークでは、まず遅い側の実装に無駄がないかを確認しないと、アルゴリズムや型の違いを言語性能の差と誤認してしまいます。
+      なお残った差は、WASMが64ビット乗算を1命令で実行できることによるものです。言語間のベンチマークでは、まず遅い側の実装に無駄がないかを確認しないと、アルゴリズムや型の違いを言語性能の差と誤認してしまいます。
     </p>
   </section>
 
   <section id="errors" class="case-section">
     <h2>エラーの扱い</h2>
     <p>
-      Rust側が配列境界外アクセスなどでパニックすると、WASMでは <code>RuntimeError: unreachable</code> が発生します。バイナリ削減のためパニック時のエラーメッセージは省いているので、JavaScript側から見てもどの入力値が原因だったか分かりません。
+      Rust側で配列の範囲外アクセスなどによりパニックが起きると、WASMでは <code>RuntimeError: unreachable</code> が発生します。バイナリ削減のためパニック時のエラーメッセージは省いているので、JavaScript側から見てもどの入力値が原因だったか分かりません。
     </p>
     <p>
       そのため計算の冒頭で入力範囲を検証し、範囲外なら空配列を返す契約にしています。
     </p>
     <Snippet code={guard} lang="rust" source="pariel-core：入力値の検証" {...link("crates/pariel-core/src/optim.rs")} />
     <p>
-      JavaScript側では空配列を受け取ったら入力見直しを促すメッセージを表示します。フォーム入力やURLクエリの段階でも検証していますが、複数項目の組み合わせによるエッジケースを完全に防ぎきれない場合に備え、Rust側にもガードを置いています。
+      JavaScript側では空配列を受け取ったら入力の見直しを促すメッセージを表示します。フォーム入力やURLクエリの段階でも検証していますが、複数項目の組み合わせによるエッジケースを完全に防ぎきれない場合に備え、Rust側にもガードを置いています。
     </p>
   </section>
 
@@ -245,7 +245,7 @@ const jp: Record<string, string> = {
       <li><strong>数秒以上かかる重い計算</strong>メインスレッド上で走らせると画面操作が止まります。このサイトの初期入力はいずれも数十ミリ秒で終わりますが、長時間の計算なら Web Worker へ逃がす必要があります。</li>
       <li><strong>秘匿したいデータやモデル</strong>配信する <code>.wasm</code> ファイルは誰でもダウンロードして解析できます。公開できないロジックはサーバー側に置くべきです。</li>
       <li><strong>DOM操作が中心の処理</strong>WASMからUI要素を書き換えるには都度JavaScript側を呼ぶ必要があり、計算量が軽ければ移植する利点がほとんどありません。</li>
-      <li><strong>2実装の保守コストを負えない場合</strong>フォールバック用のTypeScript版を持つと修正が常に2か所必要になります。自動テストで差分を即座に検出できる体制がないと維持が難しくなります。</li>
+      <li><strong>2つの実装を維持するコストを負えない場合</strong>フォールバック用のTypeScript版を持つと修正が常に2か所必要になります。自動テストで差分を即座に検出できる体制がないと維持が難しくなります。</li>
     </ul>
   </section>
 

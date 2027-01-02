@@ -16,13 +16,13 @@ export const NOTES: Note[] = [
     no: "01",
     title: "時系列リークの防止",
     summary:
-      "予測時点で分からない結果が特徴量に紛れ込まないよう、集計を前日までに限定する方法と、リークが起きた場合の影響を扱います。",
+      "予測時点で知り得ない結果が特徴量に紛れ込まないよう、集計を前日までに限定する方法と、リークが起きた場合の影響を解説します。",
     tools: ["leakage"],
   },
   {
     slug: "python-to-rust",
     no: "02",
-    title: "Python と Rust の数値照合",
+    title: "PythonとRustの数値照合",
     summary:
       `Python版で計算した${goldenValueCount()}個の値とRust版の結果を相対誤差 1e-9 以内で照合し、移植に伴う数値のずれを見つける手順です。`,
     tools: ["sprt"],
@@ -72,7 +72,7 @@ export const NOTES: Note[] = [
     no: "08",
     title: "RustをWebAssemblyにする",
     summary:
-      "Rustの計算処理をサーバーなしでブラウザ上に動かす方法です。バイナリの構造、値の受け渡し、実行速度、読み込み失敗時のフォールバックを検証します。",
+      "Rustの計算処理をサーバーなしでブラウザ上で動かす方法です。バイナリの構造、値の受け渡し、実行速度、読み込み失敗時のフォールバックを検証します。",
     tools: ["leakage", "conditional-logit", "portfolio-cvar"],
   },
 ];

@@ -41,7 +41,7 @@ const coreSnippets: Record<string, { code: string; source: string }> = {
     code:
       excerpt(optimRs, "fn solve_hessian_lm(", "return Some((step, lambda));") +
       "\n            }\n        }\n    }\n    None\n}",
-    source: "pariel-core：LM減衰を加えたNewton方向の計算",
+    source: "pariel-core：LM減衰を加えたニュートン方向の計算",
   },
   "portfolio-cvar": {
     code:
@@ -51,7 +51,7 @@ const coreSnippets: Record<string, { code: string; source: string }> = {
   },
   devig: {
     code: excerpt(devigRs, "let (z, shin) =", "(z_sol, scaled(") + "\n};",
-    source: "pariel-core：Shinの方法",
+    source: "pariel-core：Shin法",
   },
   leakage: {
     code:
@@ -64,7 +64,7 @@ const coreSnippets: Record<string, { code: string; source: string }> = {
   },
   "roi-ci": {
     code: excerpt(bootstrapRs, "fn poisson_one(", "k as f64") + "\n}",
-    source: "pariel-core：Poisson(1) の重みを作る関数",
+    source: "pariel-core：平均1のポアソン乱数",
   },
   "best-of-n": {
     code: excerpt(statsRs, "let expected = |k: u32|", "total * step") + "\n};",
@@ -127,7 +127,7 @@ const jsonLd = {
         </p>
       ) : (
         <p class="tool-origin">
-          PARIELのために新しく書いたツールです。Rust版とTypeScript版の結果の差が <code>1e-9</code> 以内であることを、テストで確かめています。
+          PARIELのために新しく書いたツールです。Rust版とTypeScript版の結果の差が <code>1e-9</code> 以内であることをテストで確かめています。
         </p>
       )}
       {notes.length > 0 && (
@@ -172,7 +172,7 @@ const jsonLd = {
     {snippet && rustFile && (
       <section class="case-section">
         <h2>実装のコア（Rust）</h2>
-        <p>ビルドのたびに、公開しているソースコードから抜き出しています。</p>
+        <p>ビルドのたびに公開中のソースコードから抜き出しています。</p>
         <Snippet
           code={snippet.code}
           lang="rust"

@@ -41,11 +41,11 @@ export const portfolioCvarTool: ToolDef = {
   category: "最適化・最尤推定",
   group: "optimization",
   algorithm: "射影勾配法（SPG）/ CVaR",
-  title: "同時的中を考えた資金配分",
+  title: "同時的中を考慮した資金配分",
   shortTitle: "資金配分の最適化",
   about:
     "3着までの着順をすべて数え上げ、同時に的中する買い目の組ごとに確率をまとめます。推定誤差のペナルティを付けた期待効用を、射影勾配法（SPG）で最大化する配分を求めます。",
-  seoTitle: "同時的中を考えた資金配分の最適化とCVaR（Rust / WASM）｜PARIEL",
+  seoTitle: "同時的中を考慮した資金配分の最適化とCVaR（Rust / WASM）｜PARIEL",
   seoDescription:
     "単勝・複勝・馬連・ワイド・馬単・三連複・三連単が同時に的中する確率を着順列挙で求め、推定誤差ペナルティ付きのCRRA/ケリー最適化で100円単位の配分とCVaRを計算します。",
   keywords: ["同時相関ケリー", "ポートフォリオ最適化", "CVaR", "SPG法", "CRRA", "ケリー基準"],
@@ -57,7 +57,7 @@ export const portfolioCvarTool: ToolDef = {
       need: true,
       rows: 8,
       default: DEFAULT_RUNNERS,
-      note: "1行に1頭：馬番 オッズ 勝率(%)。勝率の合計が100%前後になるよう全頭に入力します。",
+      note: "1行に1頭：馬番 オッズ 勝率(%)。全頭の勝率の合計が100%前後になるよう入力します。",
     },
     {
       name: "bets",
@@ -85,7 +85,7 @@ export const portfolioCvarTool: ToolDef = {
       high: 50,
       step: "0.5",
       unit: "%",
-      note: "資金に対する割合です。1点あたりの上限は投資上限の60%に設定されます。η=1 では、配分を半分にした後の金額にかかります。",
+      note: "資金に対する割合です。1点あたりの上限は投資上限の60%に設定されます。η=1 では配分を半分にした後の金額に上限が適用されます。",
     },
     {
       name: "errScale",
@@ -135,14 +135,14 @@ export const portfolioCvarTool: ToolDef = {
     ],
     specs: [
       {
-        label: "着順をまとめる",
+        label: "着順の集約",
         detail:
-          "N(N−1)(N−2) 通りの着順を、当たる買い目の組が同じものどうしで BTreeMap にまとめます。初期値の8頭では、336通りが11通りになります。",
+          "N(N−1)(N−2) 通りの着順を、的中する買い目の組が同じものどうしで BTreeMap に集約します。初期値の8頭では336通りが11通りになります。",
       },
       {
         label: "射影勾配法（SPG）",
         detail:
-          "ステップ幅は Barzilai-Borwein 法（α = sᵀs / sᵀy を 1e-4〜1e4 に制限）で決めます。投資上限を満たす範囲への射影は二分探索、更新の採否は Armijo 条件で判定します。",
+          "ステップ幅は Barzilai-Borwein 法（α = sᵀs / sᵀy を 1e-4〜1e4 に制限）で決めます。投資上限を満たす範囲への射影には二分探索を、更新の採否には Armijo 条件を使います。",
       },
       {
         label: "CVaR（期待ショートフォール）",
@@ -154,7 +154,7 @@ export const portfolioCvarTool: ToolDef = {
   run(parsed) {
     const runners = readRunners(String(parsed.runners ?? ""), true);
     if (runners.length < 3) {
-      throw new BadInputError("3頭以上のレースで計算します。");
+      throw new BadInputError("3頭以上のレースを入力してください。");
     }
     const tickets = readTickets(String(parsed.bets ?? ""), true);
     if (tickets.length > 50) {
@@ -175,15 +175,15 @@ export const portfolioCvarTool: ToolDef = {
         throw new BadInputError("枠連はこのツールでは計算できません。");
       }
       if (t.kind === "place" && runners.length < 5) {
-        throw new BadInputError("4頭以下のレースでは、複勝は発売されません。");
+        throw new BadInputError("複勝は5頭以上のレースで計算できます。");
       }
       if (t.kind === "wide" && runners.length < 4) {
-        throw new BadInputError("3頭以下のレースでは、ワイドは発売されません。");
+        throw new BadInputError("ワイドは4頭以上のレースで計算できます。");
       }
       for (const horseNo of t.horses) {
         if (!indexByNo.has(horseNo)) {
           throw new BadInputError(
-            `出走馬にいない馬番があります：${ticketName(t.kind, t.horses)}`,
+            `出走馬に含まれていない馬番があります：${ticketName(t.kind, t.horses)}`,
           );
         }
       }
@@ -259,7 +259,7 @@ export const portfolioCvarTool: ToolDef = {
     if (cost <= 0) {
       const bestEv = Math.max(...entries.map((e) => e.ev));
       return answer(
-        `この条件では、買わないのが最適です。期待値は最も高い買い目で ${formatNumber(100 * bestEv, 0)}% です。`,
+        `この条件では買わないのが最適です。最も期待値が高い買い目でも ${formatNumber(100 * bestEv, 0)}% にとどまります。`,
         [fact("最も高い期待値", bestEv, "r", "", "bad")],
         [
           table(
@@ -341,10 +341,10 @@ export const portfolioCvarTool: ToolDef = {
           ],
           [
             ["着順の数 N(N−1)(N−2)", formatNumber(permCount, 0), `${runners.length}頭の3着まで`],
-            ["当たる買い目の組の数", formatNumber(stateCount, 0), `${formatNumber(compression * 100, 1)}% 減`],
+            ["集約後の状態数", formatNumber(stateCount, 0), `${formatNumber(compression * 100, 1)}% 減`],
             ["反復回数", `${formatNumber(spgIters, 0)} 回`, "上限100回"],
             ["目的関数の値", formatNumber(finalObj, 6), "誤差のペナルティ − 期待効用"],
-            ["射影勾配 ‖PG‖∞", finalPgInf === 0 ? "0" : finalPgInf.toExponential(2), "負の勾配方向へ1進んで射影したときの最大変化"],
+            ["射影勾配 ‖PG‖∞", finalPgInf === 0 ? "0" : finalPgInf.toExponential(2), "負の勾配方向へステップ幅1進んで射影したときの最大変化量"],
           ],
           "計算の内訳",
         ),
@@ -352,7 +352,7 @@ export const portfolioCvarTool: ToolDef = {
       charts,
       [
         "同じ馬を含む買い目はまとめて外れるので、単独で計算した場合より配分が小さくなります。0円になる買い目もあります。",
-        "η=1 では、ケリー基準の配分を0.5倍にしています。投資上限は、0.5倍にした後の金額にかかります。オッズと勝率は説明用に作った数値です。",
+        "η=1 ではケリー基準の配分を半分（0.5倍）にしており、投資上限は半分にした後の金額に適用されます。初期値のオッズと勝率は説明用の仮データです。",
       ],
     );
   },

@@ -1,5 +1,5 @@
 -- 判断の記録。見送った判断も1行として残す
--- 日時は、SQLite が読み直して同じ文字列に戻る形（UTC、秒まで）だけを受け付ける
+-- 日時は SQLite が読み直して同じ文字列に戻る形式（UTC・秒単位）だけを受け付ける
 CREATE TABLE decisions (
   id          TEXT PRIMARY KEY,
   taken_at    TEXT NOT NULL
@@ -21,12 +21,12 @@ BEGIN SELECT RAISE(ABORT, '追記専用：更新はできません'); END;
 CREATE TRIGGER decisions_no_delete BEFORE DELETE ON decisions
 BEGIN SELECT RAISE(ABORT, '追記専用：削除はできません'); END;
 
--- INSERT OR REPLACE は、既定の設定では削除のトリガーを動かさない
+-- INSERT OR REPLACE は既定の設定では削除トリガーを発火させない
 CREATE TRIGGER decisions_no_replace BEFORE INSERT ON decisions
 WHEN EXISTS (SELECT 1 FROM decisions WHERE id = NEW.id)
 BEGIN SELECT RAISE(ABORT, '追記専用：同じIDの行があります'); END;
 
--- 結果。訂正は revision を増やした行を足す
+-- 結果の記録。訂正は revision を増やした行として追記する
 CREATE TABLE results (
   decision_id TEXT NOT NULL REFERENCES decisions (id),
   revision    INTEGER NOT NULL CHECK (revision >= 1),
@@ -47,7 +47,7 @@ CREATE TRIGGER results_no_replace BEFORE INSERT ON results
 WHEN EXISTS (SELECT 1 FROM results WHERE decision_id = NEW.decision_id AND revision = NEW.revision)
 BEGIN SELECT RAISE(ABORT, '追記専用：同じ版の行があります'); END;
 
--- いちばん新しい版だけを見る
+-- 最新のリビジョンだけを参照する
 CREATE VIEW current_results AS
 SELECT decision_id, revision, recorded_at, paid, source
 FROM results AS r

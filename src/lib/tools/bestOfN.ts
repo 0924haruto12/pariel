@@ -15,7 +15,7 @@ export const bestOfNTool: ToolDef = {
   title: "多数の条件を試したときの見かけの最高値",
   shortTitle: "多重検定",
   about:
-    "実力が同じ条件を多数試したとき、最も良い成績が偶然だけでどこまで高く見えるかを計算します。条件間の相関を考慮して期待値とFWERを求めます。",
+    "期待回収率が同じ条件を多数試したとき、最も良い成績が偶然だけでどこまで高く見えるかを計算します。条件どうしの相関を考慮し、最高値の期待値とFWERを求めます。",
   seoTitle: "多数の条件を試したときの見かけの最高回収率（多重検定）｜PARIEL",
   seoDescription:
     "試した条件の数・点数・平均オッズ・条件どうしの相関から、偶然だけで出る最高回収率の期待値とFWER、Bonferroni上界をRust/WASMの数値積分で計算します。",
@@ -23,7 +23,7 @@ export const bestOfNTool: ToolDef = {
   inputs: [
     {
       name: "rules",
-      label: "試した規則の数",
+      label: "試した条件の数",
       type: "integer",
       default: "200",
       low: 1,
@@ -32,7 +32,7 @@ export const bestOfNTool: ToolDef = {
     },
     {
       name: "n",
-      label: "1つの規則の点数",
+      label: "1条件あたりの点数",
       type: "integer",
       default: "300",
       low: 1,
@@ -62,7 +62,7 @@ export const bestOfNTool: ToolDef = {
     },
     {
       name: "alike",
-      label: "規則どうしの相関",
+      label: "条件どうしの相関",
       type: "percent",
       default: "30",
       low: 0,
@@ -84,15 +84,15 @@ export const bestOfNTool: ToolDef = {
   ],
   guide: {
     overview: [
-      "200個の規則を試して最も良かった回収率だけを取り上げると、実力がなくても100%を超えて見えます。初期値の条件では最高値の平均が112%となり、125%が偶然出る確率も約7%あります（1規則だけ調べた場合の約0.06%の100倍超）。",
-      "ここでは規則間に相関 ρ がある正規モデルを仮定し、k 個の最大値の期待値と、観測値以上が偶然出る確率を数値積分で算出します。",
+      "200個の条件を試して最も良かった回収率だけを取り上げると、優位性がなくても100%を超えて見えます。初期値の条件では最高値の平均が112%となり、125%が偶然出る確率も約7%あります（1条件だけ調べた場合の約0.06%の100倍超）。",
+      "ここでは条件どうしに相関 ρ がある正規モデルを仮定し、k 個の最大値の期待値と、観測値以上が偶然出る確率を数値積分で算出します。",
     ],
     formula:
       "σ = o · √(p(1−p) / n),   E[max] = μ + σ · √(1−ρ) · ∫₀^∞ (1 − Φ(x)^k − Φ(−x)^k) dx\nP(max ≥ seen) = ∫ [1 − Φ((z − √ρ·u)/√(1−ρ))^k] · φ(u) du",
     formulaNote:
-      "o は平均オッズ、p は本当の回収率 ÷ 平均オッズ、μ は本当の回収率です。共通因子 u を置いて、似た規則を多く試した際の過剰な補正を防いでいます。",
+      "o は平均オッズ、p は本当の回収率 ÷ 平均オッズ、μ は本当の回収率です。共通因子 u を置いて、似た条件を多く試した際の過剰な補正を防いでいます。",
     pitfalls: [
-      "「試した規則の数」には最終候補に残した数ではなく、過去データで比較した規則の総数を指定してください。",
+      "「試した条件の数」には最終候補に残した数ではなく、過去データで比較した条件の総数を指定してください。",
       "正規近似を使っているため、平均オッズが高く点数が少ない場合は実際の最高回収率が計算値を上回りやすくなります。",
     ],
     specs: [
@@ -102,7 +102,7 @@ export const bestOfNTool: ToolDef = {
           "|x| ≤ 1.2 ではべき級数、それより外側では連分数（Lentz法）で erfc を計算し、外部の数値ライブラリを使わずに Φ(z) を求めます。",
       },
       {
-        label: "規則どうしの相関（1因子モデル）",
+        label: "条件どうしの相関（1因子モデル）",
         detail:
           "Z_i = √ρ·U + √(1−ρ)·ε_i を仮定し、共通の因子 U について601点の数値積分を行って P(max Z_i ≥ z) を求めます。",
       },
@@ -122,7 +122,7 @@ export const bestOfNTool: ToolDef = {
     const seen = Number(parsed.seen);
 
     if (nullRoi / odds >= 1) {
-      throw new BadInputError("このオッズでは、その回収率になりません。");
+      throw new BadInputError("この平均オッズでは、指定した本当の回収率になり得ません（的中率が100%以上になります）。");
     }
 
     const out = requireResult(getQuantKernel().bestOfNEval(
@@ -143,7 +143,7 @@ export const bestOfNTool: ToolDef = {
     const pBonferroni = Math.min(1, rules * pNaive);
 
     return answer(
-      `本当の回収率がすべて ${formatNumber(100 * nullRoi, 0)}% でも、${formatNumber(rules, 0)}個試すと、いちばん良い規則は平均で ${formatNumber(100 * top, 0)}% に見えます。`,
+      `本当の回収率がすべて ${formatNumber(100 * nullRoi, 0)}% でも、${formatNumber(rules, 0)}個試すと、最も良い条件は平均で ${formatNumber(100 * top, 0)}% に見えます。`,
       [
         fact("最高値の期待値 E[max]", top, "r", "", "", "", "見かけの最高の回収率"),
         fact(
@@ -155,7 +155,7 @@ export const bestOfNTool: ToolDef = {
           "",
           "見つけた値が偶然で出る確率",
         ),
-        fact("1つの規則のばらつき σ", sd, "r", "回収率の標準偏差", "", "", "1つの規則のばらつき"),
+        fact("1条件のばらつき σ", sd, "r", "回収率の標準偏差", "", "", "1つの規則のばらつき"),
         fact("見つけた値の z", zObs, "f2", "本当の回収率から標準偏差いくつ分か"),
       ],
       [
@@ -183,7 +183,7 @@ export const bestOfNTool: ToolDef = {
       ],
       [
         lineChart(
-          "試した規則の数と見かけの最高回収率",
+          "試した条件の数と見かけの最高回収率",
           CURVE_KS.map((k) => `${k}個`),
           [["最高値の期待値", curveValues]],
           "試した数",
@@ -193,7 +193,7 @@ export const bestOfNTool: ToolDef = {
         ),
       ],
       [
-        "見つけた値が E[max] に近い場合は、実力のある規則ではなく偶然上振れした規則を選んだ可能性があります。探索に使っていない新しい期間で検証してください。",
+        "見つけた値が E[max] に近い場合は、本当に有効な条件ではなく偶然上振れした条件を選んだ可能性があります。探索に使っていない新しい期間で検証してください。",
         "正規近似による計算のため、オッズが高く点数が少ないと実際の最高値はこの値より高くなりやすくなります。",
       ],
     );

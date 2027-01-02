@@ -171,7 +171,7 @@ export const leakageTool: ToolDef = {
       {
         label: "出走者の抽出と同率の扱い",
         detail:
-          "出走者は部分 Fisher-Yates シャッフルで重複なく選びます。勝率が同率1位の騎手が複数いるときは、的中を人数で割って数えます。",
+          "出走者は部分 Fisher-Yates シャッフルで重複なく選びます。勝率が同率1位の騎手が複数いるときは、的中を人数で按分します。",
       },
       {
         label: "計算量",
@@ -192,7 +192,7 @@ export const leakageTool: ToolDef = {
       seed: Number(parsed.seed),
     };
     if (setup.runners > setup.jockeys) {
-      throw new BadInputError("騎手の人数は、1レースの頭数以上にしてください。");
+      throw new BadInputError("騎手の人数は1レースの頭数以上にしてください。");
     }
     const rates = simulateLeakage(setup);
     const chance = 1 / setup.runners;
@@ -204,7 +204,7 @@ export const leakageTool: ToolDef = {
     return answer(
       setup.spread === 0
         ? `全員が同じ実力でも、全期間で集計すると的中率が ${pct(rates.all)} に見えます。前日までの集計では ${pct(rates.prior)} で、無作為に選んだ場合（${pct(chance)}）とほぼ同じです。`
-        : `前日までの集計では的中率 ${pct(rates.prior)}、真の実力で選ぶと ${pct(rates.oracle)} です。全期間の集計は、前日までより ${formatNumber(biasAll, 1)} ポイント高く見えます。`,
+        : `前日までの集計では的中率 ${pct(rates.prior)}、真の実力で選ぶと ${pct(rates.oracle)} です。全期間の集計では、前日までの集計より ${formatNumber(biasAll, 1)} ポイント高く見えます。`,
       [
         fact("全期間集計の過大評価", pp(biasAll), "s", `的中率 ${pct(rates.all)}`, "bad"),
         fact("当日までの集計の過大評価", pp(biasDay), "s", `的中率 ${pct(rates.sameDay)}`, "bad"),

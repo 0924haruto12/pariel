@@ -24,13 +24,13 @@ export const conditionalLogitTool: ToolDef = {
   usesWasm: true,
   category: "最適化・最尤推定",
   group: "optimization",
-  algorithm: "Newton法 / 解析ヘッセ行列",
+  algorithm: "ニュートン法 / 解析ヘッセ行列",
   title: "条件付きロジットの最尤推定",
   shortTitle: "条件付きロジット",
   about:
-    "レースの中で1頭が勝つ確率を表すモデルを、合成データに当てはめます。解析勾配と解析ヘッセ行列を使うNewton法をRustで実装し、収束の様子と、特徴量どうしの相関が標準誤差に与える影響を表示します。",
+    "レースの中で1頭が勝つ確率を表すモデルを合成データに当てはめます。解析勾配と解析ヘッセ行列を使うニュートン法をRustで実装し、収束の様子や特徴量どうしの相関が標準誤差に与える影響を表示します。",
   seoTitle:
-    "条件付きロジットの最尤推定（Newton法 / Rust WASM）｜PARIEL",
+    "条件付きロジットの最尤推定（ニュートン法 / Rust WASM）｜PARIEL",
   seoDescription:
     "レース内ソフトマックスモデルの最尤推定を、解析勾配・3×3の解析ヘッセ行列・LM減衰・Armijo直線探索で解くRust/WASMのデモ。収束の過程、条件数、漸近標準誤差を表示します。",
   keywords: [
@@ -111,7 +111,7 @@ export const conditionalLogitTool: ToolDef = {
   guide: {
     overview: [
       "条件付きロジット（レース内ソフトマックス）は、レースごとに勝率の合計が1になる選択モデルです。負の対数尤度は凸関数で、各レースの確率で重み付けした特徴量の共分散行列を足し合わせると、そのままヘッセ行列になります。",
-      "このデモは、相関 ρ を持つ特徴量と勝ち馬を固定シードで合成し、Rustで書いたNewton法（LM減衰とArmijo直線探索付き）で ‖∇L‖∞ < 1e-10 まで解きます。",
+      "このデモは、相関 ρ を持つ特徴量と勝ち馬を固定シードで合成し、Rustで書いたニュートン法（LM減衰とArmijo直線探索付き）で ‖∇L‖∞ < 1e-10 まで解きます。",
     ],
     formula:
       "p_{r,i} = exp(x_{r,i}·β) / Σ_j exp(x_{r,j}·β)\n∇L(β) = Σ_r (μ_r − x_{r,w}),   H(β) = Σ_r Σ_i p_{r,i}(x_{r,i} − μ_r)(x_{r,i} − μ_r)ᵀ\n(H + λI) Δ = ∇L,   SE_j = √(H⁻¹)_{jj}",
@@ -130,7 +130,7 @@ export const conditionalLogitTool: ToolDef = {
       {
         label: "計算量とメモリ",
         detail:
-          "1反復あたり O(R·N·d²)（d=3 固定）。3×3線形方程式は部分ピボット付きガウス消去でヒープ確保なしに求解します。",
+          "1反復あたり O(R·N·d²)（d=3 固定）。3×3線形方程式は部分ピボット付きガウス消去でヒープメモリを確保せずに解きます。",
       },
       {
         label: "識別性の診断",
@@ -203,7 +203,7 @@ export const conditionalLogitTool: ToolDef = {
     return answer(
       separated
         ? "このデータには最適解がありません。係数を大きくするほど当てはまりが良くなり続けるためです（データの分離）。レース数を増やすと起こりにくくなります。"
-        : `${iters}回の反復で${converged ? "収束しました" : "収束しませんでした"}。最後の勾配は ${finalGradInf === 0 ? "0" : finalGradInf.toExponential(1)}、ヘッセ行列の条件数は ${formatNumber(condH, 2)} です。`,
+        : `${iters}回の反復で${converged ? "収束しました" : "収束しませんでした"}。最終勾配は ${finalGradInf === 0 ? "0" : finalGradInf.toExponential(1)}、ヘッセ行列の条件数は ${formatNumber(condH, 2)} です。`,
       [
         fact("収束反復数", iters, "i", separated ? "係数が発散（最適解なし）" : converged ? "‖∇L‖∞ < 1e-10 到達" : "停止条件に未到達", converged && !separated ? "ok" : "bad", "回"),
         fact("最終勾配 ‖∇L‖∞", finalGradInf, "e", separated ? "係数が発散しても0に近づきます" : "停止条件 1e-10 未満", finalGradInf < 1e-10 && !separated ? "ok" : "bad"),
@@ -225,7 +225,7 @@ export const conditionalLogitTool: ToolDef = {
           paramRows,
           "推定した係数と標準誤差",
           separated
-            ? "最適解がないため、推定値と標準誤差は計算を打ち切った時点の値で、意味を持ちません。"
+            ? "最適解が存在しないため、推定値と標準誤差は計算を打ち切った時点の参考値であり、統計的な意味を持ちません。"
             : "相関 ρ を0%と95%で比べると、β₀ と β₁ の標準誤差が大きく変化します。",
         ),
         table(
@@ -238,7 +238,7 @@ export const conditionalLogitTool: ToolDef = {
           ],
           traceRows,
           "反復ごとの収束の様子",
-          "最適解の近くでは、勾配の指数（1e-3 の 3 の部分）が反復ごとに約2倍になります（二次収束）。",
+          "最適解の近くでは、勾配の指数（1e-3 の 3 の部分）が反復ごとに約2倍になります（2次収束）。",
         ),
       ],
       [

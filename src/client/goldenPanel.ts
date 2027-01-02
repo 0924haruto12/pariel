@@ -37,7 +37,7 @@ function check(panel: HTMLElement, summary: HTMLElement, shift: number): void {
   summary.textContent =
     failed === 0
       ? `${total}個すべて一致しました（${elapsed.toFixed(0)}ミリ秒）。`
-      : `${total}個中${failed}個が許容範囲を超えてずれています。`;
+      : `${total}個中${failed}個が許容範囲を超えています。`;
 }
 
 if (panel && summary && shift) {
@@ -47,6 +47,6 @@ if (panel && summary && shift) {
     shift.addEventListener("change", run);
     run();
   } else {
-    summary.textContent = "WebAssemblyを読み込めないため、照合できませんでした。";
+    summary.textContent = "WebAssemblyを読み込めなかったため、照合できませんでした。";
   }
 }

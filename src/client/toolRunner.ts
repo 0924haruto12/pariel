@@ -224,11 +224,11 @@ function hydrateWorkspace(root: HTMLElement): void {
     if (!benchBox || !tool.usesWasm) return;
     benchBtn.disabled = true;
     benchBox.hidden = false;
-    benchBox.innerHTML = `<p class="bench-loading">WASM版とTypeScript版を計測しています…</p>`;
+    benchBox.innerHTML = `<p class="bench-loading">WASM版とTypeScript版の実行時間を計測しています…</p>`;
     try {
       const ready = await initWasmEngine();
       if (!ready) {
-        benchBox.innerHTML = `<p class="bench-loading is-fail">WebAssemblyを読み込めないため、比較できませんでした。</p>`;
+        benchBox.innerHTML = `<p class="bench-loading is-fail">WebAssemblyを読み込めなかったため、比較できませんでした。</p>`;
         return;
       }
       const values = readFormValues(form, tool);
@@ -277,7 +277,7 @@ function hydrateWorkspace(root: HTMLElement): void {
           <div><dt>TypeScript</dt><dd>${esc(fmtMs(tsMs))}</dd></div>
           <div><dt>速度比（TypeScript ÷ WASM）</dt><dd>${esc(speedup.toFixed(2))}×</dd></div>
           <div><dt>最大の差（${count}個の値）</dt><dd>${esc(fmtGap)}</dd></div>
-          <div><dt>平均した回数</dt><dd>各${batch}回</dd></div>
+          <div><dt>計測回数</dt><dd>各${batch}回</dd></div>
         </dl>
         <div class="bench-bars" aria-hidden="true">
           <div class="bench-bar-row">
@@ -324,7 +324,7 @@ function hydrateWorkspace(root: HTMLElement): void {
     updateUrl(buildQueryString(tool.inputs, values));
     try {
       await navigator.clipboard.writeText(shareUrl);
-      showToast("結果URLをコピーしました");
+      showToast("共有URLをコピーしました");
     } catch {
       window.prompt("このURLをコピーしてください", shareUrl);
     }

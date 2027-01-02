@@ -24,11 +24,11 @@ import { REPO_URL } from "../lib/profile";
 
       <h2>作り方</h2>
       <p>
-        ツールの計算はRustで書き、WebAssemblyにしてブラウザ上で動かします。計算のためにサーバーと通信することはなく、外部のデータも取得しません。
+        ツールの計算処理はRustで書き、WebAssemblyへコンパイルしてブラウザ上で実行します。計算のためにサーバーと通信することはなく、外部のデータも取得しません。
       </p>
       <ul>
         <li><strong>結果の照合:</strong> 予測システムのPython版で計算した{goldenValueCount().toLocaleString("ja-JP")}個の値とRust版の結果を自動テストで比べています（相対誤差 <code>1e-9</code> 以内）。初期表示はTypeScript版で計算しているため、Rust版との差が <code>1e-9</code> 以内であることも確かめています。</li>
-        <li><strong>コードの抜粋:</strong> RustとTypeScriptのコードはビルドのたびに公開中のソースから抜き出します。該当する範囲が見つからない場合はビルドを失敗させます。</li>
+        <li><strong>コードの抜粋:</strong> RustとTypeScriptのコードはビルドのたびに公開中のソースから抜き出します。該当箇所が見つからない場合はビルドをエラーで停止させます。</li>
         <li><strong>乱数:</strong> シードを固定しているため、同じ入力なら同じ結果になります。</li>
       </ul>
 
@@ -37,7 +37,7 @@ import { REPO_URL } from "../lib/profile";
         計算はブラウザ内だけで完結します。最後に入力した値と表示テーマ（ダーク／ライト）はお使いのブラウザの <code>localStorage</code> に保存され、入力した値は各ツールの「初期値」ボタンで消せます。
       </p>
       <p>
-        初期値から変えた値はページのURLにも入るため、そのURLを再読み込みしたりほかの人が開いたりすると、URLの一部としてサーバーに届きます。知られたくない値は入力しないでください。
+        初期値から変更した値はページのURL（クエリ文字列）にも反映されるため、そのURLを再読み込みしたり他人に共有したりすると、URLの一部としてサーバーに届きます。外部に知られたくない値は入力しないでください。
       </p>
 
       <h2>免責事項</h2>
@@ -56,7 +56,7 @@ import { REPO_URL } from "../lib/profile";
         <li><strong>Rust / WebAssembly ランタイム（wasm-bindgen, cfg-if, Rust 標準ライブラリ）:</strong> MIT License（MIT OR Apache-2.0）</li>
       </ul>
       <p>
-        これらのライセンスは同梱するサードパーティ資産に適用されます。PARIEL 本体のソースコード・文章・図版は <a href={`${REPO_URL}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">MIT License ↗</a> で公開しています。
+        上記のライセンスは同梱しているサードパーティ製資産に適用されます。PARIEL 本体のソースコード・文章・図版は <a href={`${REPO_URL}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">MIT License ↗</a> で公開しています。
       </p>
     </article>
   </div>

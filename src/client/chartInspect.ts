@@ -18,7 +18,7 @@ interface InspectData {
   yMax: number;
 }
 
-/** 折れ線グラフの上でポインターを動かすと、いちばん近い点の値を見出しの横に出す。root の中を後から描き直してもよい。 */
+/** 折れ線グラフの上でポインターを動かすと、最も近い点の値を見出しの横に出す。root の中を後から描き直してもよい。 */
 export function attachChartInspector(root: HTMLElement): void {
   const inspectCache = new WeakMap<HTMLElement, InspectData>();
   const clearCursor = (card: HTMLElement) => {

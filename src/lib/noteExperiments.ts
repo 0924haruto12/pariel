@@ -375,7 +375,7 @@ export interface PeekRow {
   bonferroni: number;
 }
 
-/** 実力がちょうど100%の条件を途中で何度も検定したとき、一度でも「有意」と出る割合。 */
+/** 本当の回収率がちょうど100%の条件を途中で何度も検定したとき、一度でも「有意」と出る割合。 */
 export function peekingErrors(): PeekRow[] {
   const [bets, odds, trials] = [2000, 5, 4000];
   const p = 1 / odds;

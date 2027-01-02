@@ -19,12 +19,12 @@ const X = (v: number) => padL + (v / max) * (w - padL - padR - dx);
 const pct = (v: number) => `${Math.round(100 * v)}%`;
 ---
 
-<p class="ex-figure"><strong>{faster}<small> / {rows.length}</small></strong><span>の計算で、WASMのほうがTypeScriptより速い</span></p>
+<p class="ex-figure"><strong>{faster}<small> / {rows.length}</small></strong><span>の計算でWASMのほうがTypeScriptより高速</span></p>
 <svg
   class="ex-svg-3d"
   viewBox={`0 0 ${w} ${h}`}
   role="img"
-  aria-label={`TypeScriptの所要時間を100%としたときの、WASMの所要時間。${rows.map((r) => `${r.label} ${pct(r.share)}`).join("、")}`}
+  aria-label={`TypeScriptの所要時間を100%としたときのWASMの所要時間。${rows.map((r) => `${r.label} ${pct(r.share)}`).join("、")}`}
 >
   {[0, 0.5, 1, 1.5].map((t) => (
     <g>

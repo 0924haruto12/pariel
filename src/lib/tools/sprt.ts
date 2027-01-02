@@ -24,7 +24,7 @@ export const sprtTool: ToolDef = {
   title: "逐次確率比検定（SPRT）",
   shortTitle: "逐次検定（SPRT）",
   about:
-    "成績を1点ごとに確認しながら継続か停止かを判定します。途中で何度チェックしても誤判定率を事前に決めた水準の近くに保てるため、固定標本数の検定と平均点数を比較できます。",
+    "成績を1点ごとに確認しながら継続か停止かを判定します。途中で何度確認しても誤判定率を事前に決めた水準の近くに保てます。判定までに必要な平均点数を、点数を固定した検定と比較できます。",
   seoTitle: "逐次確率比検定（SPRT）で続ける・やめるを判定｜PARIEL",
   seoDescription:
     "買った点数・的中数・平均オッズと許容する誤り率から、続ける線とやめる線、判定までの平均点数を計算し、点数を固定した検定と比べます。Rust/WASMで動きます。",
@@ -139,13 +139,13 @@ export const sprtTool: ToolDef = {
     const beta = Number(parsed.beta);
 
     if (hits > n) {
-      throw new BadInputError("的中した点数が、買った点数より多くなっています。");
+      throw new BadInputError("的中した点数が買った点数より多くなっています。");
     }
     const p0 = bad / odds;
     const p1 = good / odds;
     if (!(p0 < p1 && p1 < 1)) {
       throw new BadInputError(
-        "「やめたい回収率」より「続けたい回収率」を高くし、どちらもオッズより小さくしてください。",
+        "「やめたい回収率」より「続けたい回収率」を高くし、どちらも「平均オッズ × 100%」未満にしてください（的中率が100%未満になる範囲）。",
       );
     }
 
@@ -231,7 +231,7 @@ export const sprtTool: ToolDef = {
       ],
       [
         lineChart(
-          "点数ごとの、続ける線とやめる線（回収率）",
+          "点数ごとの続ける線とやめる線（回収率）",
           rows.map((r) => `${r[0]}点`),
           [
             ["続ける線", rows.map((r) => (r[2] === null ? null : (r[2] * odds) / r[0]))],
@@ -240,7 +240,7 @@ export const sprtTool: ToolDef = {
           "点数",
           "r",
           (hits * odds) / n,
-          `いま（${formatNumber(n, 0)}点）`,
+          `現在（${formatNumber(n, 0)}点）`,
         ),
       ],
       [

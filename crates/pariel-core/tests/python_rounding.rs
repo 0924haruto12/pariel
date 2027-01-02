@@ -1,13 +1,13 @@
 //! 技術ノート02に載せる丸めの例。期待値は Python 3 の round() の結果。
 
-/// 掛けて、丸めて、割る。端数が半分なら0から遠いほうへ丸める。
+/// 掛けて丸めて割る。端数がちょうど半分なら0から遠いほうへ丸める。
 fn scale_and_round(value: f64, digits: i32) -> f64 {
     let factor = 10f64.powi(digits);
     (value * factor).round() / factor
 }
 
 /// Python の round(value, digits) と同じ値を返す。
-/// 10進の文字列にする処理が、2進の値を正確に展開し、ちょうど半分なら偶数へ丸める。
+/// 10進文字列への変換時に2進浮動小数点数を正確に展開し、ちょうど半分なら偶数へ丸める。
 fn round_like_python(value: f64, digits: usize) -> f64 {
     format!("{value:.digits$}").parse().unwrap_or(value)
 }
